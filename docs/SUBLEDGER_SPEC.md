@@ -1,0 +1,334 @@
+# Sub-ledger & Reconciliation spec — Spend-Analytics banking dataset
+
+> Lives in the repo at `docs/SUBLEDGER_SPEC.md`. This file is the source of truth: re-read it from
+> disk at the start of every phase and after any context compaction. Do not rely on chat history.
+> Rev 2 (2026-12-02): adds the Phase 0 review rulings (section "Rulings R1–R6") and folds them into
+> the source contract, posting rules and Phase 0 scope.
+
+---
+
+## Role and context
+
+You are extending the repo `partomia/Spend-Analytics` with a second product on the same banking
+dataset: a **retail deposit and card sub-ledger with settlement reconciliation**. Spend Analytics
+stays exactly as it is and keeps running daily. The sub-ledger is a parallel product:
+
+- **Same repo, same lake prefix** (`rsingh_spend_anl`), with its own datamart:
+  `rsingh_spend_anl_subl_{bronze,silver,gold,ref}`.
+- **Reads Spend only.** It reads `rsingh_spend_anl_silver.{customer,account,spend_event}` and
+  `rsingh_spend_anl_ref.{atm_location,calendar_weekly,mcc_category}` read-only, pinned to an
+  Iceberg snapshot id. It never writes to a Spend database.
+- **Separate CAI project** `rsingh-subledger` (cloned from this same repo), a separate CDE DAG,
+  a separate model endpoint and a separate Streamlit app.
+
+Before writing anything, read: `PLAN.md`, `docs/PROJECT_LOG.md`, `docs/HOW_IT_WORKS.md`,
+`.cursor/rules/*.mdc`, `config/spend.yaml`, `config/export.yaml`, `spend/config.py`,
+`spend/storage.py`, `spend/gate.py`, `cde/jobs/build_silver.py`,
+`cde/jobs/generate_spend_bronze.py` (its seeding and prefix-stable history), `cde/jobs/dq_check.py`,
+`cde/dags/spend_dag.py`, `ci/setup_cai.py`, `scripts/platform_ctl.py`, `scripts/run_cde_local.py`.
+Copy their conventions (module layout, config loading, env-var overrides, Spark job CLI,
+GX checks, MLflow, KPI gate, parquet backend for local runs). Do not invent new patterns
+where one already exists.
+
+## Ground rules (apply in every phase)
+
+1. **Do not break Spend.** The full existing test suite must pass after every phase. The only
+   permitted change to Spend's behaviour is the additive silver column change in Phase 0.
+2. **Do not touch sibling projects** (Mule, Churn, Collections, CASA): no databases, CDE
+   resources or CAI projects outside `rsingh_spend_anl_subl_*`, `rsingh-spend-anl-subl-*`,
+   `rsingh-subledger`, `subledger-*`.
+3. **No cloud actions without asking.** Do not deploy CDE jobs, unpause schedules, create
+   CAI projects or call `platform_ctl.py start/stop` unless I say so in that session. Always
+   offer `--dry-run` first.
+4. **Do not regenerate Spend's data** (`run_cde_local.py generate`) unless I ask. Rebuilding
+   silver locally from existing bronze parquet is allowed.
+5. **Deterministic and prefix-stable.** Every generated row is a pure function of
+   `(seed, account_id or event_id, date)`. Running for day D+1 never changes rows for day ≤ D.
+   Writes are idempotent MERGEs on natural keys.
+6. **The answer keys never become features.** `subl_ref.break_truth` and `subl_ref.anomaly_truth`
+   are read only by evaluation code. Add a test that fails if any feature or training module
+   imports or queries them.
+7. **One phase per session.** At the end: run the tests, append a dated entry to
+   `docs/PROJECT_LOG.md` (what was built, decisions, measured numbers, open issues), propose a
+   commit message, and stop. Do not start the next phase.
+8. **Be honest about results.** Report actual measured KPIs, including misses. Never tune the
+   generator to make a model pass.
+
+---
+
+## Project plan (write this to `docs/SUBLEDGER_PLAN.md` in Phase 0, refining as needed)
+
+### Naming
+
+| Item | Name |
+|---|---|
+| Databases | `rsingh_spend_anl_subl_{bronze,silver,gold,ref}` (prefix on the database only, as in Spend) |
+| Python package | `subledger/`; env vars `SUBL_<SECTION>_<KEY>`; config `config/subledger.yaml` |
+| CDE jobs | `rsingh-spend-anl-subl-{generate-legs,generate-settlement,build-journal,build-balances,gl-rollup,reconcile,match-candidates,dq-check}` (same CDE repository resource as Spend) |
+| DAG | job `rsingh-spend-anl-subl-orchestration`, dag_id `subledger_pipeline` |
+| CAI | project `rsingh-subledger`; jobs `subl-feature-engineering`, `subl-model-training`, `subl-model-evaluation`; model `subledger-scorer`; app `Sub-ledger Reconciliation Cockpit`; MLflow experiment `subledger` |
+
+### Repo layout (new paths only)
+
+```
+subledger/                 config, schema, posting, balances, recon, features, models, gate, scoring, storage glue
+cde/jobs/subledger/        generate_legs, generate_settlement, build_journal, build_balances,
+                           gl_rollup, reconcile_rules, match_candidates, dq_check_subl
+cde/dags/subledger_dag.py
+cai/subledger/jobs/        feature_engineering, train_models, evaluate_models
+cai/subledger/model/       predict.py
+app/subledger/             Streamlit cockpit
+config/subledger.yaml, config/posting_rules.yaml, config/gl_chart.yaml
+tests/subledger/
+```
+
+### Source contract (from Spend)
+
+`silver.spend_event` gets three **additive** columns in Phase 0:
+`payee_vpa` (UPI only), `card_hash` and `card_type` (CARD only); NULL elsewhere.
+The sub-ledger depends on: `event_id, source, cif, account_id, txn_ts, txn_date, amount, channel,
+merchant_key, mcc, payee_vpa, card_hash, card_type`. `tests/subledger/test_contract.py` pins these
+names and types so a Spend change that breaks the sub-ledger fails CI.
+
+One bronze table is also in the contract, read-only and pinned: `rsingh_spend_anl_bronze.card_master`
+(`card_hash, account_id, card_type, network, issued_on, status`). It is master data, not events.
+It is deduped with the same `dedupe()` logic `build_silver.py` uses (import it, don't copy it), and
+gives the card network (settlement routing) and `issued_on` (annual-fee anniversary). See R5.
+
+Known source facts the design must handle:
+- Every spend event is a debit (`amount > 0`, outflow). All credits are generated here.
+- Credit cards in `card_master` carry the **primary savings account's** `account_id`. The sub-ledger
+  creates a card account per credit card (`card_account_id = 'CC' + card_hash[:16]`) and posts
+  credit-card spend there, never to the savings account.
+
+### GL chart (`config/gl_chart.yaml`, indicative, refine in Phase 0)
+
+| GL | Name | Type |
+|---|---|---|
+| 1100 | Settlement account with RBI | Asset |
+| 1200 | Credit-card receivables (control) | Asset |
+| 1300 | ATM cash (per atm_id) | Asset |
+| 2100 / 2110 / 2120 / 2130 | SA / SALARY / CA / NRE deposits (control) | Liability |
+| 2200 | Interest payable on deposits | Liability |
+| 2300 | UPI outward clearing | Liability |
+| 2310 | UPI inward clearing | Liability |
+| 2320 | Card network clearing (per network) | Liability |
+| 2330 | ATM switch (NFS) clearing | Liability |
+| 2340 | BBPS / biller clearing | Liability |
+| 2350 | NEFT inward clearing (salary) | Liability |
+| 2390 | On-us transfer clearing (must net to zero daily) | Liability |
+| 2500 | GST payable | Liability |
+| 2900 | Suspense | Liability |
+| 4100 / 4200 / 4210 / 4300 | Interchange / ATM fee / card annual fee / card interest income | Income |
+| 5100 | Interest expense on deposits | Expense |
+
+### Posting rules (`config/posting_rules.yaml`, one rule per event_type)
+
+| Event | Posting (Dr / Cr) | Settlement leg |
+|---|---|---|
+| Debit-card POS/ECOM | Dr customer deposit / Cr 2320 | Dr 2320 / Cr 1100 (net of interchange) + Cr 4100 |
+| Credit-card POS/ECOM | Dr card account (1200) / Cr 2320 | same as above |
+| UPI P2M, P2P off-us | Dr deposit / Cr 2300 | Dr 2300 / Cr 1100 per NPCI cycle |
+| UPI P2P on-us (payee handle `@dbnk`, see R3) | Dr payer deposit / Cr 2390; Dr 2390 / Cr payee deposit (payee account assigned deterministically) | none |
+| UPI P2P inward (generated) | Dr 2310 / Cr deposit | Dr 1100 / Cr 2310 |
+| ATM own-bank | Dr deposit / Cr 1300[atm_id] | none (EJ cash count) |
+| ATM off-us (share set in config) | Dr deposit / Cr 2330 | Dr 2330 / Cr 1100 |
+| Net-banking bill pay (account from R4) | Dr deposit / Cr 2340 | Dr 2340 / Cr 1100 |
+| Salary (generated) | Dr 2350 / Cr deposit | Dr 1100 / Cr 2350 |
+| Interest accrual (daily) | Dr 5100 / Cr 2200 | Quarterly credit: Dr 2200 / Cr deposit |
+| ATM fee beyond free limit; card annual fee | Dr deposit / Cr 4200 or 4210 + Cr 2500 (18% GST) | none |
+| Card statement interest | Dr 1200 / Cr 4300 | none |
+| Card payment from savings | Dr deposit / Cr 1200 | none |
+
+Each event gives one `journal_id` with ≥2 balanced lines. Customer-side lines carry
+`account_id` (or `card_account_id`), which is what makes this a sub-ledger.
+
+### Datamart
+
+| Layer | Tables |
+|---|---|
+| `subl_ref` | `gl_chart`, `posting_rules`, `card_account`, `break_truth`, `anomaly_truth`, `dq_results`, `source_snapshot` (which Spend snapshot each run read) |
+| `subl_bronze` | `generated_leg` (salary, inward P2P, fees, interest, card statements and payments, opening balances), `stl_npci_upi`, `stl_card_network`, `stl_atm_switch`, `stl_bbps`, `stl_neft_inward` (settlement files as the outside world sends them, breaks included) |
+| `subl_silver` | `journal_line` (partitioned by month of posting_date), `account_balance_daily`, `settlement_line` (normalised across files), `card_account_balance_daily` |
+| `subl_gold` | `trial_balance_daily` (GL × branch × product), `recon_match`, `break_queue` (with ageing), `match_candidate` + `match_features`, `posting_anomaly_score`, `cash_forecast`, `subl_model_run` |
+
+### Generator rules
+
+- **Opening balance and credits are calibrated to the Spend spend level** of each account, so
+  monthly overdraft incidence lands at the configured target (default 2%, tolerance 1–4%).
+  This is checked in DQ.
+- **Salary** on SALARY accounts follows `calendar_weekly` salary weeks. Other accounts get inward
+  P2P and NEFT credits.
+- **Savings interest** is accrued daily on the end-of-day balance (rate in config) and credited
+  quarterly.
+- **Credit-card cycle:** monthly statement, due date, then full or partial payment from savings
+  (split in config). Interest is charged on the revolving balance.
+- **External references** are deterministic from `event_id`: RRN for UPI and ATM, ARN for card,
+  UTR for NEFT and net banking. The sub-ledger stores `ext_ref`.
+
+### Settlement and injected breaks (rates in config, ground truth in `break_truth`)
+
+| Break | Default rate | Notes |
+|---|---|---|
+| Timing (T+2/T+3) | 1.5% | settles in a later cycle or day |
+| Missing in settlement | 0.3% | posted, never settled |
+| Missing in ledger | 0.2% | settled, never posted (settlement-only row) |
+| Duplicate | 0.2% | same txn twice in the file |
+| Amount mismatch | 0.3% | rounding, fee netted, partial |
+| Reversal | 0.5% | UPI timeout/deemed reversal, possibly in another cycle |
+| Chargeback | 0.05% | card only, weeks later |
+| One-to-many batch | 2% | one settlement line covers several ledger lines (or the reverse) |
+| Reference noise | 5% | truncated or zero-stripped RRN/ARN, case changes, which still match on business meaning |
+
+Breaks must be hard enough that rules alone do not close them all, so the model has real work.
+Report the rules-only close rate as the baseline.
+
+### Reconciliation
+
+1. **Rules engine (CDE, Spark), in tiers:**
+   - R1: exact `ext_ref` + amount + date.
+   - R2: normalised ref + amount within a ±N-day window.
+   - R3: unique amount + date + channel + account.
+   - R4: one-to-many sum-match within a settlement batch.
+   
+   Everything left goes to `break_queue` and `match_candidate`.
+2. **Candidates and features (CDE):** top-k candidates per open item. Features: amount diff
+   (absolute and %), time diff, ref similarity (Jaro-Winkler / edit distance on normalised ref),
+   channel, network, cycle, counterparty match, batch membership.
+
+### ML (CAI project `rsingh-subledger`, same patterns as Spend)
+
+| Model | Method | KPI / gate |
+|---|---|---|
+| Match scorer | gradient boosting over candidate pairs (use what is already in requirements, e.g. sklearn `HistGradientBoostingClassifier`; add a dependency only with a PLAN decision) | auto-match precision ≥ 99.5% at the chosen threshold vs `break_truth`; must beat the rules-only baseline on the share of breaks closed |
+| Break triage | taken from the match outcome plus simple rules (no candidate → missing, date gap → timing, same ref twice → duplicate, …); a separate classifier only if macro F1 < 0.85 | macro F1 vs `break_truth` |
+| Posting anomaly | IsolationForest on journal-line and account-day features (fee spikes, suspense build-up, unusual counterparty GL) | precision@k vs `anomaly_truth` |
+| Cash forecast | Chronos-2 via `spend/forecast.py`: settlement account (1100) daily position; ATM cash demand per atm_id | WAPE beats seasonal-naive (same gate logic as Spend) |
+
+Endpoint `subledger-scorer` actions: `match`, `classify_break`, `explain_balance` (balance on a
+date = opening + journal lines, with source events).
+
+### Hard DQ checks (Great Expectations, results to `subl_ref.dq_results`, block the DAG)
+
+1. Every `journal_id` balances (Σ Dr = Σ Cr). The trial balance nets to zero each day.
+2. The sub-ledger ties to the GL control: Σ account balances per product equals the control GL
+   balance each day.
+3. Every `spend_event` is posted exactly once, across all runs (count and amount by txn_date).
+4. GL 2390 (on-us clearing) is zero at end of every day.
+5. Each clearing GL's end-of-day balance equals the sum of its open breaks (unexplained residual = 0).
+6. `account_balance_daily` = opening + cumulative journal, for a sample of accounts and in aggregate.
+7. Overdraft incidence is within the configured tolerance.
+
+### Orchestration
+
+Separate DAG `subledger_pipeline` on the same CDE vcluster. It starts from a **sensor on a new
+Spend silver snapshot** (or a trigger at the end of Spend's DAG), not a clock time, to stay
+clear of Churn (22:00 UTC).
+
+Tasks:
+1. source_snapshot pin
+2. generate_legs
+3. generate_settlement
+4. build_journal
+5. build_balances
+6. gl_rollup
+7. dq (hard checks)
+8. reconcile_rules
+9. match_candidates
+10. CAI feature → train → evaluate (gate) → register
+11. endpoint refresh
+
+A sub-ledger failure never affects Spend.
+
+### Phases
+
+| Phase | Scope | Done when |
+|---|---|---|
+| **0 Foundations** | `docs/SUBLEDGER_PLAN.md`; `config/subledger.yaml`, `gl_chart.yaml`, `posting_rules.yaml`; `subledger/config.py` + `schema.py`; additive silver columns in `cde/jobs/build_silver.py` **and** `config/export.yaml` (payee_vpa: encrypt, card_hash: drop, card_type: keep), because export is deny-by-default and would otherwise fail; contract test; truth-isolation test; PLAN.md "Products" section pointing to the sub-ledger | all tests green, silver rebuilt locally from existing bronze parquet with the new columns, Spend's local `daily_run.py --backend parquet` still passes its gate |
+| **1 Legs + journal** | `generate_legs` (card accounts, calibrated opening balances and credits, interest, fees, card cycle), `build_journal` from posting rules; runs locally on parquet via a `run_cde_local.py`-style runner | checks 1, 3 and 4 pass locally; same output from two runs; adding a day changes no earlier rows |
+| **2 Balances + GL** | `build_balances`, `gl_rollup`, `dq_check_subl` with all hard checks | all 7 checks pass; overdraft rate reported |
+| **3 Settlement + rules recon** | `generate_settlement` with breaks and truth, `reconcile_rules` R1–R4, `break_queue`, `match_candidate` + features | rules-only close rate and per-break-type recall reported vs truth |
+| **4 CDE deploy + DAG** | deploy scripts (`rsingh-spend-anl-subl-*`), DAG with snapshot sensor, Spend silver full refresh on cluster (scheduled with me) | one green DAG run on the cluster, row counts logged |
+| **5 CAI project + ML** | `ci/setup_cai.py` refactored to `--profile spend\|subledger` (no copy-paste; Spend behaviour unchanged); jobs, MLflow, KPI gate, registry, `subledger-scorer` | gate decisions logged with real KPIs; endpoint answers all three actions |
+| **6 Cockpit app** | Streamlit: recon summary, break queue with ageing, trial balance, drill-down from GL line → journal → source event, account balance explainer | runs locally on parquet and on CAI |
+| **7 Hardening** | anomaly + forecast models, CI jobs for subledger (both suites on every PR), `platform_ctl.py --project subledger` + Cursor rule update, `docs/SUBLEDGER_RUNBOOK.md`, optional Databricks export of gold | CI green, runbook demo done end to end |
+
+### Rulings R1–R6 (Phase 0 review, 2026-12-02). Record each as a numbered Decision in SUBLEDGER_PLAN.md
+
+- **R1 — Rolling out the export change.** Agreed: any change to the `spend_event` rules in
+  `config/export.yaml` changes `rules_hash`, which forces a ~31.5M-row resync and blocks
+  `push_databricks` until `spend.start_batch` is set and the Databricks pipeline is fully refreshed.
+  Phase 0 is local only. The cluster rollout is **one scheduled step in Phase 4, with my approval**:
+  1. deploy;
+  2. Spend silver full refresh;
+  3. resync export batch;
+  4. set `start_batch`;
+  5. Databricks full refresh;
+  6. verify that row counts equal the manifests.
+  
+  Write this as a checklist in `docs/SUBLEDGER_PLAN.md`.
+- **R2 — Branch, not main.** `cai/jobs/sync_code.py` resets the CAI project to `origin/main`, and
+  the CDE repository syncs from it, so main is effectively a deploy. All sub-ledger work goes on the
+  branch `feature/subledger`. Local commits are fine. Pushing that branch is fine *after* you
+  confirm that `.github/workflows/ci.yml` runs no deploy or CAI trigger for non-main branches; if it
+  does, ask first. Merging to main happens only with the Phase 4 rollout.
+- **R3 — On-us P2P.** Agreed that on-us = payee handle `@dbnk` (vpa_registry has no P2P payees,
+  because the generator invents them). But don't leave the other side in clearing: that would stop
+  GL 2390 netting to zero and make DQ check 4 meaningless. Instead **assign a payee account
+  deterministically**: `hash(seed, payee_vpa)` over the bank's deposit accounts (SA/SALARY/CA/NRE,
+  status ACTIVE, `opened_on ≤ txn_date`, excluding the payer's own accounts), ordered by account_id.
+  Rules:
+  - the same VPA always maps to the same account once assigned;
+  - persist the mapping in `subl_ref.onus_vpa_account` (first assignment wins) so it stays
+    prefix-stable as new accounts open;
+  - the payee's credit leg is a journal line on that account, so it shows up in their balance and
+    statement.
+- **R4 — Net banking has no account_id.** Agreed: map each NB event to the customer's primary
+  deposit account, meaning the earliest `opened_on` among accounts with `opened_on ≤ txn_date`,
+  ties broken by account_id. Silver stays unchanged. Count events that have no eligible account;
+  they go to suspense 2900 and DQ reports them (expected 0).
+- **R5 — Card network and issued_on.** Don't add a fourth silver column. Read
+  `bronze.card_master` read-only and pinned, as in the source contract above, for network and
+  issued_on. This keeps the Spend change at three columns, and card_master is master data that
+  Spend never modelled in silver.
+- **R6 — Credit-card accounts.** Also confirmed: the primary deposit account can be SA or NRE.
+  Credit-card spend still goes to `card_account_id`, never to that deposit account. The card
+  payment leg debits the same primary deposit account.
+
+### Volume notes
+
+About 31.5M events give roughly 70–100M journal lines and about 120M account-day balances.
+All heavy work (journal, balances, candidates, features) runs in CDE Spark. CAI reads only gold
+feature tables and samples. Partition silver and gold by month. Prefer MERGE on
+`(journal_id, line_no)`.
+
+---
+
+## Your task in this session: Phase 0 only
+
+0. Create and switch to branch `feature/subledger` (R2). This spec is already at
+   `docs/SUBLEDGER_SPEC.md`; commit it first, so it survives any context compaction.
+1. Conventions and conflicts: **already done and ruled on (R1–R6)**. Don't repeat the review;
+   apply the rulings.
+2. Write `docs/SUBLEDGER_PLAN.md` from the plan above, adjusted to what you found. Record
+   decisions as numbered "Decisions" the way PLAN.md does.
+3. Add `config/subledger.yaml` (databases, tables, seed, rates, tolerances, gate thresholds),
+   `config/gl_chart.yaml`, `config/posting_rules.yaml`.
+4. Add `subledger/__init__.py`, `subledger/config.py` (same loader pattern as `spend/config.py`,
+   `SUBL_` env prefix), `subledger/schema.py` (column lists and types for every subl table).
+5. Change `cde/jobs/build_silver.py` to add `payee_vpa`, `card_hash`, `card_type` to
+   `spend_event`, and update `config/export.yaml` in the same change. Update any Spend schema
+   lists and tests that enumerate silver columns.
+6. Tests in `tests/subledger/`:
+   - `test_contract.py`: required spend_event columns and types.
+   - `test_config.py`: posting rules balance by construction, every GL referenced exists in
+     the chart, rates are within 0–1.
+   - `test_truth_isolation.py`.
+7. Rebuild silver locally from existing bronze parquet (no regeneration), run the full pytest
+   suite, and run Spend's local `daily_run.py --backend parquet` to confirm its gate still passes.
+8. Append the Phase 0 entry to `docs/PROJECT_LOG.md`, commit on `feature/subledger` (no push
+   until the R2 check is reported), and stop.
+
+Additions to the Phase 0 tables and config from the rulings: `subl_ref.onus_vpa_account` (R3), and
+`card_master` in the contract test with its columns and types (R5). Also add a config key for the
+on-us handle (`onus_handle: "@dbnk"`), because the generator could change it later.
