@@ -263,3 +263,22 @@ def test_cai_run_post_retries_5xx_and_fails_fast_on_4xx():
     with pytest.raises(airflow_exc):
         fn("u", {}, env)
     assert fake.post_calls == 4
+
+
+def test_cai_run_that_never_left_scheduling_names_the_quota():
+    import pytest
+
+    class AirflowException(Exception):
+        pass
+
+    statuses = iter(["ENGINE_SCHEDULING", "ENGINE_SCHEDULING", "ENGINE_FAILED"])
+    resp = type("R", (), {"raise_for_status": lambda s: None, "json": lambda s: {"status": next(statuses)}})
+    fake_requests = type("Q", (), {"RequestException": Exception, "get": staticmethod(lambda *a, **k: resp())})
+    fn = _dag_function("trigger_cai_job", requests=fake_requests, AirflowException=AirflowException,
+                       AirflowSkipException=AirflowException, Variable=type("V", (), {
+                           "get": staticmethod(lambda name, default_var=None: "https://cai" if "HOST" in name else "x")}),
+                       _start_cai_run=lambda url, headers, env: "run1", CAI_DEADLINE_MIN=90,
+                       TERMINAL_OK={"succeeded"}, TERMINAL_BAD={"failed", "stopped", "timedout"},
+                       time=type("T", (), {"sleep": staticmethod(lambda s: None), "time": staticmethod(lambda: 0)}))
+    with pytest.raises(AirflowException, match="never left scheduling"):
+        fn("2026-11-28", "SPEND_CAI_TRAIN_JOB_ID")

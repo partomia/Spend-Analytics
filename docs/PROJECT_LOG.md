@@ -945,3 +945,19 @@ Ideas taken from the CXR Triage CAI build guide and adapted (PLAN decisions 21-2
   - pytest: 235 passed.
 - Follow-up: raise the per-user CAI quota (Site Administration > Quotas); every rsingh project
   shares it, so one more app elsewhere fills it again.
+
+## 2026-12-01: nightly runs 26-30 Nov, app size pinned
+
+- Run 1359 (as_of 2026-11-24, rerun after the CAI fixes): all tasks succeeded; registry version
+  2 was registered from inside the CAI training job and deployed by `deploy_registry_model`.
+- Nightly: 27 and 30 Nov succeeded (registry versions 3 and 4, both deployed). 26 Nov failed at
+  `cai_categorise`, 28 and 29 Nov at `cai_model_training`: each run sat in scheduling for 60
+  min (per-user quota). Every push since 26 Nov succeeded; 28-30 Nov each started a Databricks
+  pipeline update that completed (26 Nov had no export: gold never ran).
+- Cause on 28-29 Nov: the app was back at 4 vCPU / 8 GB. It carried `resource_profile_id` 5,
+  and a restart (14:10 UTC 26 Nov, again 1 Dec) took the profile's size over the PATCHed one.
+  With the EV apps and model up (5 vCPU) that made 12 of about 12. The app is now
+  `resource_profile_id` 0 at 2 / 8 and kept it over two restarts.
+- DAG: a run that went scheduling -> failed was reported as "ended with status failed"; the
+  `started` flag was set before the terminal checks, so the final poll counted as a start. It
+  now names the quota. pytest: 236 passed.

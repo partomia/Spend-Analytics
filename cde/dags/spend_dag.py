@@ -153,7 +153,6 @@ def trigger_cai_job(as_of: str, job_var: str, **_):
             continue
         status = str(r.json().get("status", "")).lower().replace("engine_", "")
         print(f"CAI run {run_id}: {status}")
-        started = started or status != "scheduling"
         if status in TERMINAL_OK:
             return run_id
         if status in TERMINAL_BAD and not started:
@@ -163,6 +162,8 @@ def trigger_cai_job(as_of: str, job_var: str, **_):
                 "usually the per-user quota taken by running applications and models (scripts/platform_ctl.py stop)")
         if status in TERMINAL_BAD:
             raise AirflowException(f"CAI job run {run_id} ended with status {status}")
+        # only after the terminal checks: the final "failed" must not count as having started
+        started = started or status != "scheduling"
     raise AirflowException(f"CAI job run {run_id} did not finish within {CAI_DEADLINE_MIN} minutes")
 
 
