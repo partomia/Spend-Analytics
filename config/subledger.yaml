@@ -23,6 +23,7 @@ tables:
   src_account: "{spend_silver}.account"
   src_spend_event: "{spend_silver}.spend_event"
   src_card_master: "{spend_bronze}.card_master"
+  src_atm_txn: "{spend_bronze}.atm_txn"          # atm_id of ATM events (Decision 21)
   src_atm_location: "{spend_ref}.atm_location"
   src_calendar_weekly: "{spend_ref}.calendar_weekly"
   src_mcc_category: "{spend_ref}.mcc_category"
@@ -81,8 +82,26 @@ generator:
   onus_handle: "@dbnk"              # payee VPA suffix of an on-us UPI P2P (R3)
   deposit_products: "SA,SALARY,CA,NRE"
   overdraft_target: 0.02            # account-months with a negative end-of-day balance
-  opening_months_of_spend: 1.5      # starting point of the Phase 1 calibration
+  # Calibration (Decision 22). An account's spend level is its debits over its first
+  # calibration_days of history; the opening balance is opening_months_of_spend of it. A month's
+  # credits are base * (1 + credit_margin_mean + credit_margin_sd * z) + credit_reversion *
+  # (opening_months_of_spend * base - balance at the month's start), at least credit_floor * base
+  # (a salary account always gets a salary), where base is the debits of
+  # the calibration_days before the month: the balance reverts to a buffer of
+  # opening_months_of_spend months. Accounts opened after opening_date have no history at
+  # opening: they are funded with fallback_monthly_level of their product.
+  # Set 2026-12-02 from a sweep on 4,000 local accounts (docs/PROJECT_LOG.md): 1.5 months and
+  # no reversion gave 17.5% overdrawn account-months; 2.5, 0.75 and a 0.5 floor give 1.9%.
+  calibration_days: 30
+  opening_months_of_spend: 2.5
+  credit_margin_mean: 0.03
+  credit_margin_sd: 0.15
+  credit_reversion: 0.75
+  credit_floor: 0.5
+  min_opening_balance: 5000.0
+  fallback_monthly_level: "SA:16000,SALARY:16000,CA:21000,NRE:42000"   # measured medians, 2026-12-02
   inward_p2p_share: 0.6             # of a non-salary account's credits; the rest is NEFT inward
+  inward_p2p_max_per_month: 4
   atm_offus_share: 0.35             # of ATMs, by hash(seed, atm_id): off-us ATMs settle via NFS
   atm_free_own: 5                   # free own-bank ATM withdrawals per month
   atm_free_offus: 3
@@ -99,11 +118,14 @@ generator:
   card_due_days: 20
   card_full_payment_share: 0.7      # of statements paid in full; the rest pay card_min_due_pct
   card_min_due_pct: 0.05
+  card_min_due_floor: 200.0         # or the whole balance when it is smaller
   card_apr: 0.42                    # on the revolving balance
-  card_limit_months_of_spend: 3.0
+  card_limit_base: "MASS:75000,AFFLUENT:300000,SME_OWNER:200000,NRI:250000"   # x (0.5 .. 1.5), by segment
+  card_opening_max_util: 0.3        # opening card balance = u x this x limit
   interchange_rate_debit: 0.004
   interchange_rate_credit: 0.018
   atm_replenish_days: 3             # ATM cash is topped up from 1100 every N days
+  atm_cash_opening: 2000000.0       # per own-bank ATM; each top-up restores it
 
 settlement:
   upi_cycles_per_day: 10            # NPCI settlement cycles

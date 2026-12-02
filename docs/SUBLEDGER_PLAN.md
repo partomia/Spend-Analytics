@@ -49,6 +49,7 @@ tests/subledger/
 | `silver.account` | `account_id, cif, product, branch_code, opened_on, status` |
 | `silver.customer` | `cif, segment, home_city_code, onboarded_on` |
 | `bronze.card_master` | `card_hash, account_id, card_type, network, issued_on, status` (deduped with `build_silver.dedupe()`, imported) |
+| `bronze.atm_txn` | `txn_id, atm_id` (silver drops `atm_id`; Decision 21, pending Ravi's ruling) |
 | `ref.atm_location`, `ref.calendar_weekly`, `ref.mcc_category` | see `subledger/schema.py` `SOURCE_CONTRACT` |
 
 `tests/subledger/test_contract.py` builds Spend's silver from empty bronze frames typed exactly
@@ -215,10 +216,12 @@ only, misses included, and the generator is never tuned to make a model pass.
     with the open breaks.
 15. **GL 2350 is NEFT inward clearing for salary and every other inward NEFT** (one clearing
     account per rail, as in the spec's 2300 / 2310 for UPI).
-16. **GL-only lines carry no account.** Interest accrual (5100 / 2200) is per account in
-    `generated_leg`, but its journal lines are GL-only, so customer balances move only when
-    interest is credited quarterly. Customer-side lines carry `account_id` or
-    `card_account_id`.
+16. **GL-only lines carry no account.** Interest accrual (5100 / 2200) is computed per account
+    per day, but `generated_leg` holds one `ACR|product|date` leg per product per day (revised
+    in Phase 1: per-account daily rows would be ~12M legs that carry nothing the GL needs; the
+    per-account daily accruals stay in the simulation's month rows for Phase 2 to reuse).
+    Customer balances move only when interest is credited quarterly. Customer-side lines carry
+    `account_id` or `card_account_id`.
 17. **Spend source tables are `src_*` keys in `config/subledger.yaml`**, separate from the
     sub-ledger's own tables (`source_snapshot` is ours). A test checks no `src_*` table lives
     in a `subl` database and no own table lives outside one.
@@ -237,3 +240,29 @@ only, misses included, and the generator is never tuned to make a model pass.
     scoring, match or recon module that names them, or imports a reader directly or through
     other repo modules, fails `tests/subledger/test_truth_isolation.py`; a planted violation
     shows the checker works.
+21. **`atm_id` comes from `bronze.atm_txn` (needs Ravi's ruling, like R5).** Silver
+    `spend_event` has no `atm_id`, but off-us routing (Decision 10), ATM fees and ATM cash
+    legs need it. `generate_legs` reads `bronze.atm_txn(txn_id, atm_id)` read-only, pinned,
+    deduped with `build_silver.dedupe()`, and joins on `event_id = txn_id`. The alternative is
+    one more additive silver column, which would ride the Phase 4 export rollout (R1).
+22. **Deposit calibration: mean-reverting credits.** Spend's events are debits only, so
+    `generate_legs` invents the inflows. Opening balance = `opening_months_of_spend` (2.5) ×
+    the account's spend level over its first `calibration_days` (30; product fallback when it
+    has none). Each month's credit = max(`credit_floor` × base, base × (1 + margin) +
+    `credit_reversion` × (buffer − balance)), base = trailing 30-day debits; paid as SALARY on
+    a salary-week date or NEFT + up to 4 inward UPI. Without reversion the overdraft rate was
+    17.5%; with it 1.9% (the sweep is in the config comments). The floor keeps salaries from
+    being skipped when an account is above its buffer. The first leg date is
+    `history_start + calibration_days − 1`, so no leg uses data after its own date.
+23. **Card accounts and their cycle.** `card_account_id = 'CC' + card_hash[:16]`; limit =
+    `card_limit_base[segment]` × (0.5 + u), rounded to 5,000; opening utilisation ≤ 30%;
+    statement day from the card hash. Interest = revolving × APR / 12 on the statement;
+    payment (full or minimum, floor 200) from the primary deposit account within the due days.
+24. **Leg ids are readable and stable:** `OD|aid`, `OC|cid`, `NFT0|aid` (funding for accounts
+    opened after the opening date), `SAL|aid|YYYY-MM`, `NFT|...`, `UPI|...|i`, `INT|aid|date`,
+    `CIN|...`, `CPY|cid|stmt`, `ACR|product|date`, plus fee and ATM legs. A leg id never depends
+    on `as_of`, which is what makes later runs prefix-stable.
+25. **Own-bank ATM cash: opening float, replenished every `atm_replenish_days` (3)** by the
+    amount withdrawn, from 1100. On-us P2P can, rarely, land on the payer's own account (R3
+    excludes the payer only at first assignment): 1 of 66,042 on-us payments on the local
+    book, accepted.

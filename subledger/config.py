@@ -15,7 +15,11 @@ import os
 from functools import lru_cache
 from pathlib import Path
 
-import yaml
+try:
+    import yaml
+except ImportError:  # the CDE env ships ruamel.yaml (Great Expectations), not always PyYAML
+    yaml = None
+    from ruamel.yaml import YAML
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_DIR = Path(os.environ.get("SUBL_CONFIG_DIR", ROOT / "config"))
@@ -53,8 +57,10 @@ def _resolve_names(cfg: dict) -> dict:
 
 
 def _load(name: str) -> dict:
-    with open(CONFIG_DIR / name) as f:
-        return yaml.safe_load(f)
+    text = (CONFIG_DIR / name).read_text()
+    if yaml is not None:
+        return yaml.safe_load(text)
+    return YAML(typ="safe").load(text)
 
 
 @lru_cache(maxsize=1)
@@ -86,6 +92,16 @@ def table(key: str) -> str:
 
 def deposit_products() -> list[str]:
     return [p.strip() for p in str(settings()["generator"]["deposit_products"]).split(",") if p.strip()]
+
+
+def generator_map(key: str) -> dict[str, float]:
+    """A "K:v,K:v" generator setting (fallback_monthly_level, card_limit_base) as a dict."""
+    pairs = (p.split(":") for p in str(settings()["generator"][key]).split(",") if p.strip())
+    return {k.strip(): float(v) for k, v in pairs}
+
+
+def interest_rate(product: str) -> float:
+    return float(settings()["generator"].get(f"interest_rate_{product.lower()}", 0.0))
 
 
 def control_gl(product: str) -> str:

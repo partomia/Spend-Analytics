@@ -987,3 +987,37 @@ Ideas taken from the CXR Triage CAI build guide and adapted (PLAN decisions 21-2
   the Spend CAI project to it, so never dispatch from here. The branch is not pushed yet.
 - Open: the generator's on-us share (16.7% of P2P end in `@dbnk`) and the NB primary-account
   rule (R4) are checked against data in Phase 1.
+
+## 2026-12-02: Sub-ledger Phase 1 (legs + journal), branch `feature/subledger`
+
+- Built: `subledger/keyed.py` (keyed hashes and RRN / ARN / UTR, Python and Spark agree),
+  `simulate.py` (deposit credits, daily accrual, quarterly interest; card statements, interest
+  and payments; pure numpy per account in `applyInPandas`, integer paise), `onus.py` (R3, a
+  Fenwick tree, first assignment wins), `sources.py`, `posting.py`, `spark_io.py` (pinning
+  via `{t}.history`, reads `VERSION AS OF`, Iceberg MERGE with delete-missing), `checks.py`;
+  CDE jobs `cde/jobs/subledger/generate_legs.py` and `build_journal.py`; local runner
+  `scripts/run_subl_local.py` (stages legs, journal, checks, verify). Plan Decisions 21-25 and
+  a revised 16 (accrual legs per product per day).
+- Local book as of 2026-09-25: `generate_legs` ~2 min, 1,022,557 legs, 2,522 card accounts,
+  33,683 on-us VPAs (none without an eligible account). Journal: 7,840,440 lines in 3,824,438
+  journals, 0 suspense lines (every NB event resolved its primary account, R4), DR = CR =
+  24,513,766,938.53.
+- Checks 1, 3, 4 PASS: every journal balances and the trial balance is zero on all 544 days;
+  all 2,801,881 events posted exactly once (amount 9,627,298,080.01 matches silver by
+  txn_date); GL 2390 zero on all 543 days it moves.
+- Determinism and prefix stability PASS (verify, EXCEPT ALL over Iceberg snapshots, 8 of 8): a
+  rerun reproduces every row of card_account, onus_vpa_account, generated_leg and
+  journal_line; every row dated on or before 2026-06-29 from an as_of 2026-06-29 run is
+  unchanged by the 2026-09-25 run.
+- Overdraft incidence 1.89% of account-months (7,428 of 394,024) as of 2026-09-25, 2.15% as of
+  2026-06-29 (17.5% before calibration, Decision 22). The formal check 7 lands in Phase 2.
+- On-us payee is the payer's own account in 1 of 66,042 on-us payments (Decision 25).
+- Clearing GLs (2300-2350) carry large balances and 1100 is net credit (-1.07 bn): expected,
+  settlement journals arrive in Phase 3 (Decision 14), so a clearing balance is all unsettled
+  items for now.
+- `subledger/config.py` falls back to ruamel.yaml (as `export_parquet.py` does) for the CDE env.
+- pytest: 303 passed (sub-ledger 67, including an end-to-end synthetic world with checks and
+  the prefix property).
+- Open for Phase 4: CDE driver memory (local runs use 8g; the plan string is large, tests use
+  `localCheckpoint`); incremental writes instead of a full MERGE per run; Ravi's ruling on
+  Decision 21 (`atm_id` from `bronze.atm_txn`). Anomaly injection stays in Phase 7.

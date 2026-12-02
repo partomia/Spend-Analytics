@@ -9,7 +9,8 @@ No column is named after an Impala reserved word.
 
 MONEY = "DECIMAL(18,2)"
 
-# What the sub-ledger reads from Spend, read-only and pinned to a snapshot id (R5 adds card_master).
+# What the sub-ledger reads from Spend, read-only and pinned to a snapshot id (R5 adds card_master,
+# Decision 21 atm_txn).
 # tests/subledger/test_contract.py checks these against build_silver.py and the bronze generator,
 # so a Spend change that would break the sub-ledger fails CI.
 SOURCE_CONTRACT = {
@@ -28,6 +29,8 @@ SOURCE_CONTRACT = {
         ("card_hash", "STRING"), ("account_id", "STRING"), ("card_type", "STRING"), ("network", "STRING"),
         ("issued_on", "DATE"), ("status", "STRING"),
     ],
+    # silver.spend_event has no atm_id; ATM events join it on txn_id = event_id (Decision 21)
+    "atm_txn": [("txn_id", "STRING"), ("atm_id", "STRING")],
     "atm_location": [("atm_id", "STRING"), ("pincode", "STRING"), ("city", "STRING"), ("city_tier", "INT")],
     "calendar_weekly": [("week_end", "DATE"), ("week_start", "DATE"), ("salary_week", "INT"),
                         ("month_end_week", "INT")],

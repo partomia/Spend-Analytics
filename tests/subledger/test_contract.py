@@ -49,8 +49,11 @@ def test_silver_spend_event_customer_account(spark, silver_job, generator):
     _assert_contract("account", _types(account))
 
 
-def test_bronze_card_master(spark, generator):
-    _assert_contract("card_master", _types(_bronze(spark, generator)["card_master"]))
+def test_bronze_card_master_and_atm_txn(spark, generator):
+    bronze = _bronze(spark, generator)
+    _assert_contract("card_master", _types(bronze["card_master"]))
+    _assert_contract("atm_txn", _types(bronze["atm_txn"]))
+    assert "ingested_at" in bronze["atm_txn"].columns, "deduped with build_silver.dedupe()"
 
 
 def test_spend_ref_tables(spark, generator):
@@ -64,6 +67,7 @@ def test_contract_names_are_configured_source_tables():
     prefix = config.settings()["databases"]["prefix"]
     assert tables["src_spend_event"] == f"{prefix}_silver.spend_event"
     assert tables["src_card_master"] == f"{prefix}_bronze.card_master"
+    assert tables["src_atm_txn"] == f"{prefix}_bronze.atm_txn"
     assert all(not v.split(".")[0].startswith(f"{prefix}_subl") for k, v in tables.items() if k.startswith("src_"))
 
 

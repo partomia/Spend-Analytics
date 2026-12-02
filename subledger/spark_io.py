@@ -1,0 +1,112 @@
+"""Writing sub-ledger tables and pinning the Spend sources (Spark, CDE and run_subl_local.py).
+
+Writes follow build_gold_features.bootstrap_or_merge: the first run creates the Iceberg table
+(partitioned as subledger/schema.py PARTITION says), later runs MERGE on the natural keys
+(schema.MERGE_KEYS), update only rows whose values changed and, for tables rebuilt in full,
+delete the rows the run no longer produces. Run ids are not compared, so a rerun that produces
+the same rows commits no change.
+"""
+
+from __future__ import annotations
+
+import logging
+from datetime import date, datetime, timezone
+
+from pyspark.sql import DataFrame, SparkSession
+from pyspark.sql import functions as F
+
+from subledger import config, schema
+
+logger = logging.getLogger(__name__)
+
+RUN_COLUMNS = {"run_id", "created_run_id", "assigned_run_id", "pinned_at"}
+# key in config tables -> what the sub-ledger reads (schema.SOURCE_CONTRACT names the columns)
+SOURCES = ("src_spend_event", "src_account", "src_customer", "src_card_master", "src_atm_txn",
+           "src_atm_location", "src_calendar_weekly")
+
+
+def conform(df: DataFrame, table: str) -> DataFrame:
+    """The table's columns, in schema order and types."""
+    return df.select(*[F.col(c).cast(schema.SPARK_TYPE[t]).alias(c) for c, t in schema.TABLES[table]])
+
+
+def _partition_sql(table: str) -> str:
+    part = schema.PARTITION[table]
+    if not part:
+        return ""
+    transform, col = part
+    return f"PARTITIONED BY ({col if transform == 'identity' else f'{transform}s({col})'})"
+
+
+def write_table(spark: SparkSession, df: DataFrame, table: str, delete_missing: bool = True) -> None:
+    target = config.table(table)
+    spark.sql(f"CREATE DATABASE IF NOT EXISTS {target.split('.')[0]}")
+    view = f"_src_{table}"
+    conform(df, table).createOrReplaceTempView(view)
+    keys = schema.MERGE_KEYS[table]
+    if spark.catalog.tableExists(target):
+        cols = [c for c, _ in schema.TABLES[table] if c not in keys and c not in RUN_COLUMNS]
+        on = " AND ".join(f"t.{c} = s.{c}" for c in keys)
+        changed = " OR ".join(f"NOT (t.{c} <=> s.{c})" for c in cols)
+        spark.sql(f"""
+            MERGE INTO {target} t
+            USING {view} s
+            ON {on}
+            WHEN MATCHED AND ({changed}) THEN UPDATE SET *
+            WHEN NOT MATCHED THEN INSERT *
+            {"WHEN NOT MATCHED BY SOURCE THEN DELETE" if delete_missing else ""}
+        """)
+        logger.info("merged into %s", target)
+    else:
+        spark.sql(f"""
+            CREATE TABLE {target}
+            USING iceberg
+            {_partition_sql(table)}
+            TBLPROPERTIES ('format-version'='2')
+            AS SELECT * FROM {view}
+        """)
+        logger.info("created %s", target)
+
+
+def current_snapshot(spark: SparkSession, name: str) -> tuple[int, datetime]:
+    row = spark.sql(f"SELECT snapshot_id, made_current_at FROM {name}.history WHERE is_current_ancestor "
+                    f"ORDER BY made_current_at DESC LIMIT 1").first()
+    return int(row[0]), row[1]
+
+
+def pin_sources(spark: SparkSession, run_id: str, as_of: date) -> dict[str, int]:
+    """Record the current snapshot of every Spend source (subl_ref.source_snapshot) for this run."""
+    pinned_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    rows = []
+    for key in SOURCES:
+        name = config.table(key)
+        sid, ts = current_snapshot(spark, name)
+        n = spark.sql(f"SELECT COUNT(*) FROM {name} VERSION AS OF {sid}").first()[0]
+        rows.append((run_id, as_of, key, sid, ts, n, pinned_at))
+        logger.info("pinned %s at snapshot %d (%d rows)", name, sid, n)
+    df = spark.createDataFrame(rows, schema.spark_ddl("source_snapshot"))
+    write_table(spark, df, "source_snapshot", delete_missing=False)
+    return {r[2]: r[3] for r in rows}
+
+
+def read_pins(spark: SparkSession, run_id: str) -> dict[str, int]:
+    rows = spark.table(config.table("source_snapshot")).where(F.col("run_id") == run_id).collect()
+    pins = {r["source_table"]: int(r["snapshot_id"]) for r in rows}
+    missing = set(SOURCES) - set(pins)
+    if missing:
+        raise SystemExit(f"run {run_id}: no source snapshot for {sorted(missing)}; run generate_legs first")
+    return pins
+
+
+def latest_run_id(spark: SparkSession, as_of: date) -> str:
+    row = (spark.table(config.table("source_snapshot")).where(F.col("as_of") == F.lit(as_of))
+           .orderBy(F.col("pinned_at").desc()).select("run_id").first())
+    if row is None:
+        raise SystemExit(f"no pinned sources for as_of {as_of}; run generate_legs first")
+    return row[0]
+
+
+def read_sources(spark: SparkSession, pins: dict[str, int]) -> dict[str, DataFrame]:
+    """The Spend sources at their pinned snapshots, keyed without the src_ prefix."""
+    return {key.removeprefix("src_"): spark.sql(f"SELECT * FROM {config.table(key)} VERSION AS OF {sid}")
+            for key, sid in pins.items()}
