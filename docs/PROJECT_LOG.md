@@ -961,3 +961,29 @@ Ideas taken from the CXR Triage CAI build guide and adapted (PLAN decisions 21-2
 - DAG: a run that went scheduling -> failed was reported as "ended with status failed"; the
   `started` flag was set before the terminal checks, so the final poll counted as a start. It
   now names the quota. pytest: 236 passed.
+
+## 2026-12-02: Sub-ledger Phase 0 (foundations), branch `feature/subledger`
+
+- Second product on the same dataset: a deposit and card sub-ledger with settlement
+  reconciliation. Spec `docs/SUBLEDGER_SPEC.md` (rev 2, rulings R1-R6), plan as built
+  `docs/SUBLEDGER_PLAN.md` (Decisions 1-20). PLAN.md has a "Products" section.
+- Built: `config/subledger.yaml`, `gl_chart.yaml` (the spec's chart plus 3900, Decision 9),
+  `posting_rules.yaml` (ordered, first match wins, posting and settlement journals);
+  `subledger/config.py` (`SUBL_` env overrides, `rules_version` content hash) and
+  `subledger/schema.py` (every table, its partitioning and MERGE keys, the source contract).
+- Spend change, local only until the Phase 4 rollout (Decision 1): `silver.spend_event` gains
+  `payee_vpa`, `card_hash`, `card_type`, appended after the existing columns; export rules
+  encrypt / drop / keep. Silver rebuilt from the existing bronze (no regeneration): 2,801,881
+  events; `payee_vpa` set on all 1,607,601 UPI events, `card_hash` and `card_type` on all
+  581,532 CARD events, NULL elsewhere.
+- Tests: contract (silver built from typed empty bronze, plus `card_master` and the ref tables),
+  config (every journal balances by construction, every GL exists, every event shape finds a
+  rule, rates in 0-1) and truth isolation (repo-wide, by name and by import, with a planted
+  violation). pytest: 280 passed.
+- Spend's local `daily_run.py --backend parquet` passes its gate (category accuracy seed 0.926,
+  mcc 0.934, WAPE ratio 0.775, coverage 0.765), 37 s.
+- R2 check: `.github/workflows/ci.yml` runs nothing on a push of a non-main branch; a pull
+  request runs `test` and `train-validate` only; a manual dispatch from this branch would sync
+  the Spend CAI project to it, so never dispatch from here. The branch is not pushed yet.
+- Open: the generator's on-us share (16.7% of P2P end in `@dbnk`) and the NB primary-account
+  rule (R4) are checked against data in Phase 1.
