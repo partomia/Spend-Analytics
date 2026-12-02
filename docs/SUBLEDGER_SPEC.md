@@ -295,6 +295,52 @@ A sub-ledger failure never affects Spend.
   Credit-card spend still goes to `card_account_id`, never to that deposit account. The card
   payment leg debits the same primary deposit account.
 
+### Rulings R7–R11 (Phase 1 review, 2026-12-02). Recorded as Decisions 26–30 in SUBLEDGER_PLAN.md
+
+- **R7 — atm_id (1A).** atm_id comes from `bronze.atm_txn`, read-only, pinned in
+  `subl_ref.source_snapshot` like card_master. Dedupe it with build_silver's `dedupe()` (import
+  it, don't copy it). Join on `event_id = txn_id`. `atm_txn (txn_id, card_hash, atm_id, amount,
+  txn_ts)` is in `test_contract.py`. DQ: every ATM event resolves to exactly one atm_id (count of
+  unresolved events = 0, critical).
+- **R8 — Check 5 before settlement (2A, modified).** Build check 5 now, against an independent
+  source so it isn't true by definition. Until settlement exists, each clearing GL's cumulative
+  balance per day must equal the cumulative sum of the matching spend_event amounts (plus
+  generated legs) by channel, computed straight from `silver.spend_event` and `generated_leg`,
+  not from journal_line. Severity for now: "critical-provisional". In Phase 3 it becomes
+  balance = open settlement items, with the sum of injected open breaks from break_truth as the
+  tolerance. Log which form ran.
+- **R9 — Dense daily balances (3A).** One row per account per day, from each account's
+  opened_on (no rows before it), partitioned by month, written with MERGE on
+  `(account_id, balance_date)`. Record the local row counts and the expected cluster counts
+  (about 10x; estimated from the full book as accounts × days) in PROJECT_LOG, to size Phase 4
+  compute before the rollout.
+- **R10 — Branches per leg (4A, refined).**
+  - Each GL-side line takes the branch of the customer line it pairs with in the posting rule.
+    On-us P2P across branches books 2390 in the payer's branch and in the payee's branch.
+    Bank-wide, 2390 nets to zero (check 4, unchanged); per branch, the 2390 balance is the
+    inter-branch position: report it, don't fail on it.
+  - Interest accrual is per account, so it takes the account's branch (branch P&L), not HO.
+  - ATM cash (1300) takes a custodian branch per atm_id: the lowest branch_code in the ATM's
+    city from atm_location, mapped deterministically and stored in `subl_ref.atm_custodian`;
+    HO only if the city has no branch.
+  - Only journals with no customer side and no ATM go to HO. Report HO line counts by event_type.
+  - New DQ check: each branch's trial balance nets to zero every day (critical).
+- **R11 — Overdraft rate (5A + realism).** The rate is the share of account-months (months the
+  account was open) with at least one negative closing balance, from `account_balance_daily`.
+  - First recompute Phase 1's 1.89% with this definition and report both numbers. If the new
+    number falls outside 1–4%, recalibrate the opening-balance and credit model in
+    `config/subledger.yaml`, log the change, and do not touch the tolerance.
+  - Realism: an Indian CBS declines an SA/SALARY/NRE debit with insufficient funds; only CA (and
+    charges such as fees or GST) can genuinely push a balance negative. Keep the flag but name it
+    `insufficient_funds_flag` for SA/SALARY/NRE and `overdrawn_flag` for CA, and report them
+    separately by product. Open item for Phase 3: turning insufficient-funds debits into
+    declined or reversed events (with their reversal entries) is a candidate source of realistic
+    reversal breaks. Not built now.
+- **Phase 2 done-when:** all 7 hard checks plus the branch trial-balance check pass locally, both
+  overdraft numbers are reported, the rerun and prefix-stability checks pass for
+  account_balance_daily, card_account_balance_daily and trial_balance_daily, and all tests are
+  green; then the PROJECT_LOG entry and a commit on feature/subledger.
+
 ### Volume notes
 
 About 31.5M events give roughly 70–100M journal lines and about 120M account-day balances.

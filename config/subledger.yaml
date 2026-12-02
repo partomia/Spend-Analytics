@@ -23,8 +23,9 @@ tables:
   src_account: "{spend_silver}.account"
   src_spend_event: "{spend_silver}.spend_event"
   src_card_master: "{spend_bronze}.card_master"
-  src_atm_txn: "{spend_bronze}.atm_txn"          # atm_id of ATM events (Decision 21)
+  src_atm_txn: "{spend_bronze}.atm_txn"          # atm_id of ATM events (R7, Decision 26)
   src_atm_location: "{spend_ref}.atm_location"
+  src_pincode_geo: "{spend_ref}.pincode_geo"     # ATM city code, for the custodian branch (Decision 29)
   src_calendar_weekly: "{spend_ref}.calendar_weekly"
   src_mcc_category: "{spend_ref}.mcc_category"
   # subl_ref
@@ -32,6 +33,7 @@ tables:
   posting_rules: "{ref}.posting_rules"
   card_account: "{ref}.card_account"
   onus_vpa_account: "{ref}.onus_vpa_account"
+  atm_custodian: "{ref}.atm_custodian"
   break_truth: "{ref}.break_truth"
   anomaly_truth: "{ref}.anomaly_truth"
   dq_results: "{ref}.dq_results"
@@ -82,6 +84,9 @@ generator:
   onus_handle: "@dbnk"              # payee VPA suffix of an on-us UPI P2P (R3)
   deposit_products: "SA,SALARY,CA,NRE"
   overdraft_target: 0.02            # account-months with a negative end-of-day balance
+  od_facility_products: "CA"          # may go negative by arrangement (overdrawn_flag); other products
+                                    # get insufficient_funds_flag (R11, Decision 30)
+  head_office_branch: "HO"          # branch of lines with no customer, leg branch or ATM (Decision 29)
   # Calibration (Decision 22). An account's spend level is its debits over its first
   # calibration_days of history; the opening balance is opening_months_of_spend of it. A month's
   # credits are base * (1 + credit_margin_mean + credit_margin_sd * z) + credit_reversion *

@@ -58,13 +58,7 @@ def build(spark: SparkSession, src: dict[str, DataFrame], as_of: date, run_id: s
 
 
 def run(spark: SparkSession, as_of: date | None, run_id: str | None) -> dict:
-    snap = spark.table(config.table("source_snapshot"))
-    if run_id is None:
-        if as_of is None:
-            as_of = spark.table(config.table("src_spend_event")).agg(F.max("txn_date")).first()[0]
-        run_id = spark_io.latest_run_id(spark, as_of)
-    elif as_of is None:
-        as_of = snap.where(F.col("run_id") == run_id).select("as_of").first()[0]
+    as_of, run_id = spark_io.resolve_run(spark, as_of, run_id)
     src = spark_io.read_sources(spark, spark_io.read_pins(spark, run_id))
     t = config.table
     lines = build(spark, src, as_of, run_id, spark.table(t("card_account")), spark.table(t("onus_vpa_account")),

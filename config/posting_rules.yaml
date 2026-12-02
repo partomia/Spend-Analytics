@@ -18,6 +18,9 @@
 #           none      a GL-only line
 #   sub     the gl's sub_key value on this line (network, atm_id)
 #   amount  one of amount_bases
+#   branch_of  (GL-only lines) the line_no whose party's branch this line books in; needed only
+#           when the journal has two parties, otherwise the journal's party line (Decision 29).
+#           A journal with no party books in the leg's branch_code, else head_office_branch.
 #
 # A customer, payee or card line whose party does not resolve posts to unresolved_gl instead
 # and is counted by DQ (expected 0).
@@ -61,8 +64,8 @@ rules:
     match: {source: UPI, channel: UPI_P2P, onus: true}
     posting:
       - {side: DR, gl: DEPOSIT, party: customer, amount: amount}
-      - {side: CR, gl: "2390", amount: amount}
-      - {side: DR, gl: "2390", amount: amount}
+      - {side: CR, gl: "2390", amount: amount, branch_of: 1}
+      - {side: DR, gl: "2390", amount: amount, branch_of: 4}
       - {side: CR, gl: DEPOSIT, party: payee, amount: amount}
 
   UPI_OUTWARD:                      # P2M, and P2P off-us

@@ -6,7 +6,7 @@ from collections import defaultdict
 
 import pytest
 
-from subledger import config, schema
+from subledger import config, posting, schema
 
 RULES = config.posting_rules()
 CHART = config.gl_chart()
@@ -55,6 +55,18 @@ def test_every_line_is_well_formed():
             assert party in ("customer", "payee"), f"{where}: a DEPOSIT line needs a customer or payee account"
         if party == "card":
             assert line["gl"] == "1200", f"{where}: card lines post to the card receivables control"
+
+
+def test_every_line_has_a_branch_party():
+    """Decision 29: a GL-only line books in the branch of the party it pairs with; a journal with two
+    parties names it (branch_of), so rule_lines() never has to guess."""
+    posting.rule_lines("settlement")
+    lines = {(r["event_type"], r["line_no"]): r for r in posting.rule_lines("posting")}
+    assert [lines[("UPI_ONUS", i)]["pair"] for i in (1, 2, 3, 4)] == ["customer", "customer", "payee", "payee"]
+    assert {lines[("ATM_FEE", i)]["pair"] for i in (1, 2, 3)} == {"customer"}
+    assert lines[("INTEREST_ACCRUAL", 1)]["pair"] is None and lines[("ATM_REPLENISH", 1)]["pair"] is None
+    with pytest.raises(ValueError, match="branch_of"):
+        posting.branch_party([{"party": "customer"}, {"gl": "2390"}, {"party": "payee"}], 1)
 
 
 def test_every_gl_referenced_exists_in_the_chart():

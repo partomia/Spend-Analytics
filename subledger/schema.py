@@ -29,9 +29,12 @@ SOURCE_CONTRACT = {
         ("card_hash", "STRING"), ("account_id", "STRING"), ("card_type", "STRING"), ("network", "STRING"),
         ("issued_on", "DATE"), ("status", "STRING"),
     ],
-    # silver.spend_event has no atm_id; ATM events join it on txn_id = event_id (Decision 21)
-    "atm_txn": [("txn_id", "STRING"), ("atm_id", "STRING")],
+    # silver.spend_event has no atm_id; ATM events join it on txn_id = event_id (R7, Decision 26)
+    "atm_txn": [("txn_id", "STRING"), ("card_hash", "STRING"), ("atm_id", "STRING"), ("amount", "DOUBLE"),
+                ("txn_ts", "TIMESTAMP")],
     "atm_location": [("atm_id", "STRING"), ("pincode", "STRING"), ("city", "STRING"), ("city_tier", "INT")],
+    # the ATM's city code, as build_silver maps ATMs (custodian branch, Decision 29)
+    "pincode_geo": [("pincode", "STRING"), ("city", "STRING"), ("city_code", "STRING")],
     "calendar_weekly": [("week_end", "DATE"), ("week_start", "DATE"), ("salary_week", "INT"),
                         ("month_end_week", "INT")],
     "mcc_category": [("mcc", "INT"), ("category", "STRING")],
@@ -58,6 +61,11 @@ TABLES = {
     "onus_vpa_account": [
         ("payee_vpa", "STRING"), ("account_id", "STRING"), ("cif", "STRING"), ("first_txn_date", "DATE"),
         ("n_eligible", "INT"), ("assigned_run_id", "STRING"),
+    ],
+    # branch that holds an own-bank ATM's cash (R10, Decision 29); HO when its city has no branch
+    "atm_custodian": [
+        ("atm_id", "STRING"), ("city", "STRING"), ("city_code", "STRING"), ("is_offus", "BOOLEAN"),
+        ("custodian_branch", "STRING"), ("created_run_id", "STRING"),
     ],
     # answer keys: evaluation code only (tests/subledger/test_truth_isolation.py)
     "break_truth": [
@@ -88,7 +96,9 @@ TABLES = {
         ("leg_id", "STRING"), ("leg_type", "STRING"), ("account_id", "STRING"), ("card_account_id", "STRING"),
         ("cif", "STRING"), ("value_date", "DATE"), ("txn_ts", "TIMESTAMP"), ("amount", MONEY), ("gst", MONEY),
         ("ext_ref", "STRING"), ("counterparty", "STRING"), ("atm_id", "STRING"), ("network", "STRING"),
-        ("source_event_id", "STRING"), ("run_id", "STRING"),
+        ("source_event_id", "STRING"),
+        # set only on legs with no party: interest accrual (account branch), ATM cash (custodian)
+        ("branch_code", "STRING"), ("run_id", "STRING"),
     ],
     "stl_npci_upi": [
         ("file_id", "STRING"), ("line_no", "INT"), ("settle_date", "DATE"), ("cycle", "INT"), ("rrn", "STRING"),
@@ -126,12 +136,14 @@ TABLES = {
         ("dr_amount", MONEY), ("cr_amount", MONEY), ("ext_ref", "STRING"), ("channel", "STRING"),
         ("narration", "STRING"), ("rules_version", "STRING"), ("run_id", "STRING"),
     ],
+    # balances in the customer's sign: CR - DR, negative = owed to the bank (Decision 28)
     "account_balance_daily": [
         ("account_id", "STRING"), ("balance_date", "DATE"), ("cif", "STRING"), ("product", "STRING"),
         ("branch_code", "STRING"), ("gl_code", "STRING"), ("opening_balance", MONEY), ("dr_total", MONEY),
-        ("cr_total", MONEY), ("closing_balance", MONEY), ("n_lines", "INT"), ("is_overdrawn", "BOOLEAN"),
-        ("run_id", "STRING"),
+        ("cr_total", MONEY), ("closing_balance", MONEY), ("n_lines", "INT"),
+        ("insufficient_funds_flag", "BOOLEAN"), ("overdrawn_flag", "BOOLEAN"), ("run_id", "STRING"),
     ],
+    # DR - CR: the amount the cardholder owes
     "card_account_balance_daily": [
         ("card_account_id", "STRING"), ("balance_date", "DATE"), ("cif", "STRING"), ("network", "STRING"),
         ("opening_balance", MONEY), ("dr_total", MONEY), ("cr_total", MONEY), ("closing_balance", MONEY),
@@ -196,7 +208,8 @@ TABLES = {
 }
 
 LAYER = {
-    **{t: "ref" for t in ("gl_chart", "posting_rules", "card_account", "onus_vpa_account", "break_truth",
+    **{t: "ref" for t in ("gl_chart", "posting_rules", "card_account", "onus_vpa_account", "atm_custodian",
+                          "break_truth",
                           "anomaly_truth", "dq_results", "source_snapshot")},
     **{t: "bronze" for t in ("generated_leg", "stl_npci_upi", "stl_card_network", "stl_atm_switch", "stl_bbps",
                              "stl_neft_inward")},
@@ -209,6 +222,7 @@ LAYER = {
 # Iceberg partition transform per table: (transform, column); None = unpartitioned
 PARTITION = {
     "gl_chart": None, "posting_rules": None, "card_account": None, "onus_vpa_account": None,
+    "atm_custodian": None,
     "break_truth": ("month", "txn_date"), "anomaly_truth": ("month", "posting_date"), "dq_results": None,
     "source_snapshot": None,
     "generated_leg": ("month", "value_date"),
@@ -231,6 +245,7 @@ MERGE_KEYS = {
     "posting_rules": ["event_type", "leg", "line_no"],
     "card_account": ["card_account_id"],
     "onus_vpa_account": ["payee_vpa"],
+    "atm_custodian": ["atm_id"],
     "break_truth": ["break_id"],
     "anomaly_truth": ["anomaly_id"],
     "dq_results": None,

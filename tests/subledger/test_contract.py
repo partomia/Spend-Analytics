@@ -57,7 +57,7 @@ def test_bronze_card_master_and_atm_txn(spark, generator):
 
 
 def test_spend_ref_tables(spark, generator):
-    for table in ("atm_location", "calendar_weekly", "mcc_category"):
+    for table in ("atm_location", "pincode_geo", "calendar_weekly", "mcc_category"):
         _assert_contract(table, _types(_ref(spark, generator, table)))
 
 

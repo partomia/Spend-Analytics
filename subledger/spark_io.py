@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 RUN_COLUMNS = {"run_id", "created_run_id", "assigned_run_id", "pinned_at"}
 # key in config tables -> what the sub-ledger reads (schema.SOURCE_CONTRACT names the columns)
 SOURCES = ("src_spend_event", "src_account", "src_customer", "src_card_master", "src_atm_txn",
-           "src_atm_location", "src_calendar_weekly")
+           "src_atm_location", "src_pincode_geo", "src_calendar_weekly")
 
 
 def conform(df: DataFrame, table: str) -> DataFrame:
@@ -45,15 +45,22 @@ def write_table(spark: SparkSession, df: DataFrame, table: str, delete_missing: 
     conform(df, table).createOrReplaceTempView(view)
     keys = schema.MERGE_KEYS[table]
     if spark.catalog.tableExists(target):
-        cols = [c for c, _ in schema.TABLES[table] if c not in keys and c not in RUN_COLUMNS]
-        on = " AND ".join(f"t.{c} = s.{c}" for c in keys)
+        have = set(spark.table(target).columns)
+        added = [(c, t) for c, t in schema.TABLES[table] if c not in have]
+        if added:   # additive schema change: new columns, NULL in existing rows
+            spark.sql(f"ALTER TABLE {target} ADD COLUMNS ("
+                      + ", ".join(f"{c} {schema.SPARK_TYPE[t]}" for c, t in added) + ")")
+            logger.info("added columns %s to %s", [c for c, _ in added], target)
+        every = [c for c, _ in schema.TABLES[table]]
+        cols = [c for c in every if c not in keys and c not in RUN_COLUMNS]
+        on = " AND ".join(f"t.{c} <=> s.{c}" for c in keys)   # trial_balance_daily keys can be NULL
         changed = " OR ".join(f"NOT (t.{c} <=> s.{c})" for c in cols)
         spark.sql(f"""
             MERGE INTO {target} t
             USING {view} s
             ON {on}
-            WHEN MATCHED AND ({changed}) THEN UPDATE SET *
-            WHEN NOT MATCHED THEN INSERT *
+            WHEN MATCHED AND ({changed}) THEN UPDATE SET {", ".join(f"t.{c} = s.{c}" for c in every)}
+            WHEN NOT MATCHED THEN INSERT ({", ".join(every)}) VALUES ({", ".join(f"s.{c}" for c in every)})
             {"WHEN NOT MATCHED BY SOURCE THEN DELETE" if delete_missing else ""}
         """)
         logger.info("merged into %s", target)
@@ -104,6 +111,21 @@ def latest_run_id(spark: SparkSession, as_of: date) -> str:
     if row is None:
         raise SystemExit(f"no pinned sources for as_of {as_of}; run generate_legs first")
     return row[0]
+
+
+def resolve_run(spark: SparkSession, as_of: date | None, run_id: str | None) -> tuple[date, str]:
+    """(as_of, run_id) of a downstream stage: the given run's as_of, or the latest run for as_of
+    (default: the last txn_date in spend_event)."""
+    if run_id is None:
+        if as_of is None:
+            as_of = spark.table(config.table("src_spend_event")).agg(F.max("txn_date")).first()[0]
+        return as_of, latest_run_id(spark, as_of)
+    if as_of is None:
+        row = spark.table(config.table("source_snapshot")).where(F.col("run_id") == run_id).select("as_of").first()
+        if row is None:
+            raise SystemExit(f"unknown run {run_id}; run generate_legs first")
+        as_of = row[0]
+    return as_of, run_id
 
 
 def read_sources(spark: SparkSession, pins: dict[str, int]) -> dict[str, DataFrame]:

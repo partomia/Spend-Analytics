@@ -140,7 +140,8 @@ def posting_events(src: dict[str, DataFrame], as_of: date, card_account: DataFra
         F.when(F.col("onus") & (F.col("channel") == "UPI_P2P"), F.col("payee_account_id")).alias("payee_account_id"),
         F.when(F.col("card_type") == "CREDIT", F.col("card_account_id")).alias("card_account_id"),
         "network", "atm_id", ext_ref.alias("ext_ref"),
-        F.coalesce("merchant_key", "payee_vpa", "atm_id").alias("narration"))
+        F.coalesce("merchant_key", "payee_vpa", "atm_id").alias("narration"),
+        F.lit(None).cast("string").alias("branch_code"))
 
 
 def leg_events(legs: DataFrame) -> DataFrame:
@@ -153,7 +154,30 @@ def leg_events(legs: DataFrame) -> DataFrame:
         "value_date", money("amount").alias("amount"), F.lit(0).cast("decimal(18,2)").alias("interchange"),
         F.coalesce(money("gst"), F.lit(0).cast("decimal(18,2)")).alias("gst"),
         F.col("account_id").alias("customer_account_id"), null_s.alias("payee_account_id"), "card_account_id",
-        "network", "atm_id", "ext_ref", F.col("counterparty").alias("narration"))
+        "network", "atm_id", "ext_ref", F.col("counterparty").alias("narration"), "branch_code")
+
+
+def atm_custodians(atm_location: DataFrame, pincode_geo: DataFrame, account: DataFrame, customer: DataFrame,
+                   run_id: str) -> DataFrame:
+    """subl_ref.atm_custodian (Decision 29): the lowest branch_code among the branches of the ATM's
+    city. The ATM's city code comes from its pincode, as build_silver maps ATMs; a branch's city is
+    its account holders' most common home_city_code. Only branches with an account opened by
+    opening_date count, so the custodian does not depend on as_of."""
+    g = config.settings()["generator"]
+    opening = date.fromisoformat(g["opening_date"])
+    holders = (account.where(F.col("opened_on") <= F.lit(opening)).select("branch_code", "cif")
+               .join(customer.select("cif", "home_city_code"), "cif")
+               .groupBy("branch_code", "home_city_code").agg(F.count("*").alias("n")))
+    w = Window.partitionBy("branch_code").orderBy(F.col("n").desc(), "home_city_code")
+    branch_city = holders.withColumn("_rn", F.row_number().over(w)).where("_rn = 1").select(
+        "branch_code", F.col("home_city_code").alias("city_code"))
+    custodian = branch_city.groupBy("city_code").agg(F.min("branch_code").alias("custodian_branch"))
+    geo = pincode_geo.groupBy("pincode").agg(F.min("city_code").alias("city_code"))
+    return (atm_location.select("atm_id", "pincode", "city").join(geo, "pincode", "left")
+            .join(custodian, "city_code", "left")
+            .select("atm_id", "city", "city_code", atm_offus_flag().alias("is_offus"),
+                    F.coalesce("custodian_branch", F.lit(g["head_office_branch"])).alias("custodian_branch"),
+                    F.lit(run_id).alias("created_run_id")))
 
 
 def party_dim(accounts: DataFrame, card_account: DataFrame) -> DataFrame:

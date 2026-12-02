@@ -1,25 +1,27 @@
-"""generate_legs and build_journal end to end on a small synthetic world (plain Spark, no Iceberg):
-every hard check of Phase 1 passes, every rule shape is exercised, and a later as_of leaves the
-earlier rows unchanged."""
+"""generate_legs, build_journal, build_balances and gl_rollup end to end on a small synthetic world
+(plain Spark, no Iceberg): every hard check passes (overdraft incidence aside: five accounts are no
+sample), every rule shape is exercised, branches follow Decision 29, tampering is caught, and a
+later as_of leaves the earlier rows unchanged."""
 
 import random
 from datetime import date, datetime, timedelta
 
 import pytest
+from pyspark.sql import functions as F
 
-from subledger import checks, config, keyed, sources
+from subledger import balances, checks, config, keyed, sources
 from tests.conftest import ROOT, _load
 
 START = date(2025, 4, 1)
 AS_OF = date(2025, 8, 20)
 EARLIER = date(2025, 6, 29)
+JOBS = ROOT / "cde" / "jobs" / "subledger"
 
 
 @pytest.fixture(scope="module")
 def jobs():
     pytest.importorskip("pyspark")
-    return (_load(ROOT / "cde" / "jobs" / "subledger" / "generate_legs.py"),
-            _load(ROOT / "cde" / "jobs" / "subledger" / "build_journal.py"))
+    return (_load(JOBS / "generate_legs.py"), _load(JOBS / "build_journal.py"), _load(JOBS / "build_balances.py"))
 
 
 def _world(spark):
@@ -88,6 +90,8 @@ def _world(spark):
                                          "amount double, batch_as_of date, ingested_at timestamp"),
         "atm_location": spark.createDataFrame(atms, "atm_id string, pincode string, city string, state string, "
                                               "city_tier int"),
+        "pincode_geo": spark.createDataFrame([("560001", "Bengaluru", "C01")],
+                                             "pincode string, city string, city_code string"),
         "calendar_weekly": spark.createDataFrame([(f, f - timedelta(days=6), int(f.day <= 14)) for f in fridays],
                                                  "week_end date, week_start date, salary_week int"),
     }
@@ -99,13 +103,22 @@ def world(spark):
 
 
 def _run(spark, jobs, world, as_of):
-    gen, journal = jobs
-    frames, stats = gen.build(spark, world, as_of, f"t-{as_of}")
+    gen, journal, bal = jobs
+    run_id = f"t-{as_of}"
+    frames, stats = gen.build(spark, world, as_of, run_id)
     # the jobs hand over through tables; checkpoints stand in for them and keep the plans small
     frames = {k: v.localCheckpoint() for k, v in frames.items()}
-    lines = journal.build(spark, world, as_of, f"t-{as_of}", frames["card_account"], frames["onus_vpa_account"],
+    lines = journal.build(spark, world, as_of, run_id, frames["card_account"], frames["onus_vpa_account"],
                           frames["generated_leg"]).localCheckpoint()
+    frames.update({k: v.localCheckpoint() for k, v in bal.build(lines, world["account"], frames["card_account"],
+                                                                 as_of, run_id).items()})
+    frames["trial_balance_daily"] = balances.trial_balance(lines, as_of, run_id).localCheckpoint()
     return frames, lines, stats
+
+
+def _inputs(world, frames, lines):
+    return {"journal_line": lines, "spend_event": world["spend_event"], "atm_txn": world["atm_txn"],
+            "account": world["account"], **frames}
 
 
 @pytest.fixture(scope="module")
@@ -113,11 +126,86 @@ def run_full(spark, jobs, world):
     return _run(spark, jobs, world, AS_OF)
 
 
+def _results(t):
+    frames, specs = checks.hard_checks(t, AS_OF)
+    return {(r["table"], r["check"]): r for r in checks.evaluate(frames, specs)}
+
+
 def test_hard_checks_pass(run_full, world):
-    _, lines, _ = run_full
-    results = checks.run_all(lines, world["spend_event"], AS_OF)
-    assert all(r["passed"] for r in results), [r for r in results if not r["passed"]]
-    assert results[3]["suspense_lines"] == 0
+    frames, lines, _ = run_full
+    results = _results(_inputs(world, frames, lines))
+    failed = {k: r for k, r in results.items() if not r["passed"] and not k[1].startswith("7 ")}
+    assert not failed, failed
+    assert any(k[1].startswith("5 ") and r["severity"] == checks.PROVISIONAL for k, r in results.items())
+    assert len(results) >= 20
+    assert all(r["element_count"] > 0 for r in results.values())
+
+
+@pytest.mark.parametrize("tamper", ["balance", "unposted_leg"])
+def test_checks_catch_tampering(spark, run_full, world, tamper):
+    frames, lines, _ = run_full
+    t = dict(_inputs(world, frames, lines))
+    if tamper == "balance":       # one account-day closes 1 rupee off
+        abd = frames["account_balance_daily"]
+        key = abd.select("account_id", "balance_date").orderBy("account_id", "balance_date").first()
+        hit = (F.col("account_id") == key[0]) & (F.col("balance_date") == key[1])
+        t["account_balance_daily"] = abd.withColumn(
+            "closing_balance", F.when(hit, F.col("closing_balance") + 1).otherwise(F.col("closing_balance")))
+        expect = [("account_balance_daily", "6 every row: opening + movement = closing = next opening"),
+                  ("account_balance_daily", "2 customer balances = control GL, per product per day")]
+    else:                         # a salary credit that never reached the journal
+        legs = frames["generated_leg"]
+        t["generated_leg"] = legs.unionByName(legs.where("leg_type = 'SALARY'").limit(1)
+                                              .withColumn("leg_id", F.lit("SAL|ghost")))
+        expect = [("trial_balance_daily", f"5 clearing GL = independent source ({checks.CHECK5_FORM})")]
+    results = _results(t)
+    assert all(not results[k]["passed"] for k in expect)
+    assert sum(not r["passed"] and not k[1].startswith("7 ") for k, r in results.items()) >= len(expect)
+
+
+def test_balance_tables(run_full, world):
+    frames, lines, _ = run_full
+    abd, cbd = frames["account_balance_daily"], frames["card_account_balance_daily"]
+    # dense from max(opened_on, opening_date): the CA account opened 2025-05-12 starts that day
+    first = {r[0]: r[1] for r in abd.groupBy("account_id").agg(F.min("balance_date")).collect()}
+    assert first["CA00000004"] == date(2025, 5, 12) and first["SA00000001"] == date(2025, 3, 31)
+    assert abd.where("account_id = 'SA00000001'").count() == (AS_OF - date(2025, 3, 31)).days + 1
+    # flags by product (R11): overdrawn only for CA, insufficient funds only for the others
+    assert abd.where("overdrawn_flag AND product != 'CA'").count() == 0
+    assert abd.where("insufficient_funds_flag AND product = 'CA'").count() == 0
+    assert abd.where("(closing_balance < 0) != (overdrawn_flag OR insufficient_funds_flag)").count() == 0
+    # the card's statement rows: statement_balance is the close on the statement day
+    due_days = int(config.settings()["generator"]["card_due_days"])
+    stmt = cbd.where(f"balance_date = date_add(due_date, -{due_days})").select(
+        "closing_balance", "statement_balance", "min_due").collect()
+    assert stmt and all(r[0] == r[1] for r in stmt)
+    assert all(r[2] == 0 or r[2] <= r[1] for r in stmt)
+
+
+def test_branches(run_full, world):
+    frames, lines, _ = run_full
+    assert lines.where("branch_code IS NULL").count() == 0
+    # on-us P2P: the 2390 credit books in the payer's branch, the 2390 debit in the payee's
+    onus = lines.where("event_type = 'UPI_ONUS'")
+    pairs = (onus.where("line_no = 1").select("journal_id", F.col("branch_code").alias("payer"))
+             .join(onus.where("line_no = 2").select("journal_id", F.col("branch_code").alias("l2")), "journal_id")
+             .join(onus.where("line_no = 3").select("journal_id", F.col("branch_code").alias("l3")), "journal_id")
+             .join(onus.where("line_no = 4").select("journal_id", F.col("branch_code").alias("payee")), "journal_id"))
+    assert pairs.count() and pairs.where("payer != l2 OR payee != l3").count() == 0
+    # a GL-only line of a one-party journal books in that party's branch
+    fee = lines.where("event_type = 'ATM_FEE'").groupBy("journal_id").agg(F.countDistinct("branch_code").alias("n"))
+    assert fee.where("n != 1").count() == 0
+    # accrual in the account's branch; ATM cash in the custodian: the lowest branch of the city that
+    # had an account by opening_date (B003 opened later)
+    cust = {r[0]: r[1] for r in frames["atm_custodian"].select("atm_id", "custodian_branch").collect()}
+    assert set(cust.values()) == {"B001"}
+    acr = {r[0] for r in lines.where("event_type = 'INTEREST_ACCRUAL'").select("branch_code").distinct().collect()}
+    assert acr and acr <= {"B001", "B002"}
+    atm = {r[0] for r in lines.where("event_type IN ('OPENING_ATM_CASH', 'ATM_REPLENISH')")
+           .select("branch_code").distinct().collect()}
+    assert atm == {"B001"}
+    head_office = config.settings()["generator"]["head_office_branch"]
+    assert lines.where(F.col("branch_code") == head_office).count() == 0
 
 
 def test_every_party_and_rule_shape(run_full, world):
@@ -163,6 +251,9 @@ def test_an_earlier_as_of_gives_the_same_earlier_rows(spark, jobs, world, run_fu
     assert rows(early_lines, "posting_date") == rows(lines, "posting_date", EARLIER)
     assert rows(early_frames["onus_vpa_account"], "first_txn_date") == rows(
         frames["onus_vpa_account"], "first_txn_date", EARLIER)
+    for t in ("account_balance_daily", "card_account_balance_daily", "trial_balance_daily"):
+        assert rows(early_frames[t], "balance_date") == rows(frames[t], "balance_date", EARLIER), t
+    assert rows(early_frames["atm_custodian"], "atm_id") == rows(frames["atm_custodian"], "atm_id")
 
 
 def test_as_of_before_the_calibration_window_is_refused(spark, jobs, world):

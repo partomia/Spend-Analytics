@@ -6,8 +6,9 @@ generates everything a bank books that Spend's events do not carry, up to --as-o
 
   card_account        one per CREDIT card in card_master (Decision 6)
   onus_vpa_account    the payee account of each on-us UPI P2P payee VPA (Decision 3)
+  atm_custodian       the branch holding each own-bank ATM's cash (Decision 29)
   generated_leg       opening balances (deposit, card, ATM cash), salary, NEFT and UPI inward
-                      credits, daily interest accrual (per product) and the quarterly credit (per
+                      credits, daily interest accrual (per product and branch) and the quarterly credit (per
                       account), ATM fees beyond the free limit, debit and credit card annual fees,
                       card statement interest and card payments, ATM cash replenishment
 
@@ -18,8 +19,8 @@ depends only on earlier days, so a run for D+1 leaves every row of days <= D unc
 are MERGEs on the natural keys (subledger/spark_io.py).
 
 Reads (pinned):  <prefix>_silver.{spend_event, account, customer}, <prefix>_bronze.{card_master,
-                 atm_txn}, <prefix>_ref.{atm_location, calendar_weekly}
-Writes:          <prefix>_subl_ref.{source_snapshot, card_account, onus_vpa_account},
+                 atm_txn}, <prefix>_ref.{atm_location, pincode_geo, calendar_weekly}
+Writes:          <prefix>_subl_ref.{source_snapshot, card_account, onus_vpa_account, atm_custodian},
                  <prefix>_subl_bronze.generated_leg
 
 Usage:
@@ -53,7 +54,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 LEG_SHAPE = ["leg_id", "leg_type", "account_id", "card_account_id", "value_date", "txn_ts", "amount", "gst",
-             "ext_ref", "counterparty", "atm_id", "network", "source_event_id"]
+             "ext_ref", "counterparty", "atm_id", "network", "source_event_id", "branch_code"]
 
 
 def parse_args(argv=None) -> argparse.Namespace:
@@ -129,12 +130,13 @@ def fee_legs(events: DataFrame, card_master: DataFrame, card_account: DataFrame,
     return atm.unionByName(debit).unionByName(credit)
 
 
-def atm_legs(events: DataFrame, atm_location: DataFrame, as_of: date) -> DataFrame:
-    """Own-bank ATMs: opening cash, then every atm_replenish_days a top-up of what was withdrawn."""
+def atm_legs(events: DataFrame, custodian: DataFrame, as_of: date) -> DataFrame:
+    """Own-bank ATMs: opening cash, then every atm_replenish_days a top-up of what was withdrawn; both
+    book in the ATM's custodian branch (Decision 29)."""
     g = config.settings()["generator"]
     start, opening = date.fromisoformat(g["history_start"]), date.fromisoformat(g["opening_date"])
     n = int(g["atm_replenish_days"])
-    own = atm_location.select("atm_id").distinct().where(~sources.atm_offus_flag())
+    own = custodian.where(~F.col("is_offus")).select("atm_id", F.col("custodian_branch").alias("branch_code"))
     open_legs = _leg_frame(own, leg_id=F.concat(F.lit("OA|"), "atm_id"), leg_type="OPENING_ATM_CASH",
                            value_date=F.lit(opening), txn_ts=F.lit(datetime.combine(opening, time(23, 59, 59))),
                            amount=_rupees(g["atm_cash_opening"]))
@@ -142,7 +144,8 @@ def atm_legs(events: DataFrame, atm_location: DataFrame, as_of: date) -> DataFra
     top = (events.where(F.col("event_type") == "ATM_OWN")
            .groupBy("atm_id", bucket.alias("_b")).agg(F.sum("amount").alias("amount"))
            .withColumn("value_date", F.date_add(F.lit(start), ((F.col("_b") + 1) * n).cast("int")))
-           .where(F.col("value_date") <= F.lit(as_of)))
+           .where(F.col("value_date") <= F.lit(as_of))
+           .join(own, "atm_id", "left"))
     top = _leg_frame(top, leg_id=F.concat_ws("|", F.lit("ARP"), "atm_id", F.col("value_date").cast("string")),
                      leg_type="ATM_REPLENISH", txn_ts=F.col("value_date").cast("timestamp") + F.expr("INTERVAL 5 HOURS"))
     return open_legs.unionByName(top)
@@ -157,9 +160,10 @@ def accrual_legs(months: DataFrame, accounts: DataFrame) -> DataFrame:
     daily = (months.select("account_id", "month_first_day", F.posexplode("accruals").alias("_i", "_p"))
              .where(F.col("_p") > 0)
              .withColumn("value_date", F.date_add("month_first_day", F.col("_i").cast("int")))
-             .join(accounts.select("account_id", "product"), "account_id")
-             .groupBy("product", "value_date").agg(F.sum("_p").alias("_p")))
-    return _leg_frame(daily, leg_id=F.concat_ws("|", F.lit("ACR"), "product", F.col("value_date").cast("string")),
+             .join(accounts.select("account_id", "product", "branch_code"), "account_id")
+             .groupBy("product", "branch_code", "value_date").agg(F.sum("_p").alias("_p")))
+    return _leg_frame(daily, leg_id=F.concat_ws("|", F.lit("ACR"), "product", "branch_code",
+                                                F.col("value_date").cast("string")),
                       leg_type="INTEREST_ACCRUAL", amount=from_paise("_p"), counterparty=F.col("product"),
                       txn_ts=F.col("value_date").cast("timestamp") + F.expr("INTERVAL 23 HOURS 45 MINUTES"))
 
@@ -226,8 +230,10 @@ def build(spark: SparkSession, src: dict[str, DataFrame], as_of: date, run_id: s
                .applyInPandas(partial(simulate.deposit_group, p=p), simulate.OUTPUT_SCHEMA).cache())
     months = dep_out.where(F.col("kind") == "month")
 
+    custodian = sources.atm_custodians(src["atm_location"], src["pincode_geo"], src["account"], src["customer"],
+                                       run_id).cache()
     legs = (fees.unionByName(card_legs).unionByName(_sim_legs(dep_out))
-            .unionByName(atm_legs(events, src["atm_location"], as_of))
+            .unionByName(atm_legs(events, custodian, as_of))
             .unionByName(accrual_legs(months, accounts)))
     cif = parties.select(F.col("party_id").alias("_pid"), F.col("cif").alias("cif"))
     legs = (legs.join(cif, F.coalesce("card_account_id", "account_id") == F.col("_pid"), "left")
@@ -236,7 +242,8 @@ def build(spark: SparkSession, src: dict[str, DataFrame], as_of: date, run_id: s
     od = months.agg(F.count("*").alias("n"), F.sum((F.col("min_balance") < 0).cast("int")).alias("od")).first()
     stats = {"account_months": od["n"], "overdrawn_months": od["od"],
              "overdraft_rate": (od["od"] / od["n"]) if od["n"] else None}
-    return {"card_account": card_account, "onus_vpa_account": onus_map, "generated_leg": legs}, stats
+    return {"card_account": card_account, "onus_vpa_account": onus_map, "atm_custodian": custodian,
+            "generated_leg": legs}, stats
 
 
 def run(spark: SparkSession, as_of: date | None, run_id: str | None) -> dict:
@@ -250,7 +257,7 @@ def run(spark: SparkSession, as_of: date | None, run_id: str | None) -> dict:
     existing = (spark.table(onus_table).where(F.col("first_txn_date") <= F.lit(as_of))
                 if spark.catalog.tableExists(onus_table) else None)
     frames, stats = build(spark, src, as_of, run_id, existing)
-    for name in ("card_account", "onus_vpa_account", "generated_leg"):
+    for name in ("card_account", "onus_vpa_account", "atm_custodian", "generated_leg"):
         spark_io.write_table(spark, frames[name], name)
     legs = spark.table(config.table("generated_leg"))
     legs.groupBy("leg_type").agg(F.count("*").alias("legs"), F.sum("amount").alias("amount")).orderBy(

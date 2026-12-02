@@ -49,8 +49,8 @@ tests/subledger/
 | `silver.account` | `account_id, cif, product, branch_code, opened_on, status` |
 | `silver.customer` | `cif, segment, home_city_code, onboarded_on` |
 | `bronze.card_master` | `card_hash, account_id, card_type, network, issued_on, status` (deduped with `build_silver.dedupe()`, imported) |
-| `bronze.atm_txn` | `txn_id, atm_id` (silver drops `atm_id`; Decision 21, pending Ravi's ruling) |
-| `ref.atm_location`, `ref.calendar_weekly`, `ref.mcc_category` | see `subledger/schema.py` `SOURCE_CONTRACT` |
+| `bronze.atm_txn` | `txn_id, card_hash, atm_id, amount, txn_ts` (silver drops `atm_id`; R7, Decision 26) |
+| `ref.atm_location`, `ref.pincode_geo`, `ref.calendar_weekly`, `ref.mcc_category` | see `subledger/schema.py` `SOURCE_CONTRACT` (pincode_geo: ATM custodian city, Decision 29) |
 
 `tests/subledger/test_contract.py` builds Spend's silver from empty bronze frames typed exactly
 as the generator writes them and checks every name and type, so a Spend change that breaks the
@@ -217,8 +217,9 @@ only, misses included, and the generator is never tuned to make a model pass.
 15. **GL 2350 is NEFT inward clearing for salary and every other inward NEFT** (one clearing
     account per rail, as in the spec's 2300 / 2310 for UPI).
 16. **GL-only lines carry no account.** Interest accrual (5100 / 2200) is computed per account
-    per day, but `generated_leg` holds one `ACR|product|date` leg per product per day (revised
-    in Phase 1: per-account daily rows would be ~12M legs that carry nothing the GL needs; the
+    per day, but `generated_leg` holds one `ACR|product|branch|date` leg per product, branch and
+    day (revised in Phase 1, branch added in Phase 2 by R10: per-account daily rows would be
+    ~12M legs that carry nothing the GL needs; the
     per-account daily accruals stay in the simulation's month rows for Phase 2 to reuse).
     Customer balances move only when interest is credited quarterly. Customer-side lines carry
     `account_id` or `card_account_id`.
@@ -240,11 +241,8 @@ only, misses included, and the generator is never tuned to make a model pass.
     scoring, match or recon module that names them, or imports a reader directly or through
     other repo modules, fails `tests/subledger/test_truth_isolation.py`; a planted violation
     shows the checker works.
-21. **`atm_id` comes from `bronze.atm_txn` (needs Ravi's ruling, like R5).** Silver
-    `spend_event` has no `atm_id`, but off-us routing (Decision 10), ATM fees and ATM cash
-    legs need it. `generate_legs` reads `bronze.atm_txn(txn_id, atm_id)` read-only, pinned,
-    deduped with `build_silver.dedupe()`, and joins on `event_id = txn_id`. The alternative is
-    one more additive silver column, which would ride the Phase 4 export rollout (R1).
+21. **`atm_id` comes from `bronze.atm_txn`** (ruled in R7, Decision 26). Silver `spend_event`
+    has no `atm_id`, but off-us routing (Decision 10), ATM fees and ATM cash legs need it.
 22. **Deposit calibration: mean-reverting credits.** Spend's events are debits only, so
     `generate_legs` invents the inflows. Opening balance = `opening_months_of_spend` (2.5) ×
     the account's spend level over its first `calibration_days` (30; product fallback when it
@@ -266,3 +264,49 @@ only, misses included, and the generator is never tuned to make a model pass.
     amount withdrawn, from 1100. On-us P2P can, rarely, land on the payer's own account (R3
     excludes the payer only at first assignment): 1 of 66,042 on-us payments on the local
     book, accepted.
+26. **atm_id from `bronze.atm_txn` (R7).** Read-only, pinned in `subl_ref.source_snapshot`,
+    deduped with build_silver's `dedupe()` (imported), joined on `event_id = txn_id`; the
+    contract covers `atm_txn (txn_id, card_hash, atm_id, amount, txn_ts)`. DQ, critical: every
+    ATM event resolves to exactly one atm_id (none unresolved, none with two).
+27. **Check 5 against an independent source until settlement exists (R8).** Each clearing GL's
+    cumulative balance per day (trial_balance_daily) must equal the cumulative signed sum of
+    the matching rows of `silver.spend_event` and `generated_leg`, mapped to clearing GLs in
+    `dq_check_subl.py` from channel and leg type, never from journal_line or the posting
+    rules: 2300 UPI outward (UPI not on-us P2P), 2310 inward UPI legs, 2320 card events, 2330
+    off-us ATM events, 2340 NB events, 2350 salary and NEFT inward legs. Severity
+    `critical-provisional` (blocking). The check name says which form ran ("pre-settlement");
+    Phase 3 replaces it with balance = open settlement items, tolerance = the injected open
+    breaks from break_truth.
+28. **Dense daily balances (R9).** `account_balance_daily`: one row per deposit account per day
+    from max(opened_on, opening_date) to as_of; `card_account_balance_daily`: per card account
+    from max(issued_on, opening_date). Partitioned by month, MERGE on (id, balance_date).
+    Account balances are in the customer's sign (deposit: CR − DR, a negative balance is
+    money owed to the bank; card: DR − CR, the amount owed); the GL tables stay DR positive
+    (Decision 8), so check 2 compares Σ deposit balances with −(control GL). The card table
+    carries the latest statement on or before the day: statement_balance (the closing balance
+    on the statement date), min_due (the generator's rule) and due_date (+ card_due_days).
+    `trial_balance_daily` is dense too, per (GL, sub key, branch, product) from the first day
+    the combination moves. Local and expected cluster row counts are in PROJECT_LOG.
+29. **Branches per leg (R10).** A GL-only rule line books in the branch of the party line it
+    pairs with: the journal's only party line, or the line named by `branch_of` in
+    `posting_rules.yaml` when a journal has two parties (UPI_ONUS: 2390 CR in the payer's
+    branch, 2390 DR in the payee's). A withdrawal at an own-bank ATM therefore books its 1300
+    line in the customer's branch (so each branch's trial balance nets to zero); the custodian
+    branch applies to the ATM's own journals (opening cash, replenishment), carried as
+    `generated_leg.branch_code`. Interest accrual legs are per product × branch × day
+    (`ACR|product|branch|date`) in the account's branch. The custodian
+    (`subl_ref.atm_custodian`) is the lowest branch_code among the branches of the ATM's city,
+    the city coming from `atm_location.pincode` → `ref.pincode_geo.city_code` as in Spend's
+    build_silver, a branch's city being its account holders' most common home_city_code. Only
+    branches with an account opened by opening_date count, so the custodian never changes as
+    the book grows (prefix-stable). Anything else without a branch (a journal with no party and
+    no leg branch, an unresolved party) books in `HO`; HO lines are reported by event_type and
+    the per-branch 2390 position is reported, not failed. DQ, critical: each branch's trial
+    balance nets to zero every day.
+30. **Overdraft rate and flags (R11).** Rate = account-months (months with at least one row)
+    with at least one negative closing balance / account-months, from account_balance_daily,
+    hard check 7 against `dq.overdraft_min .. overdraft_max` (tolerance untouched). Flags:
+    `overdrawn_flag` for products in `generator.od_facility_products` (CA), else
+    `insufficient_funds_flag`; both reported by product. Phase 1's simulation figure is
+    reported next to it. Open for Phase 3: insufficient-funds debits as declined or reversed
+    events, a source of realistic reversal breaks.

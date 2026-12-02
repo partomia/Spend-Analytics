@@ -1021,3 +1021,51 @@ Ideas taken from the CXR Triage CAI build guide and adapted (PLAN decisions 21-2
 - Open for Phase 4: CDE driver memory (local runs use 8g; the plan string is large, tests use
   `localCheckpoint`); incremental writes instead of a full MERGE per run; Ravi's ruling on
   Decision 21 (`atm_id` from `bronze.atm_txn`). Anomaly injection stays in Phase 7.
+
+## 2026-12-02: Sub-ledger Phase 2 (balances + GL), branch `feature/subledger`
+
+- Rulings R7-R11 (Phase 1 review) are in `docs/SUBLEDGER_SPEC.md` and recorded as Decisions 26-30
+  in `docs/SUBLEDGER_PLAN.md`.
+- Built: `subledger/balances.py` and CDE jobs `build_balances.py` (dense account and card-account
+  balances), `gl_rollup.py` (dense trial balance per GL x sub key x branch x product),
+  `dq_check_subl.py` (Spend's GX `Check` / `run_checks` imported; results appended to
+  `subl_ref.dq_results`; a critical or critical-provisional failure exits 1). `subledger/checks.py`
+  is now one small frame plus a bound per check (`evaluate()` runs them without GX in tests).
+  Runner stages `balances gl dq`; verify covers the new tables and `atm_custodian`.
+- R7: `atm_txn (txn_id, card_hash, atm_id, amount, txn_ts)` and `pincode_geo` are in the source
+  contract and pinned. R10: rule lines carry the party whose branch they book in (`branch_of` on
+  UPI_ONUS), accrual legs are per product x branch x day, ATM opening and replenishment legs book
+  in `subl_ref.atm_custodian`. A withdrawal at an own ATM books its 1300 line in the customer's
+  branch (Decision 29), so each branch's trial balance nets to zero.
+- `spark_io.write_table` now adds new schema columns (Iceberg ADD COLUMNS) and MERGEs with
+  explicit columns and null-safe keys (`generated_leg.branch_code` was added to an existing table).
+- All hard checks PASS on the local book as of 2026-09-25 (dq stage 25 s):
+  1 journals balance (544 days) and the trial balance is zero each day; branch trial balance zero
+  on all 55,488 branch-days; 2 customer balances = control GL on all 2,720 product-days; 3 all
+  2,801,881 events posted once; 4 GL 2390 zero bank-wide on 543 days; 5 (pre-settlement form,
+  critical-provisional) clearing GLs = cumulative spend_event + generated_leg on all 3,258 GL-days;
+  6 every row's arithmetic and continuity (22,987 accounts, 2,522 cards), dense days, a 500-account
+  sample recomputed from journal_line (9,073 account-days) and the daily aggregates; 7 overdraft
+  1.79%; every one of 423,963 ATM events resolves to exactly one atm_id; 0 suspense lines.
+- Overdraft (R11): 1.79% by the new definition (7,428 of 414,632 account-months, from
+  account_balance_daily) vs Phase 1's simulation figure 1.89% (7,428 of 394,024). Same negative
+  months; the 20,608 extra account-months are the one-day March 2025 months of accounts open at
+  opening_date (their opening-balance row). Within 1-4%, no recalibration. By product: SA 1.66%,
+  SALARY 1.68%, NRE 3.70% (insufficient_funds_flag), CA 2.24% (overdrawn_flag).
+- Reports: 0 lines in HO (every journal has a party, a leg branch or an ATM custodian); the 2390
+  inter-branch position is non-zero in all 102 branches as of 2026-09-25 (max |position|
+  169,418.26). Custodians: 176 own ATMs held by 34 branches (one per city), none in HO.
+- Determinism and prefix stability PASS for all 8 tables (16 of 16 comparisons), incl.
+  account_balance_daily, card_account_balance_daily, trial_balance_daily and atm_custodian.
+- Row counts (R9). Local, as of 2026-09-25 (544 days): account_balance_daily 11,866,582,
+  card_account_balance_daily 1,299,924, trial_balance_daily 2,253,908, journal_line 7,840,440.
+  Cluster estimate, not measured (200,000 customers vs 20,000 locally, so 10x accounts; as of
+  2026-12-01, 611 days): account_balance_daily ~134M (10 x (11.87M + 22,987 x 67 days)),
+  card_account_balance_daily ~15M, journal_line ~88M; trial_balance_daily ~2.5M (bounded by
+  102 branches and 248 ATMs, not by customers). Size Phase 4 for ~240M rows written per run
+  with a full MERGE; incremental writes would cut that to the new days.
+- Open for Phase 3: check 5 becomes balance = open settlement items with the injected open breaks
+  as tolerance; insufficient-funds debits on SA/SALARY/NRE as declined or reversed events (with
+  reversal entries) are a candidate source of realistic reversal breaks (R11), not built.
+- pytest: 308 passed (sub-ledger 72: branch pairing, dense balances, flags, custodian, tampering
+  caught by checks 2, 5 and 6, prefix property of the new tables).
