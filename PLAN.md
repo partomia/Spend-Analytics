@@ -11,6 +11,20 @@ opportunity signals for marketing.
 Demo of a governed data + ML pipeline on synthetic data. Personas and signals
 suggest who to talk to; nothing is offered to a customer automatically.
 
+## Products
+
+Two products share this repo, the `rsingh_spend_anl` lake prefix and the banking dataset:
+
+| Product | Plan | Status |
+|---|---|---|
+| Spend Analytics | this file | live, daily DAG `spend_analytics_pipeline` |
+| Sub-ledger and settlement reconciliation | `docs/SUBLEDGER_PLAN.md` (spec: `docs/SUBLEDGER_SPEC.md`) | Phase 0 on branch `feature/subledger`, local only |
+
+The sub-ledger reads Spend's silver, ref and `bronze.card_master` read-only, writes only
+`rsingh_spend_anl_subl_*`, and has its own DAG, CAI project, endpoint and app. Its one change to
+Spend is three additive `silver.spend_event` columns (`payee_vpa`, `card_hash`, `card_type`),
+which reach the cluster only with the rollout in its Decision 1.
+
 ## Platform mapping
 
 Same CDP environment as `partomia/Mule-Account-Identifier`,

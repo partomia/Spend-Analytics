@@ -1,0 +1,234 @@
+# Posting rules: one rule per event_type (loaded into subl_ref.posting_rules).
+#
+# A rule's `match` picks the events it posts. Spend events (source: spend_event) match on
+# silver.spend_event columns plus `onus` (payee_vpa ends in generator.onus_handle); generated
+# legs (source: generated_leg) match on leg_type. Rules are tried in file order, first match
+# wins, and every spend_event must match exactly one rule (DQ check 3).
+#
+# `posting` lines are written when the event is booked; `settlement` lines when the settlement
+# file says the money moved (Phase 3). Each list is one journal_id and must balance.
+#
+# Line fields:
+#   side    DR | CR
+#   gl      a code of gl_chart.yaml, or DEPOSIT = the control GL of the party account's product
+#   party   customer  the event's account: spend_event.account_id; NB: the primary deposit
+#                     account on txn_date (R4); a card fee: the card's linked deposit account
+#           payee     the on-us payee account from subl_ref.onus_vpa_account (R3)
+#           card      the credit-card account, card_account_id = 'CC' + card_hash[:16] (R6)
+#           none      a GL-only line
+#   sub     the gl's sub_key value on this line (network, atm_id)
+#   amount  one of amount_bases
+#
+# A customer, payee or card line whose party does not resolve posts to unresolved_gl instead
+# and is counted by DQ (expected 0).
+
+unresolved_gl: "2900"
+
+# Each basis is a linear combination of the event's components; a journal balances by
+# construction when the DR and CR coefficients agree per component (tests/subledger/test_config.py).
+amount_bases:
+  amount: {amount: 1}
+  interchange: {interchange: 1}
+  net_of_interchange: {amount: 1, interchange: -1}
+  gst: {gst: 1}
+  amount_plus_gst: {amount: 1, gst: 1}
+
+rules:
+  CARD_CREDIT:
+    source: spend_event
+    match: {source: CARD, card_type: CREDIT}
+    posting:
+      - {side: DR, gl: "1200", party: card, amount: amount}
+      - {side: CR, gl: "2320", sub: network, amount: amount}
+    settlement:
+      - {side: DR, gl: "2320", sub: network, amount: amount}
+      - {side: CR, gl: "1100", amount: net_of_interchange}
+      - {side: CR, gl: "4100", amount: interchange}
+
+  CARD_DEBIT:                       # DEBIT, and a card the card master does not know
+    source: spend_event
+    match: {source: CARD}
+    posting:
+      - {side: DR, gl: DEPOSIT, party: customer, amount: amount}
+      - {side: CR, gl: "2320", sub: network, amount: amount}
+    settlement:
+      - {side: DR, gl: "2320", sub: network, amount: amount}
+      - {side: CR, gl: "1100", amount: net_of_interchange}
+      - {side: CR, gl: "4100", amount: interchange}
+
+  UPI_ONUS:                         # P2P to a payee on the bank's own handle (R3)
+    source: spend_event
+    match: {source: UPI, channel: UPI_P2P, onus: true}
+    posting:
+      - {side: DR, gl: DEPOSIT, party: customer, amount: amount}
+      - {side: CR, gl: "2390", amount: amount}
+      - {side: DR, gl: "2390", amount: amount}
+      - {side: CR, gl: DEPOSIT, party: payee, amount: amount}
+
+  UPI_OUTWARD:                      # P2M, and P2P off-us
+    source: spend_event
+    match: {source: UPI}
+    posting:
+      - {side: DR, gl: DEPOSIT, party: customer, amount: amount}
+      - {side: CR, gl: "2300", amount: amount}
+    settlement:
+      - {side: DR, gl: "2300", amount: amount}
+      - {side: CR, gl: "1100", amount: amount}
+
+  ATM_OWN:                          # own-bank ATM; cash is counted, not settled
+    source: spend_event
+    match: {source: ATM, atm_offus: false}
+    posting:
+      - {side: DR, gl: DEPOSIT, party: customer, amount: amount}
+      - {side: CR, gl: "1300", sub: atm_id, amount: amount}
+
+  ATM_OFFUS:                        # another bank's ATM (generator.atm_offus_share of ATMs)
+    source: spend_event
+    match: {source: ATM, atm_offus: true}
+    posting:
+      - {side: DR, gl: DEPOSIT, party: customer, amount: amount}
+      - {side: CR, gl: "2330", amount: amount}
+    settlement:
+      - {side: DR, gl: "2330", amount: amount}
+      - {side: CR, gl: "1100", amount: amount}
+
+  NB_BILLPAY:                       # account from R4
+    source: spend_event
+    match: {source: NB}
+    posting:
+      - {side: DR, gl: DEPOSIT, party: customer, amount: amount}
+      - {side: CR, gl: "2340", amount: amount}
+    settlement:
+      - {side: DR, gl: "2340", amount: amount}
+      - {side: CR, gl: "1100", amount: amount}
+
+  OPENING_DEPOSIT:
+    source: generated_leg
+    match: {leg_type: OPENING_DEPOSIT}
+    posting:
+      - {side: DR, gl: "3900", amount: amount}
+      - {side: CR, gl: DEPOSIT, party: customer, amount: amount}
+
+  OPENING_CARD:
+    source: generated_leg
+    match: {leg_type: OPENING_CARD}
+    posting:
+      - {side: DR, gl: "1200", party: card, amount: amount}
+      - {side: CR, gl: "3900", amount: amount}
+
+  OPENING_ATM_CASH:
+    source: generated_leg
+    match: {leg_type: OPENING_ATM_CASH}
+    posting:
+      - {side: DR, gl: "1300", sub: atm_id, amount: amount}
+      - {side: CR, gl: "3900", amount: amount}
+
+  SALARY:
+    source: generated_leg
+    match: {leg_type: SALARY}
+    posting:
+      - {side: DR, gl: "2350", amount: amount}
+      - {side: CR, gl: DEPOSIT, party: customer, amount: amount}
+    settlement:
+      - {side: DR, gl: "1100", amount: amount}
+      - {side: CR, gl: "2350", amount: amount}
+
+  NEFT_INWARD:
+    source: generated_leg
+    match: {leg_type: NEFT_INWARD}
+    posting:
+      - {side: DR, gl: "2350", amount: amount}
+      - {side: CR, gl: DEPOSIT, party: customer, amount: amount}
+    settlement:
+      - {side: DR, gl: "1100", amount: amount}
+      - {side: CR, gl: "2350", amount: amount}
+
+  UPI_INWARD:
+    source: generated_leg
+    match: {leg_type: UPI_INWARD}
+    posting:
+      - {side: DR, gl: "2310", amount: amount}
+      - {side: CR, gl: DEPOSIT, party: customer, amount: amount}
+    settlement:
+      - {side: DR, gl: "1100", amount: amount}
+      - {side: CR, gl: "2310", amount: amount}
+
+  INTEREST_ACCRUAL:                 # daily, per account
+    source: generated_leg
+    match: {leg_type: INTEREST_ACCRUAL}
+    posting:
+      - {side: DR, gl: "5100", amount: amount}
+      - {side: CR, gl: "2200", amount: amount}
+
+  INTEREST_CREDIT:                  # quarterly
+    source: generated_leg
+    match: {leg_type: INTEREST_CREDIT}
+    posting:
+      - {side: DR, gl: "2200", amount: amount}
+      - {side: CR, gl: DEPOSIT, party: customer, amount: amount}
+
+  ATM_FEE:                          # beyond the free limit; amount excludes GST
+    source: generated_leg
+    match: {leg_type: ATM_FEE}
+    posting:
+      - {side: DR, gl: DEPOSIT, party: customer, amount: amount_plus_gst}
+      - {side: CR, gl: "4200", amount: amount}
+      - {side: CR, gl: "2500", amount: gst}
+
+  DEBIT_CARD_ANNUAL_FEE:            # on the issued_on anniversary, from the linked deposit account
+    source: generated_leg
+    match: {leg_type: DEBIT_CARD_ANNUAL_FEE}
+    posting:
+      - {side: DR, gl: DEPOSIT, party: customer, amount: amount_plus_gst}
+      - {side: CR, gl: "4210", amount: amount}
+      - {side: CR, gl: "2500", amount: gst}
+
+  CREDIT_CARD_ANNUAL_FEE:           # on the issued_on anniversary, billed to the card
+    source: generated_leg
+    match: {leg_type: CREDIT_CARD_ANNUAL_FEE}
+    posting:
+      - {side: DR, gl: "1200", party: card, amount: amount_plus_gst}
+      - {side: CR, gl: "4210", amount: amount}
+      - {side: CR, gl: "2500", amount: gst}
+
+  CARD_INTEREST:                    # on the statement's revolving balance
+    source: generated_leg
+    match: {leg_type: CARD_INTEREST}
+    posting:
+      - {side: DR, gl: "1200", party: card, amount: amount}
+      - {side: CR, gl: "4300", amount: amount}
+
+  CARD_PAYMENT:                     # from the card's primary deposit account (R6)
+    source: generated_leg
+    match: {leg_type: CARD_PAYMENT}
+    posting:
+      - {side: DR, gl: DEPOSIT, party: customer, amount: amount}
+      - {side: CR, gl: "1200", party: card, amount: amount}
+
+  ATM_REPLENISH:                    # cash from the vault into an own-bank ATM
+    source: generated_leg
+    match: {leg_type: ATM_REPLENISH}
+    posting:
+      - {side: DR, gl: "1300", sub: atm_id, amount: amount}
+      - {side: CR, gl: "1100", amount: amount}
+
+  UPI_REVERSAL:                     # deemed / timeout reversal of an outward UPI (Phase 3)
+    source: generated_leg
+    match: {leg_type: UPI_REVERSAL}
+    posting:
+      - {side: DR, gl: "2300", amount: amount}
+      - {side: CR, gl: DEPOSIT, party: customer, amount: amount}
+
+  CHARGEBACK_DEBIT_CARD:            # Phase 3
+    source: generated_leg
+    match: {leg_type: CHARGEBACK_DEBIT_CARD}
+    posting:
+      - {side: DR, gl: "2320", sub: network, amount: amount}
+      - {side: CR, gl: DEPOSIT, party: customer, amount: amount}
+
+  CHARGEBACK_CREDIT_CARD:           # Phase 3
+    source: generated_leg
+    match: {leg_type: CHARGEBACK_CREDIT_CARD}
+    posting:
+      - {side: DR, gl: "2320", sub: network, amount: amount}
+      - {side: CR, gl: "1200", party: card, amount: amount}

@@ -1,0 +1,170 @@
+# Sub-ledger and settlement reconciliation (docs/SUBLEDGER_PLAN.md): names and runtime settings.
+# Same pattern as config/spend.yaml. Every scalar can be overridden with SUBL_<SECTION>_<KEY>,
+# e.g. SUBL_STORAGE_BACKEND=impala, SUBL_BREAKS_TIMING_RATE=0.02. Names are templates resolved
+# after overrides, so changing the prefix renames everything.
+#
+# The sub-ledger reads Spend read-only (the src_* tables) and writes only its own
+# <prefix>_subl_* databases. GL codes live in gl_chart.yaml, postings in posting_rules.yaml.
+
+databases:
+  prefix: rsingh_spend_anl
+  bronze: "{prefix}_subl_bronze"
+  silver: "{prefix}_subl_silver"
+  gold: "{prefix}_subl_gold"
+  ref: "{prefix}_subl_ref"
+  # Spend, read-only, pinned to a snapshot id per run (subl_ref.source_snapshot)
+  spend_bronze: "{prefix}_bronze"
+  spend_silver: "{prefix}_silver"
+  spend_ref: "{prefix}_ref"
+
+tables:
+  # source contract (tests/subledger/test_contract.py)
+  src_customer: "{spend_silver}.customer"
+  src_account: "{spend_silver}.account"
+  src_spend_event: "{spend_silver}.spend_event"
+  src_card_master: "{spend_bronze}.card_master"
+  src_atm_location: "{spend_ref}.atm_location"
+  src_calendar_weekly: "{spend_ref}.calendar_weekly"
+  src_mcc_category: "{spend_ref}.mcc_category"
+  # subl_ref
+  gl_chart: "{ref}.gl_chart"
+  posting_rules: "{ref}.posting_rules"
+  card_account: "{ref}.card_account"
+  onus_vpa_account: "{ref}.onus_vpa_account"
+  break_truth: "{ref}.break_truth"
+  anomaly_truth: "{ref}.anomaly_truth"
+  dq_results: "{ref}.dq_results"
+  source_snapshot: "{ref}.source_snapshot"
+  # subl_bronze
+  generated_leg: "{bronze}.generated_leg"
+  stl_npci_upi: "{bronze}.stl_npci_upi"
+  stl_card_network: "{bronze}.stl_card_network"
+  stl_atm_switch: "{bronze}.stl_atm_switch"
+  stl_bbps: "{bronze}.stl_bbps"
+  stl_neft_inward: "{bronze}.stl_neft_inward"
+  # subl_silver
+  journal_line: "{silver}.journal_line"
+  account_balance_daily: "{silver}.account_balance_daily"
+  card_account_balance_daily: "{silver}.card_account_balance_daily"
+  settlement_line: "{silver}.settlement_line"
+  # subl_gold
+  trial_balance_daily: "{gold}.trial_balance_daily"
+  recon_match: "{gold}.recon_match"
+  break_queue: "{gold}.break_queue"
+  match_candidate: "{gold}.match_candidate"
+  match_features: "{gold}.match_features"
+  posting_anomaly_score: "{gold}.posting_anomaly_score"
+  cash_forecast: "{gold}.cash_forecast"
+  subl_model_run: "{gold}.subl_model_run"
+
+storage:
+  backend: parquet                  # parquet (laptop / CI) or impala (CAI)
+  parquet_dir: data/subledger/parquet
+  artifacts_dir: artifacts/subledger
+
+impala:
+  host: coordinator-federal-impala-1.dw-federal-cdp-env.dp5i-5vkq.cloudera.site  # SUBL_IMPALA_HOST
+  port: 443
+  http_path: cliservice
+  use_ssl: true
+  use_http_transport: true
+  auth_mechanism: LDAP
+  kerberos_service_name: impala
+  user: ""                          # SUBL_IMPALA_USER
+  password: ""                      # SUBL_IMPALA_PASSWORD (never commit)
+
+# Every generated row is a pure function of (seed, account_id or event_id, date): Decision 6.
+generator:
+  seed: 20261202
+  history_start: "2025-04-01"       # first day of Spend's extracts
+  opening_date: "2025-03-31"        # opening balances are posted at end of this day
+  onus_handle: "@dbnk"              # payee VPA suffix of an on-us UPI P2P (R3)
+  deposit_products: "SA,SALARY,CA,NRE"
+  overdraft_target: 0.02            # account-months with a negative end-of-day balance
+  opening_months_of_spend: 1.5      # starting point of the Phase 1 calibration
+  inward_p2p_share: 0.6             # of a non-salary account's credits; the rest is NEFT inward
+  atm_offus_share: 0.35             # of ATMs, by hash(seed, atm_id): off-us ATMs settle via NFS
+  atm_free_own: 5                   # free own-bank ATM withdrawals per month
+  atm_free_offus: 3
+  atm_fee: 23.0                     # per withdrawal beyond the free limit, before GST
+  gst_rate: 0.18
+  debit_card_annual_fee: 200.0
+  credit_card_annual_fee: 499.0
+  interest_rate_sa: 0.0275          # annual, accrued daily on end-of-day balance (actual / 365)
+  interest_rate_salary: 0.0275
+  interest_rate_ca: 0.0
+  interest_rate_nre: 0.03
+  interest_credit_months: "3,6,9,12"   # credited at the end of these months
+  card_statement_day_max: 28        # statement day = 1 + hash(seed, card_hash) % this
+  card_due_days: 20
+  card_full_payment_share: 0.7      # of statements paid in full; the rest pay card_min_due_pct
+  card_min_due_pct: 0.05
+  card_apr: 0.42                    # on the revolving balance
+  card_limit_months_of_spend: 3.0
+  interchange_rate_debit: 0.004
+  interchange_rate_credit: 0.018
+  atm_replenish_days: 3             # ATM cash is topped up from 1100 every N days
+
+settlement:
+  upi_cycles_per_day: 10            # NPCI settlement cycles
+  card_lag_days: 1                  # network settles T+1
+  atm_lag_days: 1
+  bbps_lag_days: 1
+  neft_batches_per_day: 48          # half-hourly
+  timing_lag_days_max: 3            # a timing break settles T+2 .. T+3
+
+# Injected break rates (ground truth in subl_ref.break_truth, read by evaluation only)
+breaks:
+  timing_rate: 0.015
+  missing_in_settlement_rate: 0.003
+  missing_in_ledger_rate: 0.002
+  duplicate_rate: 0.002
+  amount_mismatch_rate: 0.003
+  reversal_rate: 0.005
+  chargeback_rate: 0.0005           # card only
+  one_to_many_rate: 0.02
+  reference_noise_rate: 0.05
+
+anomalies:
+  fee_spike_rate: 0.0005            # injected posting anomalies (subl_ref.anomaly_truth)
+  suspense_buildup_rate: 0.0002
+  unusual_gl_rate: 0.0002
+
+recon:
+  date_window_days: 3               # rule R2
+  top_k: 5                          # candidates per open item
+  amount_tolerance: 0.01            # rupees, for an "equal" amount
+  ageing_buckets: "0-1,2-3,4-7,8-30,31+"
+
+dq:
+  amount_tolerance: 0.005           # rupees; journal balance, tie-outs, residuals
+  balance_sample_accounts: 500      # check 6 on a sample, plus the aggregate
+  overdraft_min: 0.01               # check 7: tolerance around generator.overdraft_target
+  overdraft_max: 0.04
+  max_unresolved_share: 0.0         # NB events without an eligible account (R4)
+
+gate:
+  auto_match_precision_min: 0.995   # at the chosen threshold, vs break_truth
+  must_beat_rules_baseline: true    # share of breaks closed, model vs rules only
+  triage_macro_f1_min: 0.85         # below it, a separate triage classifier is trained
+  anomaly_k: 100
+  anomaly_precision_at_k_min: 0.5   # provisional until Phase 7 measures it
+  wape_ratio_max: 0.9               # cash forecast WAPE / seasonal-naive WAPE, as in Spend
+
+model:
+  forecaster: amazon/chronos-2
+  device: ""
+  local_dir: ""
+
+endpoint:
+  url: ""                           # SUBL_ENDPOINT_URL (subledger-scorer)
+  access_key: ""
+  api_key: ""
+
+tracking:
+  experiment: subledger
+  enabled: true
+
+registry:
+  enabled: true
+  model_name: subledger-match

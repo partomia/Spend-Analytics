@@ -65,7 +65,8 @@ def tiny(spark):
     acct = spark.createDataFrame([("SA1", "C1", "SA", "BLR01", date(2020, 1, 1), "ACTIVE", ing)],
                                  "account_id string, cif string, product string, branch_code string, opened_on date, "
                                  "status string, ingested_at timestamp")
-    cards = spark.createDataFrame([("h1", "SA1", ing)], "card_hash string, account_id string, ingested_at timestamp")
+    cards = spark.createDataFrame([("h1", "SA1", "DEBIT", ing)],
+                                  "card_hash string, account_id string, card_type string, ingested_at timestamp")
     vpas = spark.createDataFrame([("asha@ybl", "SA1", ing)], "vpa string, account_id string, ingested_at timestamp")
     card_txn = spark.createDataFrame([
         ("C01", "h1", ts, 500.0, 5411, "RAMESH KIRANA", "PANAJI", "CHIP", ing),
@@ -111,6 +112,11 @@ def test_spend_events_resolve_and_locate(tiny, silver_job):
     assert (ev["N01"].channel, ev["N01"].merchant_key) == ("NETBANKING", "bescom")
     assert (ev["A01"].channel, ev["A01"].location_source, ev["A01"].event_city_tier, ev["A01"].merchant_key) == (
         "ATM_CASH", "atm", 3, None)
+    assert (ev["C01"].card_hash, ev["C01"].card_type, ev["C01"].payee_vpa) == ("h1", "DEBIT", None)
+    assert (ev["C03"].card_hash, ev["C03"].card_type) == ("hX", None)
+    assert (ev["U03"].payee_vpa, ev["U03"].card_hash, ev["U03"].card_type) == ("ravi12@ybl", None, None)
+    assert all(ev[k].payee_vpa is None and ev[k].card_hash is None and ev[k].card_type is None
+               for k in ("N01", "A01"))
     assert all(r.week_end == AS_OF and r.txn_date == date(2026, 9, 24) for r in ev.values())
     assert list(next(iter(ev.values())).asDict()) == silver_job.EVENT_COLUMNS
 

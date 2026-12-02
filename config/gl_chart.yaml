@@ -1,0 +1,36 @@
+# General-ledger chart of the sub-ledger (loaded into subl_ref.gl_chart).
+#
+#   type            ASSET | LIABILITY | EQUITY | INCOME | EXPENSE
+#   normal          DR (assets, expenses) or CR (liabilities, equity, income)
+#   control_for     the products whose customer accounts this control GL sums (DQ check 2);
+#                   CARD is the credit-card account (subl_ref.card_account)
+#   clearing        a clearing GL: its end-of-day balance must equal its open breaks (DQ check 5)
+#   net_zero_daily  end-of-day balance must be exactly zero (DQ check 4)
+#   sub_key         the GL is kept per value of this attribute (per ATM, per card network)
+#
+# Balances are signed DR positive in every table (trial balance nets to zero, DQ check 1).
+
+accounts:
+  - {code: "1100", name: Settlement account with RBI, type: ASSET, normal: DR}
+  - {code: "1200", name: Credit-card receivables (control), type: ASSET, normal: DR, control_for: [CARD]}
+  - {code: "1300", name: ATM cash, type: ASSET, normal: DR, sub_key: atm_id}
+  - {code: "2100", name: Savings deposits (control), type: LIABILITY, normal: CR, control_for: [SA]}
+  - {code: "2110", name: Salary deposits (control), type: LIABILITY, normal: CR, control_for: [SALARY]}
+  - {code: "2120", name: Current deposits (control), type: LIABILITY, normal: CR, control_for: [CA]}
+  - {code: "2130", name: NRE deposits (control), type: LIABILITY, normal: CR, control_for: [NRE]}
+  - {code: "2200", name: Interest payable on deposits, type: LIABILITY, normal: CR}
+  - {code: "2300", name: UPI outward clearing, type: LIABILITY, normal: CR, clearing: true}
+  - {code: "2310", name: UPI inward clearing, type: LIABILITY, normal: CR, clearing: true}
+  - {code: "2320", name: Card network clearing, type: LIABILITY, normal: CR, clearing: true, sub_key: network}
+  - {code: "2330", name: ATM switch (NFS) clearing, type: LIABILITY, normal: CR, clearing: true}
+  - {code: "2340", name: BBPS / biller clearing, type: LIABILITY, normal: CR, clearing: true}
+  - {code: "2350", name: NEFT inward clearing, type: LIABILITY, normal: CR, clearing: true}
+  - {code: "2390", name: On-us transfer clearing, type: LIABILITY, normal: CR, net_zero_daily: true}
+  - {code: "2500", name: GST payable, type: LIABILITY, normal: CR}
+  - {code: "2900", name: Suspense, type: LIABILITY, normal: CR}
+  - {code: "3900", name: Opening balance migration contra, type: EQUITY, normal: CR}
+  - {code: "4100", name: Interchange income, type: INCOME, normal: CR}
+  - {code: "4200", name: ATM fee income, type: INCOME, normal: CR}
+  - {code: "4210", name: Card annual fee income, type: INCOME, normal: CR}
+  - {code: "4300", name: Card interest income, type: INCOME, normal: CR}
+  - {code: "5100", name: Interest expense on deposits, type: EXPENSE, normal: DR}
