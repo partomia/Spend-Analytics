@@ -20,6 +20,7 @@ READERS = {
     "subledger/evaluation.py",
     "cde/jobs/subledger/generate_settlement.py",     # writes break_truth
     "cde/jobs/subledger/generate_legs.py",           # writes anomaly_truth
+    "cde/jobs/subledger/generate_ops_actions.py",    # writes ops_resolution from break_truth (R19)
     "cai/subledger/jobs/evaluate_models.py",
 }
 SUBLEDGER_TREES = ("subledger/", "cde/jobs/subledger/", "cai/subledger/", "app/subledger/")
@@ -73,6 +74,7 @@ def test_no_feature_or_training_module_reads_the_answer_keys():
 
 def test_the_answer_keys_are_the_two_ref_truth_tables():
     assert schema.TRUTH_TABLES == ("break_truth", "anomaly_truth")
+    assert "ops_resolution" not in schema.TRUTH_TABLES          # the labels (R20)
     assert all(schema.LAYER[t] == "ref" for t in schema.TRUTH_TABLES)
 
 
@@ -90,9 +92,10 @@ def test_checker_catches_planted_violations(tmp_path):
     write("subledger/posting.py", "import subledger.schema\n")
     write("cai/subledger/jobs/train_models.py", "def load(s):\n    return s.read('anomaly_truth')\n")
     write("cai/subledger/jobs/feature_engineering.py", "from subledger.schema import TRUTH_TABLES\n")
+    write("cai/subledger/jobs/train_labels.py", "def load(s):\n    return s.read('ops_resolution')\n")
     got = violations(tmp_path)
     assert "cai/subledger/jobs/train_models.py names an answer key" in got
     assert "cai/subledger/jobs/feature_engineering.py names an answer key" in got
     assert "subledger/features.py imports subledger.evaluation, which reads an answer key" in got
-    assert not [v for v in got if v.startswith(("subledger/posting.py", "subledger/evaluation.py",
+    assert not [v for v in got if v.startswith(("subledger/posting.py", "cai/subledger/jobs/train_labels.py", "subledger/evaluation.py",
                                                 "subledger/schema.py", "subledger/helpers.py"))]

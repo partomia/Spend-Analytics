@@ -10,7 +10,8 @@
 #
 # Line fields:
 #   side    DR | CR
-#   gl      a code of gl_chart.yaml, or DEPOSIT = the control GL of the party account's product
+#   gl      a code of gl_chart.yaml, or DEPOSIT = the control GL of the party account's product,
+#           or CLEARING = the leg's clearing_gl (reconciliation team journals)
 #   party   customer  the event's account: spend_event.account_id; NB: the primary deposit
 #                     account on txn_date (R4); a card fee: the card's linked deposit account
 #           payee     the on-us payee account from subl_ref.onus_vpa_account (R3)
@@ -235,3 +236,41 @@ rules:
     posting:
       - {side: DR, gl: "2320", sub: network, amount: amount}
       - {side: CR, gl: "1200", party: card, amount: amount}
+
+  # Reconciliation team journals (R19, Decision 39). CLEARING = the leg's clearing_gl; amount = the
+  # item's (or difference's) DR-positive balance on it, so the clearing line takes it off and a
+  # negative amount swaps both sides. ext_ref = the item id.
+  OPS_ADJUST_INCOME:                # a settlement difference in the bank's favour
+    source: generated_leg
+    match: {leg_type: OPS_ADJUST_INCOME}
+    posting:
+      - {side: CR, gl: CLEARING, amount: amount}
+      - {side: DR, gl: "4400", amount: amount}
+
+  OPS_ADJUST_CHARGES:               # a netted fee or rounding against the bank
+    source: generated_leg
+    match: {leg_type: OPS_ADJUST_CHARGES}
+    posting:
+      - {side: CR, gl: CLEARING, amount: amount}
+      - {side: DR, gl: "5200", amount: amount}
+
+  OPS_ADJUST_SUSPENSE:              # an unexplained difference
+    source: generated_leg
+    match: {leg_type: OPS_ADJUST_SUSPENSE}
+    posting:
+      - {side: CR, gl: CLEARING, amount: amount}
+      - {side: DR, gl: "2900", amount: amount}
+
+  OPS_WRITE_OFF:                    # a small single-sided item
+    source: generated_leg
+    match: {leg_type: OPS_WRITE_OFF}
+    posting:
+      - {side: CR, gl: CLEARING, amount: amount}
+      - {side: DR, gl: "5300", amount: amount}
+
+  OPS_AGED_TRANSFER:                # unresolved after ops.aged_transfer_days
+    source: generated_leg
+    match: {leg_type: OPS_AGED_TRANSFER}
+    posting:
+      - {side: CR, gl: CLEARING, amount: amount}
+      - {side: DR, gl: "2900", amount: amount}

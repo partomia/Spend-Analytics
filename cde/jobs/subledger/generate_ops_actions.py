@@ -1,0 +1,262 @@
+"""
+Sub-ledger stage 3 - the simulated reconciliation team (docs/SUBLEDGER_PLAN.md R19, Decision 39)
+
+Every break the rules cannot close by construction is worked by a simulated team, deterministic per
+break (keyed draws) and dated from the day it opens (the line's settle_date, or a ledger-only item's
+expected settlement) after a lag of config ops.lag_days for its type:
+  - amount mismatch beyond recon.amount_tolerance: confirm the pair and adjust the difference
+    (rounding and netted fees to 4400 income / 5200 charges by sign, a partial settlement to 2900
+    suspense); ops.unresolved_share are never resolved;
+  - reference noise whose normalised reference differs, and every one-to-many unit: confirm the
+    true pairs (ops.reject_share also reject a neighbouring candidate);
+  - single-sided (missing in settlement or ledger, the duplicate copy the rules leave open, deemed
+    and timeout reversals): written off up to ops.writeoff_threshold (5300), else a chargeback
+    request (card) or retrieval request;
+  - unresolved after ops.aged_transfer_days: an aged-item transfer per item, clearing GL to 2900.
+ops.error_rate of the amount-mismatch and reference-noise confirmations pair the wrong line (the
+line of another break of the same GL and opened date). Timing breaks, chargebacks and
+two-sided reversals close by the later file and are not worked.
+
+The decisions go to subl_gold.ops_resolution (the team's view: action, reason, pair ids, journal;
+never a break_id) and the journals to generated_leg (OPS_* legs, posted by build_journal through the
+normal posting rules). It reads the answer key, so it is generator output like the settlement files
+(Decision 20); training reads ops_resolution, never the truth (R20). A row depends only on its break
+and the keyed draws, and is dated on or after the break opened, so adding days changes no earlier
+row (prefix-stable on action_date).
+
+Reads:   <prefix>_subl_ref.break_truth, <prefix>_subl_silver.settlement_line
+Writes:  <prefix>_subl_gold.ops_resolution, <prefix>_subl_bronze.generated_leg (OPS_*)
+
+Usage:
+  spark-submit generate_ops_actions.py [--as-of YYYY-MM-DD] [--run-id ID]
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+from datetime import date
+from functools import reduce
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from pyspark.sql import DataFrame, SparkSession, Window  # noqa: E402
+from pyspark.sql import functions as F  # noqa: E402
+
+from subledger import config, keyed, recon, spark_io  # noqa: E402
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+DEC = "decimal(18,2)"
+SINGLE_SIDED = ("MISSING_IN_SETTLEMENT", "MISSING_IN_LEDGER", "DUPLICATE", "REVERSAL")
+CONFIRMED = ("AMOUNT_MISMATCH", "REFERENCE_NOISE", "ONE_TO_MANY")
+LEG = {"ADJUST_INCOME": ("OPS_ADJUST_INCOME", "4400"), "ADJUST_CHARGES": ("OPS_ADJUST_CHARGES", "5200"),
+       "ADJUST_SUSPENSE": ("OPS_ADJUST_SUSPENSE", recon.SUSPENSE_GL),
+       "WRITE_OFF": ("OPS_WRITE_OFF", "5300"), "AGED_TRANSFER": ("OPS_AGED_TRANSFER", recon.SUSPENSE_GL)}
+ROW = ["action_type", "reason", "item_id", "stl_line_id", "gl_code", "amount", "contra_gl", "leg_type"]
+
+
+def parse_args(argv=None) -> argparse.Namespace:
+    p = argparse.ArgumentParser()
+    p.add_argument("--as-of", default=None, help="default: the as_of of --run-id, else the last txn_date")
+    p.add_argument("--run-id", default=None)
+    args, _ = p.parse_known_args(argv)
+    return args
+
+
+def lag_ranges() -> dict[str, tuple[int, int]]:
+    out = {}
+    for part in str(config.settings()["ops"]["lag_days"]).split(","):
+        name, _, rng = part.strip().partition(":")
+        lo, _, hi = rng.partition("-")
+        out[name] = (int(lo), int(hi))
+    return out
+
+
+def _u(stream: str, col: str = "unit") -> F.Column:
+    return keyed.u_col(int(config.settings()["generator"]["seed"]), F.lit(f"ops_{stream}"), col)
+
+
+def units(truth: DataFrame, sl: DataFrame) -> DataFrame:
+    """The worked truth rows with their unit, opened date, action date and draws."""
+    r, ops = config.settings()["recon"], config.settings()["ops"]
+    tol = float(r["amount_tolerance"])
+    lines = sl.select("stl_line_id", F.col("ext_ref").alias("s_ref"))
+    t = (truth.join(lines, "stl_line_id", "left")
+         .withColumn("unit", F.coalesce("group_id", "break_id"))
+         .withColumn("opened_on", F.coalesce("settle_date", "known_on")))
+    covered = t.where(F.col("break_type").isin("AMOUNT_MISMATCH", "DUPLICATE", "ONE_TO_MANY")).select(
+        F.col("item_id").alias("_covered")).distinct()
+    same_norm = recon.ref_norm("s_ref") == recon.ref_norm("ext_ref")
+    worked = (
+        (F.col("break_type") == "ONE_TO_MANY")
+        | ((F.col("break_type") == "AMOUNT_MISMATCH")
+           & ~((F.abs(F.col("ledger_amount") - F.col("settled_amount")) <= F.lit(tol)) & same_norm))
+        | ((F.col("break_type") == "REFERENCE_NOISE") & ~same_norm & F.col("_covered").isNull())
+        | (F.col("break_type").isin("MISSING_IN_SETTLEMENT", "MISSING_IN_LEDGER", "DUPLICATE"))
+        | ((F.col("break_type") == "REVERSAL") & ~F.col("detail").startswith("two_sided")))
+    t = t.join(covered, F.col("item_id") == F.col("_covered"), "left").where(worked).drop("_covered")
+    t = t.withColumn("opened_on", F.max("opened_on").over(Window.partitionBy("unit")))
+    lags = lag_ranges()
+    lo = F.coalesce(*[F.when(F.col("break_type") == k, F.lit(a)) for k, (a, _) in lags.items()])
+    span = F.coalesce(*[F.when(F.col("break_type") == k, F.lit(b - a + 1)) for k, (a, b) in lags.items()])
+    lag = (lo + F.floor(F.pow(_u("lag"), 2) * span)).cast("int")
+    return (t.withColumn("action_date", F.date_add("opened_on", lag))
+            .withColumn("transfer_date", F.date_add("opened_on", int(ops["aged_transfer_days"])))
+            .withColumn("unresolved", _u("unresolved") < float(ops["unresolved_share"]))
+            .withColumn("u_err", _u("error")).withColumn("u_rej", _u("reject")).withColumn("u_ord", _u("order"))
+            .withColumn("sign", recon.sign_of()))
+
+
+def _rows(df: DataFrame, date_col: str, **cols) -> DataFrame:
+    base = {"amount": F.lit(None).cast(DEC), "contra_gl": F.lit(None).cast("string"),
+            "leg_type": F.lit(None).cast("string"), "item_id": F.col("item_id"), "stl_line_id": F.col("stl_line_id"),
+            "gl_code": F.col("gl_code")}
+    base.update({k: (v if isinstance(v, F.Column) else F.lit(v)) for k, v in cols.items()})
+    return df.select("unit", "opened_on", F.col(date_col).alias("action_date"), *[base[c].alias(c) for c in ROW])
+
+
+def decisions(u: DataFrame) -> DataFrame:
+    """One row per action and item (or pair)."""
+    ops = config.settings()["ops"]
+    threshold, err_rate, rej = float(ops["writeoff_threshold"]), float(ops["error_rate"]), float(ops["reject_share"])
+    bt = F.col("break_type")
+    reason = (F.when(bt == "AMOUNT_MISMATCH", F.concat_ws("/", bt, "detail"))
+              .when(bt == "REVERSAL", F.concat_ws("/", bt, F.split("detail", " ")[0])).otherwise(bt))
+    u = u.withColumn("reason", reason)
+    out = []
+
+    # confirmations: amount mismatch (resolved), reference noise, one-to-many
+    conf = u.where(bt.isin(*CONFIRMED) & ~((bt == "AMOUNT_MISMATCH") & F.col("unresolved")))
+    pair = conf.where(bt.isin("AMOUNT_MISMATCH", "REFERENCE_NOISE"))
+    part = Window.partitionBy("gl_code", "opened_on")
+    # the single-pair breaks of one GL and opened date in a ring: a day is complete once it has passed
+    ring = (pair.withColumn("_rn", F.row_number().over(part.orderBy("u_ord", "unit")))
+            .withColumn("_n", F.count("*").over(part)))
+    nb = ring.select("gl_code", "opened_on", "_rn", F.col("stl_line_id").alias("_nb_line"))
+    # wrong confirmations: the previous break's line in the ring
+    wrong = (ring.where((F.col("u_err") < err_rate) & (F.col("_n") >= 2))
+             .withColumn("_rn", F.when(F.col("_rn") == 1, F.col("_n")).otherwise(F.col("_rn") - 1))
+             .join(nb, ["gl_code", "opened_on", "_rn"]).select("unit", F.col("_nb_line").alias("wrong_line")))
+    conf = conf.join(wrong, "unit", "left").withColumn("stl_line_id", F.coalesce("wrong_line", "stl_line_id"))
+    out.append(_rows(conf, "action_date", action_type="CONFIRM_MATCH", reason=F.col("reason")))
+
+    # rejected candidates: the next break's line in the ring
+    rej_rows = (ring.where((F.col("u_rej") < rej) & (F.col("_n") >= 2))
+                .withColumn("_rn", F.when(F.col("_rn") == F.col("_n"), F.lit(1)).otherwise(F.col("_rn") + 1))
+                .join(nb, ["gl_code", "opened_on", "_rn"]).withColumn("stl_line_id", F.col("_nb_line")))
+    out.append(_rows(rej_rows, "action_date", action_type="REJECT_CANDIDATE", reason=F.col("reason")))
+
+    # adjustments of the resolved amount mismatches: the difference's balance on the clearing GL, in
+    # the confirmation's group (the item and the journal; the line is the confirmation's)
+    am = conf.where(bt == "AMOUNT_MISMATCH").withColumn("stl_line_id", F.lit(None).cast("string"))
+    c = (F.col("sign") * (F.col("ledger_amount") - F.col("settled_amount"))).cast(DEC)
+    kind = (F.when(F.col("detail") == "partial", F.lit("ADJUST_SUSPENSE"))
+            .when(c > 0, F.lit("ADJUST_CHARGES")).otherwise(F.lit("ADJUST_INCOME")))
+    leg_type = F.coalesce(*[F.when(kind == k, F.lit(v[0])) for k, v in LEG.items()])
+    contra = F.coalesce(*[F.when(kind == k, F.lit(v[1])) for k, v in LEG.items()])
+    out.append(_rows(am, "action_date", action_type="ADJUSTMENT", reason=F.col("reason"), amount=c,
+                     contra_gl=contra, leg_type=leg_type))
+
+    # single-sided: the item or line, its balance on the clearing GL
+    single = u.where(bt.isin(*SINGLE_SIDED))
+    ledger_side = F.col("stl_line_id").isNull()
+    single = single.withColumn(
+        "item_id", F.when(ledger_side, F.col("item_id"))).withColumn(
+        "_c", F.when(ledger_side, F.col("sign") * F.col("ledger_amount"))
+        .otherwise(-F.col("sign") * F.col("settled_amount")).cast(DEC)).withColumn(
+        "_amt", F.abs(F.coalesce("ledger_amount", "settled_amount")))
+    small = F.col("_amt") <= F.lit(threshold)
+    out.append(_rows(single.where(small), "action_date", action_type="WRITE_OFF", reason=F.col("reason"),
+                     amount=F.col("_c"), contra_gl=LEG["WRITE_OFF"][1], leg_type=LEG["WRITE_OFF"][0]))
+    big = single.where(~small)
+    request = F.when(F.col("stl_file") == "card_network", F.lit("CHARGEBACK_REQUEST")).otherwise(
+        F.lit("RETRIEVAL_REQUEST"))
+    out.append(_rows(big, "action_date", action_type=request, reason=F.col("reason")))
+    transfer = dict(action_type="AGED_TRANSFER", reason=F.col("reason"), contra_gl=LEG["AGED_TRANSFER"][1],
+                    leg_type=LEG["AGED_TRANSFER"][0])
+    out.append(_rows(big, "transfer_date", amount=F.col("_c"), **transfer))
+
+    # unresolved amount mismatches: the item and its line move to suspense separately
+    un = u.where((bt == "AMOUNT_MISMATCH") & F.col("unresolved"))
+    out.append(_rows(un, "transfer_date", amount=(F.col("sign") * F.col("ledger_amount")).cast(DEC),
+                     stl_line_id=F.lit(None).cast("string"), **transfer))
+    out.append(_rows(un, "transfer_date", amount=(-F.col("sign") * F.col("settled_amount")).cast(DEC),
+                     item_id=F.lit(None).cast("string"), **transfer))
+    return reduce(DataFrame.unionByName, out)
+
+
+def open_copy(truth: DataFrame, sl: DataFrame) -> DataFrame:
+    """A duplicate's truth row names the copy the rules leave open: of identical lines (GL, reference,
+    amount, txn_date), R1 / R2 pair the item with the lowest (settle_date, stl_line_id)."""
+    key = ["gl_code", "ext_ref", "amount", "txn_date"]
+    lines = sl.select("stl_line_id", *key)
+    sib = (lines.withColumnRenamed("stl_line_id", "_dup")
+           .join(lines.withColumnRenamed("stl_line_id", "_sib"), key)
+           .groupBy("_dup").agg(F.max("_sib").alias("_open")))
+    dup = truth.where(F.col("break_type") == "DUPLICATE").join(sib, F.col("stl_line_id") == F.col("_dup"), "left")
+    dup = dup.withColumn("stl_line_id", F.coalesce("_open", "stl_line_id")).drop("_dup", "_open")
+    return truth.where(F.col("break_type") != "DUPLICATE").unionByName(dup)
+
+
+def build(truth: DataFrame, sl: DataFrame, as_of: date, run_id: str) -> dict[str, DataFrame]:
+    truth = truth.where(F.col("known_on") <= F.lit(as_of))
+    sl = sl.where(F.col("settle_date") <= F.lit(as_of))
+    d = decisions(units(open_copy(truth, sl), sl)).where(F.col("action_date") <= F.lit(as_of))
+    group = F.sha2(F.concat_ws("|", F.lit("ops"), "unit"), 256).substr(1, 20)
+    action_id = F.sha2(F.concat_ws("|", "unit", "action_type", F.coalesce("item_id", F.lit("-")),
+                                   F.coalesce("stl_line_id", F.lit("-"))), 256).substr(1, 24)
+    d = (d.withColumn("action_id", action_id).withColumn("action_group_id", group)
+         .withColumn("leg_id", F.when(F.col("leg_type").isNotNull(), F.concat(F.lit("OPS|"), "action_id")))
+         .cache())
+    res = d.select(
+        "action_id", "action_group_id", "action_date", "action_type", "reason",
+        F.regexp_extract("item_id", r"^(.*)#\d+$", 1).alias("journal_id"),
+        F.regexp_extract("item_id", r"#(\d+)$", 1).cast("int").alias("line_no"),
+        "stl_line_id", "gl_code", "amount", "leg_id", "contra_gl", "opened_on", F.lit(run_id).alias("run_id"))
+    res = res.withColumn("journal_id", F.when(F.col("journal_id") != "", F.col("journal_id")))
+    null_s = F.lit(None).cast("string")
+    legs = d.where(F.col("leg_id").isNotNull()).select(
+        "leg_id", "leg_type", null_s.alias("account_id"), null_s.alias("card_account_id"), null_s.alias("cif"),
+        F.col("action_date").alias("value_date"),
+        (F.col("action_date").cast("timestamp") + F.expr("INTERVAL 18 HOURS")).alias("txn_ts"),
+        F.col("amount").cast(DEC).alias("amount"), F.lit(None).cast(DEC).alias("gst"),
+        F.coalesce("item_id", "stl_line_id").alias("ext_ref"), null_s.alias("counterparty"), null_s.alias("atm_id"),
+        null_s.alias("network"), null_s.alias("source_event_id"), null_s.alias("branch_code"),
+        null_s.alias("orig_event_id"), F.col("gl_code").alias("clearing_gl"), F.lit(run_id).alias("run_id"))
+    return {"ops_resolution": res, "generated_leg": legs}
+
+
+def run(spark: SparkSession, as_of: date | None, run_id: str | None) -> dict:
+    as_of, run_id = spark_io.resolve_run(spark, as_of, run_id)
+    t = config.table
+    frames = build(spark.table(t("break_truth")), spark.table(t("settlement_line")), as_of, run_id)
+    spark_io.write_table(spark, frames["generated_leg"], "generated_leg", delete_scope=recon.owned_legs("ops"))
+    spark_io.write_table(spark, frames["ops_resolution"], "ops_resolution")
+    res = spark.table(t("ops_resolution")).where(F.col("action_date") <= F.lit(as_of))
+    by_type = {r[0]: r[1] for r in res.groupBy("action_type").count().collect()}
+    lag = {r[0]: r[1] for r in res.where(F.col("action_type").isin("CONFIRM_MATCH", "WRITE_OFF"))
+           .groupBy(F.datediff("action_date", "opened_on").alias("d")).count().collect()}
+    logger.info("run %s as of %s: actions %s, resolution lag days %s", run_id, as_of, dict(sorted(by_type.items())),
+                dict(sorted(lag.items())))
+    return {"run_id": run_id, "as_of": as_of, "actions": by_type, "lag_days": lag}
+
+
+def main(argv=None, spark: SparkSession | None = None) -> dict:
+    args = parse_args(argv)
+    own = spark is None
+    spark = spark or SparkSession.builder.appName("subl-generate-ops-actions").getOrCreate()
+    try:
+        return run(spark, date.fromisoformat(args.as_of) if args.as_of else None, args.run_id)
+    finally:
+        if own:
+            spark.stop()
+
+
+if __name__ == "__main__":
+    main()

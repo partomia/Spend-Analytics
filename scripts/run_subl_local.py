@@ -4,13 +4,13 @@ Run the sub-ledger CDE jobs on a laptop against the local Iceberg (Hadoop) catal
 scripts/run_cde_local.py runs Spend's. They read Spend's local silver, ref and bronze (never
 written) and write only <prefix>_subl_*.
 
-  python scripts/run_subl_local.py legs settlement journal balances gl recon candidates dq evaluate \
+  python scripts/run_subl_local.py legs settlement ops journal balances gl recon candidates dq evaluate \
       --as-of 2026-09-25
   python scripts/run_subl_local.py dq
   python scripts/run_subl_local.py verify --as-of 2026-09-25 --prefix-as-of 2026-06-29
 
-Stages, in DAG order: legs (generate_legs), settlement (generate_settlement), journal
-(build_journal), balances (build_balances), gl (gl_rollup), recon (reconcile_rules), candidates
+Stages, in DAG order: legs (generate_legs), settlement (generate_settlement), ops
+(generate_ops_actions: the simulated reconciliation team, R19), journal (build_journal), balances (build_balances), gl (gl_rollup), recon (reconcile_rules), candidates
 (match_candidates), dq (dq_check_subl: the hard checks, results in subl_ref.dq_results; `checks`
 is an alias), evaluate (subledger/evaluation.py against the answer key, with the close-rate
 guard); and verify, which runs legs .. candidates as of --prefix-as-of, then as of --as-of twice,
@@ -39,9 +39,9 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 from run_cde_local import local_spark  # noqa: E402
 
 JOBS = ROOT / "cde" / "jobs" / "subledger"
-STAGE_JOBS = {"settlement": "generate_settlement.py", "journal": "build_journal.py", "balances": "build_balances.py",
+STAGE_JOBS = {"settlement": "generate_settlement.py", "ops": "generate_ops_actions.py", "journal": "build_journal.py", "balances": "build_balances.py",
               "gl": "gl_rollup.py", "recon": "reconcile_rules.py", "candidates": "match_candidates.py"}
-PIPELINE = ("settlement", "journal", "balances", "gl", "recon", "candidates")
+PIPELINE = ("settlement", "ops", "journal", "balances", "gl", "recon", "candidates")
 # recon snapshots (R17): compared on the as_of partition, rerun only
 SNAPSHOT_TABLES = ("recon_match", "break_queue", "match_candidate", "match_features")
 
@@ -65,7 +65,8 @@ def verify_tables() -> dict:
     return {"generated_leg": "value_date", "journal_line": "posting_date", "card_account": "issued_on",
             "onus_vpa_account": "first_txn_date", "atm_custodian": None,
             "account_balance_daily": "balance_date", "card_account_balance_daily": "balance_date",
-            "trial_balance_daily": "balance_date", **load_job("generate_settlement.py").VERIFY_TABLES}
+            "trial_balance_daily": "balance_date", "ops_resolution": "action_date",
+            "recon_match_exact": "matched_on", **load_job("generate_settlement.py").VERIFY_TABLES}
 
 
 def run_pipeline(spark, as_of: str | None) -> dict:

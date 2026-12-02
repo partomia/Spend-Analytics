@@ -71,7 +71,7 @@ def test_every_line_has_a_branch_party():
 
 def test_every_gl_referenced_exists_in_the_chart():
     used = {line["gl"] for *_, line in _lines()} | {RULES["unresolved_gl"]}
-    unknown = used - set(CHART) - {"DEPOSIT"}
+    unknown = used - set(CHART) - {"DEPOSIT", "CLEARING"}
     assert not unknown, f"GL codes not in gl_chart.yaml: {sorted(unknown)}"
     for product in config.deposit_products():
         assert CHART[config.control_gl(product)]["type"] == "LIABILITY"

@@ -79,12 +79,20 @@ def write_table(spark: SparkSession, df: DataFrame, table: str, delete_missing: 
         logger.info("created %s", target)
 
 
+def retention_predicate(as_of: date) -> str:
+    """The as_of partitions a run at as_of drops (R22): older than the last recon.retain_daily_as_of
+    daily dates, except month-ends when recon.retain_month_ends. Later partitions are never dropped."""
+    r = config.settings()["recon"]
+    cut = as_of - timedelta(days=int(r["retain_daily_as_of"]))
+    keep_month_end = " AND as_of != last_day(as_of)" if r["retain_month_ends"] else ""
+    return f"as_of <= DATE'{cut}'{keep_month_end}"
+
+
 def write_snapshot(spark: SparkSession, df: DataFrame, table: str, as_of: date) -> None:
-    """A snapshot table (R17): replace the as_of partition, then drop the partitions older than
-    recon.retain_as_of_days (on the cluster, Iceberg expire_snapshots then frees the files)."""
+    """A snapshot table (R17): replace the as_of partition, then drop the partitions retention_predicate
+    names (on the cluster, Iceberg expire_snapshots then frees the files)."""
     write_table(spark, df, table, delete_scope=f"t.as_of = DATE'{as_of}'")
-    keep = int(config.settings()["recon"]["retain_as_of_days"])
-    spark.sql(f"DELETE FROM {config.table(table)} WHERE as_of < DATE'{as_of - timedelta(days=keep)}'")
+    spark.sql(f"DELETE FROM {config.table(table)} WHERE {retention_predicate(as_of)}")
 
 
 def partition_sizes(spark: SparkSession, table: str) -> list[dict]:

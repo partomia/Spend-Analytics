@@ -33,4 +33,7 @@ accounts:
   - {code: "4200", name: ATM fee income, type: INCOME, normal: CR}
   - {code: "4210", name: Card annual fee income, type: INCOME, normal: CR}
   - {code: "4300", name: Card interest income, type: INCOME, normal: CR}
+  - {code: "4400", name: Settlement difference income, type: INCOME, normal: CR}
   - {code: "5100", name: Interest expense on deposits, type: EXPENSE, normal: DR}
+  - {code: "5200", name: Network charges and settlement differences, type: EXPENSE, normal: DR}
+  - {code: "5300", name: Reconciliation write-offs, type: EXPENSE, normal: DR}

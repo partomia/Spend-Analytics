@@ -1,14 +1,15 @@
 """
 Sub-ledger stage 6 - match candidates (docs/SUBLEDGER_PLAN.md, Phase 3)
 
-For every open BREAK in break_queue as of --as-of, the top-k open items of the other side it could
-match (recon.top_k): same clearing GL and sign, and txn dates within recon.candidate_window_days
-and amounts within one log-bucket (base recon.candidate_amount_base), or the same normalised
-reference, or the same expected batch and counterparty (where a summed line sits). Ranked by an
-equal normalised reference, then the same batch and counterparty, then the relative amount
-difference, then the day difference. The pairs and their
+For every open BREAK in break_queue as of --as-of (SUSPENSE items aside), the top-k open items of
+the other side it could match (recon.top_k): same clearing GL and sign, and txn dates within
+recon.candidate_window_days and amounts within one log-bucket (base recon.candidate_amount_base),
+or the same normalised reference, or the same expected batch and counterparty (where a summed line
+sits). Ranked by R3's suggestion, then an equal normalised reference, then the same batch and
+counterparty, then the relative amount difference, then the day difference. The pairs and their
 features (amount and day differences, reference Jaro-Winkler and edit distance, channel /
-network / cycle / counterparty / batch agreement) feed the Phase 5 model; the evaluation measures
+network / cycle / counterparty / batch agreement, and whether R3 suggested the pair: R18,
+Decision 38) feed the Phase 5 model; the evaluation measures
 how often the true counterpart is among them (the model's ceiling). Snapshots per as_of, like
 reconcile_rules (R17).
 
@@ -71,9 +72,14 @@ def build(jl: DataFrame, sl: DataFrame, bq: DataFrame, as_of: date, run_id: str)
     r = config.settings()["recon"]
     k, window = int(r["top_k"]), int(r["candidate_window_days"])
     bq = bq.where(F.col("as_of") == F.lit(as_of))
+    bq = bq.where(F.col("status") != "SUSPENSE")
     open_led = bq.where(F.col("item_side") == "LEDGER").select("item_id", F.col("status").alias("l_status"))
     open_stl = bq.where(F.col("item_side") == "SETTLEMENT").select(F.col("item_id").alias("stl_line_id"))
-    led = recon.ledger_items(jl, as_of).join(open_led, "item_id").select(
+    led_items = recon.ledger_items(jl, as_of).join(open_led, "item_id").cache()
+    stl_items = recon.settlement_items(sl, as_of).join(open_stl, "stl_line_id").cache()
+    r3 = recon.r3_pairs(led_items, stl_items).select(F.col("item_id").alias("l_id"), "stl_line_id",
+                                                     F.lit(1).alias("r3_suggested"))
+    led = led_items.select(
         F.col("item_id").alias("l_id"), "journal_id", "line_no", "gl_code", F.col("ref_norm").alias("l_ref_norm"),
         _clean_ref("ext_ref").alias("l_ref"), F.col("amount").alias("l_amount"), F.col("txn_date").alias("l_date"),
         F.col("network").alias("l_network"), F.col("counterparty").alias("l_cp"), F.col("channel").alias("l_channel"),
@@ -81,7 +87,7 @@ def build(jl: DataFrame, sl: DataFrame, bq: DataFrame, as_of: date, run_id: str)
         F.signum("amount").alias("_sign"), _bucket(F.col("amount")).alias("_b"))
     batch_size = F.count("*").over(Window.partitionBy("batch_id"))
     stl = (recon.settlement_items(sl, as_of).withColumn("s_batch_size", batch_size)
-           .join(open_stl, "stl_line_id").select(
+           .join(stl_items.select("stl_line_id"), "stl_line_id").select(
                "stl_line_id", F.col("gl_code").alias("_g"), F.col("ext_ref_norm").alias("s_ref_norm"),
                _clean_ref("ext_ref").alias("s_ref"), F.col("amount").alias("s_amount"),
                F.col("txn_date").alias("s_date"),
@@ -101,8 +107,11 @@ def build(jl: DataFrame, sl: DataFrame, bq: DataFrame, as_of: date, run_id: str)
     by_batch = led.join(stl, (F.col("gl_code") == F.col("_g")) & (F.col("_sign") == F.col("_s_sign")) & same_batch)
     cols = [c for c in led.columns] + [c for c in stl.columns]
     pairs = (by_amount.select(*cols).unionByName(by_ref.select(*cols)).unionByName(by_batch.select(*cols))
-             .dropDuplicates(["l_id", "stl_line_id"]))
-    cost = (F.when(F.col("l_ref_norm") == F.col("s_ref_norm"), F.lit(0.0)).otherwise(F.lit(1e6))
+             .dropDuplicates(["l_id", "stl_line_id"])
+             .join(r3, ["l_id", "stl_line_id"], "left").withColumn("r3_suggested", F.coalesce("r3_suggested",
+                                                                                              F.lit(0))))
+    cost = (F.when(F.col("r3_suggested") == 1, F.lit(0.0)).otherwise(F.lit(2e6))
+            + F.when(F.col("l_ref_norm") == F.col("s_ref_norm"), F.lit(0.0)).otherwise(F.lit(1e6))
             + F.when(F.coalesce(same_batch, F.lit(False)), F.lit(0.0)).otherwise(F.lit(5e5))
             + F.abs(F.col("l_amount") - F.col("s_amount")).cast("double")
             / F.greatest(F.abs(F.col("l_amount")).cast("double"), F.lit(1.0)) * 1e3
@@ -131,7 +140,8 @@ def build(jl: DataFrame, sl: DataFrame, bq: DataFrame, as_of: date, run_id: str)
         F.levenshtein("l_ref", "s_ref").alias("ref_edit_distance"), eq("l_channel", "s_channel").alias("same_channel"),
         eq("l_network", "s_network").alias("same_network"), eq("l_cycle", "s_cycle").alias("same_cycle"),
         eq("l_cp", "s_cp").alias("counterparty_match"), eq("l_batch", "s_batch").alias("in_same_batch"),
-        F.col("s_batch_size").cast("int").alias("batch_size"), F.lit(run_id).alias("run_id"))
+        F.col("s_batch_size").cast("int").alias("batch_size"), F.col("r3_suggested").cast("int"),
+        F.lit(run_id).alias("run_id"))
     return {"match_candidate": cand, "match_features": feats}
 
 

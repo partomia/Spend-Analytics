@@ -1114,3 +1114,59 @@ Ideas taken from the CXR Triage CAI build guide and adapted (PLAN decisions 21-2
   only non-R1 matches.
 - pytest: 314 passed (sub-ledger 78: settlement files and breaks, rules and queue, evaluation
   report, same-as_of snapshot determinism, tampering caught by check 5 and reversal integrity).
+
+## 2026-12-02: Sub-ledger Phase 3.1 (rules precision, reconciliation team, suspense), branch `feature/subledger`
+
+- Rulings R18-R22 are in `docs/SUBLEDGER_SPEC.md` and recorded as Decisions 38-42 in
+  `docs/SUBLEDGER_PLAN.md` (Decision 36's retention superseded by 42).
+- R18, rules precision. R3 tightened (key gl, network, amount, txn_date, counterparty, batch;
+  exactly one open candidate on each side) and measured in auto mode: 207 matches, 172 false
+  (16.9% precision). After R2's truncated-reference step only coincidental same-amount
+  exceptions are left for it, so R3 is now suggest-only (`recon.r3_mode: suggest`, `auto` kept
+  for measurement): its pairs become `match_features.r3_suggested` and rank first among the
+  candidates. Before -> after (as of 2026-09-25): R3 31,439 groups / 142 false -> none; R1, R2,
+  R4 0 false of 3,235,799 pairs (R2 groups 83,628 -> 121,941); rules close rate 84.83% ->
+  87.21% by count, 85.04% -> 87.15% by amount (linkable only 92.79% -> 95.39%). Guard (50-95%)
+  not triggered.
+- Card files at 76%: the cause was reference noise that truncates the ARN. R2 needs equal
+  normalised references, and R3 could not rescue them because the card counterparty never agreed
+  between the ledger and settlement sides. Fix (applied, precision stayed 100%): R2 adds a truncated-reference step
+  (cleaned line ref, >= 8 chars, a strict prefix of the item's, amount within tolerance, +-3
+  days, unique both ways) and the card counterparty is null on both sides. Card 76.0% ->
+  88.83% (reference noise 99.12%, one-to-many 98.75%). Other files: atm 88.6%, bbps 84.3%,
+  neft 89.0%, upi 86.6%.
+- R19, `generate_ops_actions.py` (new stage between settlement and journal) writes
+  `subl_gold.ops_resolution` and OPS_* legs, posted through new rules with `gl: CLEARING`
+  (4400 income, 5200 charges, 5300 write-offs, 2900 suspense). As of 2026-09-25: 266,904
+  actions (CONFIRM_MATCH 193,326, REJECT_CANDIDATE 14,249, ADJUSTMENT 8,646, WRITE_OFF 1,142,
+  CHARGEBACK_REQUEST 3,982, RETRIEVAL_REQUEST 20,780, AGED_TRANSFER 24,779); lag 1-10 days,
+  skewed short. Recon applies them as tier OPS after R1-R4: 11,821 OPS groups; 94,686 actions
+  skipped because the rules had already closed the break (the team is blind to the rules). A
+  skipped action that carries a journal (11 adjustments here) applies to its members still
+  open, so its journal never dangles.
+- Label noise: 261 wrong confirmations of 193,326 (0.56% of the single-pair confirmations,
+  0.135% overall; one-to-many confirmations never err). In recon only 1 false OPS pair of
+  13,951 applies, because most wrong lines were already closed by the rules.
+- R20: labels come from ops_resolution; `generate_ops_actions.py` is a truth reader like the
+  other generators; the isolation test proves that a training module reading ops_resolution
+  passes and that break_truth stays limited to evaluation and the generators.
+- R21: check 5 leaves SUSPENSE items out (each nets to zero with its transfer line); new
+  critical check "suspense 2900 = open transferred items, per age bucket and in total" PASS
+  (2900 TB -2,853,128.18 = 27,668 items). Close rate with the team: 91.07% by count, 91.80% by
+  amount (linkable 99.62%; amount mismatch 0.31% -> 91.39%).
+  Queue ageing (BREAK): 0-1 252, 2-3 132, 4-7 173, 8-30 1,262, 31+ 207 (Phase 3: ~62k, mostly
+  31+); PENDING 1,598. Suspense ageing: 0-30 1,752 items, 31-90 3,335, 91+ 22,581.
+- R22: R1 pairs live once in prefix-stable `recon_match_exact` (2,972,010 rows / 128 MB);
+  recon_match holds R2-R4 and OPS per as_of (288,131 rows / 13.2 MB, was 3.23M / 126 MB).
+  Snapshots keep the last 7 daily as_of dates plus month-ends. Resize at ~11x: per as_of
+  ~165 MB (recon_match 145, break_queue 14, candidates 6); in year one 7 + 12 partitions
+  ~3.1 GB, plus recon_match_exact ~1.4 GB for the 18-month book (~1 GB a year more) and
+  ops_resolution ~0.13 GB: ~5 GB in total, against ~48 GB for recon_match alone in Phase 3.
+- DQ: 30 checks PASS. verify 38/38 PASS (ops_resolution and recon_match_exact prefix-stable on
+  action_date / matched_on; reruns reproduce every table and snapshot partition).
+- Misses: suspense only grows. 22,581 items are older than 90 days because nothing clears 2900
+  (no write-off or escalation policy for aged suspense yet). The team's realised error in
+  recon is ~0, not 0.5%, for the reason above. Rules still close almost no amount mismatches
+  (0.31%; the team and the model handle those). 2,026 breaks remain open in the queue.
+- pytest: 321 passed (sub-ledger 85: reconciliation team, R3 suggest only, exact table,
+  tampering caught by the suspense check, truth isolation with ops_resolution).

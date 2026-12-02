@@ -143,7 +143,7 @@ def posting_events(src: dict[str, DataFrame], as_of: date, card_account: DataFra
         F.coalesce("merchant_key", "payee_vpa", "atm_id").alias("narration"),
         F.lit(None).cast("string").alias("branch_code"),
         F.when(F.col("source") == "UPI", F.col("payee_vpa")).when(F.col("source") == "ATM", F.col("atm_id"))
-        .otherwise(F.col("merchant_key")).alias("counterparty"))
+        .otherwise(F.col("merchant_key")).alias("counterparty"), F.lit(None).cast("string").alias("clearing_gl"))
 
 
 def leg_events(legs: DataFrame) -> DataFrame:
@@ -156,7 +156,8 @@ def leg_events(legs: DataFrame) -> DataFrame:
         "value_date", money("amount").alias("amount"), F.lit(0).cast("decimal(18,2)").alias("interchange"),
         F.coalesce(money("gst"), F.lit(0).cast("decimal(18,2)")).alias("gst"),
         F.col("account_id").alias("customer_account_id"), null_s.alias("payee_account_id"), "card_account_id",
-        "network", "atm_id", "ext_ref", F.col("counterparty").alias("narration"), "branch_code", "counterparty")
+        "network", "atm_id", "ext_ref", F.col("counterparty").alias("narration"), "branch_code", "counterparty",
+        "clearing_gl")
 
 
 def atm_custodians(atm_location: DataFrame, pincode_geo: DataFrame, account: DataFrame, customer: DataFrame,

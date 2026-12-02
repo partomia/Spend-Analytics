@@ -52,7 +52,8 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 LEG_SHAPE = ["leg_id", "leg_type", "account_id", "card_account_id", "value_date", "txn_ts", "amount", "gst",
-             "ext_ref", "counterparty", "atm_id", "network", "source_event_id", "branch_code", "orig_event_id"]
+             "ext_ref", "counterparty", "atm_id", "network", "source_event_id", "branch_code", "orig_event_id",
+             "clearing_gl"]
 
 
 def parse_args(argv=None) -> argparse.Namespace:
@@ -251,7 +252,7 @@ def run(spark: SparkSession, as_of: date | None, run_id: str | None) -> dict:
     for name in ("card_account", "onus_vpa_account", "atm_custodian"):
         spark_io.write_table(spark, frames[name], name)
     # the reversal and chargeback legs are generate_settlement's (Decision 34)
-    spark_io.write_table(spark, frames["generated_leg"], "generated_leg", delete_scope=recon.owned_legs(False))
+    spark_io.write_table(spark, frames["generated_leg"], "generated_leg", delete_scope=recon.owned_legs("legs"))
     legs = spark.table(config.table("generated_leg"))
     legs.groupBy("leg_type").agg(F.count("*").alias("legs"), F.sum("amount").alias("amount")).orderBy(
         "leg_type").show(40, truncate=False)

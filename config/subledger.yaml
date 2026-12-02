@@ -56,6 +56,8 @@ tables:
   break_queue: "{gold}.break_queue"
   match_candidate: "{gold}.match_candidate"
   match_features: "{gold}.match_features"
+  recon_match_exact: "{gold}.recon_match_exact"
+  ops_resolution: "{gold}.ops_resolution"
   posting_anomaly_score: "{gold}.posting_anomaly_score"
   cash_forecast: "{gold}.cash_forecast"
   subl_model_run: "{gold}.subl_model_run"
@@ -172,12 +174,26 @@ anomalies:
 recon:
   date_window_days: 3               # rules R2 and R4
   ref_norm_length: 10               # normalised reference: the last N alphanumerics (R2)
+  prefix_min_length: 8              # R2 truncated reference: at least N characters, a strict prefix
+  r3_mode: suggest                  # suggest: R3 pairs only flag candidates (R18, Decision 38); auto: match
   top_k: 5                          # candidates per open break
   candidate_window_days: 7          # candidate blocking: txn dates this close
   candidate_amount_base: 1.5        # and amounts within one log-bucket of this base
   amount_tolerance: 0.01            # rupees, for an "equal" amount
   ageing_buckets: "0-1,2-3,4-7,8-30,31+"
-  retain_as_of_days: 35             # as_of partitions of the recon snapshots kept (R17)
+  suspense_buckets: "0-30,31-90,91+"   # days since the aged-item transfer (R21)
+  retain_daily_as_of: 7             # recon snapshots keep the last N daily as_of dates (R22) ...
+  retain_month_ends: true           # ... plus every month-end as_of
+
+# Simulated reconciliation team (R19, Decision 39): generate_ops_actions, from break_truth
+ops:
+  # break type: lag range in days after the break opens (skewed short: lag = min + u^2 x range)
+  lag_days: "AMOUNT_MISMATCH:1-6,ONE_TO_MANY:1-8,REFERENCE_NOISE:1-4,MISSING_IN_SETTLEMENT:2-10,MISSING_IN_LEDGER:2-10,DUPLICATE:1-7,REVERSAL:1-5"
+  unresolved_share: 0.08            # amount mismatches the team never resolves; they age into suspense
+  aged_transfer_days: 30            # unresolved items move to 2900 this many days after opening
+  writeoff_threshold: 200.0         # single-sided breaks up to this amount (rupees) are written off
+  error_rate: 0.005                 # confirmations of a wrong pair (labels are not the truth)
+  reject_share: 0.3                 # confirmed breaks whose team also rejected a neighbouring candidate
 
 dq:
   amount_tolerance: 0.005           # rupees; journal balance, tie-outs, residuals

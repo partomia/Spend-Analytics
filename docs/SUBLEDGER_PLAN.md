@@ -358,7 +358,7 @@ only, misses included, and the generator is never tuned to make a model pass.
     rows for the prefix comparison. recon_match (now partitioned by as_of), break_queue,
     match_candidate and match_features are snapshots per as_of: rerunning an as_of replaces
     only that partition, and the jobs drop partitions older than `recon.retain_as_of_days`
-    (35). DAG order: ... gl_rollup → reconcile_rules → match_candidates → dq → evaluation,
+    (35; superseded by Decision 42: 7 daily as_of dates plus month-ends, R1 pairs stored once). DAG order: ... gl_rollup → reconcile_rules → match_candidates → dq → evaluation,
     because check 5 needs the recon outputs.
 37. **Settlement generator and rules engine (Phase 3 design).** Each ledger item (the clearing
     line of an original posting) draws one break type from a keyed hash over the spec's rates,
@@ -370,9 +370,74 @@ only, misses included, and the generator is never tuned to make a model pass.
     a settlement-only clone with a fresh reference, same amount, counterparty and batch). The
     rules match within a clearing GL, in tiers on what is still open: R1 exact ext_ref +
     amount + txn_date; R2 normalised reference (upper, alphanumerics, leading zeros stripped,
-    last 10 characters) + amount within ±`date_window_days`; R3 amount + txn_date + network +
-    counterparty unique on both sides (UPI payee VPA, card none, ATM atm_id, BBPS biller,
+    last 10 characters) + amount within ±`date_window_days`; R3 (tightened and made suggest-only
+    by Decision 38) amount + txn_date + network + counterparty unique on both sides (UPI payee VPA, card none, ATM atm_id, BBPS biller,
     inward: the account); R4 sum-match: open items of one expected batch and counterparty
     against one line, or several lines of one normalised reference against one item. Truth
     rows exist only for breaks; the evaluation counts a match of two items with no truth row
     and the identical ext_ref as correct (a clean item settles as an exact copy).
+38. **Rules precision (R18).** R3's key is (clearing GL, file, expected batch = the line's
+    batch_id (so the cycle for UPI and NEFT, the network-day for cards), txn_date, network,
+    amount, counterparty), and a pair is kept only when each side has exactly one open
+    candidate. The Phase 3 baseline showed R3's false matches are structural: 141 of 142 are
+    already in the same batch, and the line is nearly always a missing-in-ledger clone (fresh
+    reference, same amount, counterparty and batch as a real item whose own line was grouped,
+    missing or mismatched). Attributes alone cannot tell such a pair from a true one, so
+    `recon.r3_mode` is `suggest`: R3 pairs are not auto-matched but flagged on the candidate
+    (`match_features.r3_suggested`) for the model and the ops team; `auto` restores the
+    Phase 3 behaviour. R2 also matches a truncated reference: the line's cleaned reference
+    (upper case, alphanumerics) of at least `recon.prefix_min_length` characters is a strict
+    prefix of the item's, with equal amounts within `date_window_days`, unique in both
+    directions. Card lines carry no counterparty in the recon (the card file has none;
+    settlement_line's merchant key is not used), as on the ledger side.
+39. **Simulated operations team (R19).** `generate_ops_actions` (generator, runs after
+    generate_settlement and before build_journal) reads break_truth and settlement_line and
+    writes subl_gold.ops_resolution and the OPS_* legs of generated_leg; parameters in config
+    `ops`. A break is worked from its opened date (the line's settle_date, or the expected
+    settlement of a ledger-only item) after a keyed lag of `ops.lag_days` (per break type,
+    skewed short). The team works only breaks the rules cannot close by construction:
+    amount mismatches beyond `recon.amount_tolerance`, reference noise whose normalised
+    reference differs, every one-to-many unit, and the single-sided breaks (missing in
+    settlement or ledger, the duplicate copy the rules leave open, deemed and timeout
+    reversals). Timing, chargebacks and two-sided reversals close by the later file.
+    - Amount mismatch: confirm the pair and post an adjustment of the difference (rounding and
+      netted fees to 4400 income or 5200 charges by sign; a partial settlement, unexplained, to
+      2900); `ops.unresolved_share` of them are never resolved and age out.
+    - Reference noise and one-to-many: confirm the true pairs; `ops.reject_share` also reject
+      a neighbouring candidate (a negative label).
+    - Single-sided: at most `ops.writeoff_threshold` written off (5300); else a chargeback
+      request (card) or retrieval request, no journal.
+    - Unresolved after `ops.aged_transfer_days` (30): an aged-item transfer journal per item,
+      clearing GL to 2900, ext_ref = the item id.
+    - `ops.error_rate` of the amount-mismatch and reference-noise confirmations name the line
+      of the previous break of the same GL and opened date (a ring, complete once the day has
+      passed, so prefix-stable): wrong pairs, the label noise.
+    Journals use one posting rule per action with `gl: CLEARING` (the leg's `clearing_gl`)
+    and book in head office. The recon applies ops actions dated <= as_of as tier OPS after
+    R1–R4, only when every item of the action is still open: confirmations and adjustments
+    and write-offs become OPS groups in recon_match (difference 0 unless the team erred), a
+    transferred item leaves the clearing with its transfer line and sits in break_queue with
+    status SUSPENSE. An action whose items the rules already matched is skipped and counted,
+    unless it carries a journal: the journal is booked whatever the rules did, so its line and
+    the members still open and not taken form the group (a transfer whose item was taken leaves
+    its line in suspense). The books, check 5 and the suspense check then hold by construction.
+    ops_resolution carries the team's view (action, reason, pair ids, journal), never a
+    break_id; it is prefix-stable on action_date.
+40. **Labels (R20).** Training and feature modules may read ops_resolution; only evaluation and
+    the generators (generate_settlement, generate_legs, generate_ops_actions) may name
+    break_truth or anomaly_truth (tests/subledger/test_truth_isolation.py).
+41. **Check 5 and suspense (R21).** Check 5: clearing TB at as_of = sign × (open ledger − open
+    settlement + matched differences), with SUSPENSE items out of the open sums (an item and
+    its transfer line net to zero on the clearing GL). New critical check: per suspense age
+    bucket (`recon.suspense_buckets`, 0-30 / 31-90 / 91+ days since the transfer) the 2900
+    lines of the OPS journals = the SUSPENSE items' suspense_amount in break_queue, and the
+    2900 trial balance at as_of = their total. Suspense lines of unresolved parties are counted
+    separately (event types other than OPS_*).
+42. **Snapshot sizing (R22).** R1 pairs go to recon_match_exact (no as_of, partitioned by
+    month(matched_on), prefix-stable: a pair depends only on items and lines dated <= its
+    matched_on), written with delete scope matched_on <= as_of. recon_match keeps R2–R4 and
+    OPS (later the model) per as_of. Snapshots keep the last `recon.retain_daily_as_of` (7)
+    as_of dates and every month-end as_of (`recon.retain_month_ends`); partitions newer than
+    the run's as_of are never dropped. DAG: generate_legs → generate_settlement →
+    generate_ops_actions → build_journal → build_balances → gl_rollup → reconcile_rules →
+    match_candidates → dq → evaluation.

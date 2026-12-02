@@ -13,7 +13,8 @@ subledger/checks.py is a small derived frame and an expectation on one of its co
   -  every reversal / chargeback leg undoes exactly one posted original, none twice (R15)
   4  GL 2390 zero at every end of day, bank-wide
   5  clearing GL at as_of = open ledger - open settlement + matched differences, from the recon
-     snapshot (R13)
+     snapshot (R13), items transferred to suspense aside (R21)
+  -  GL 2900 = the open items transferred to suspense, per suspense age bucket and in total (R21)
   6  balances = opening + cumulative journal (every row, dense days, a sample, the aggregate)
   7  overdraft incidence within dq.overdraft_min .. overdraft_max (R11)
   -  every ATM event resolves to exactly one atm_id (R7)

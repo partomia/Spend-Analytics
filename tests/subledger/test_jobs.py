@@ -1,5 +1,6 @@
 """The sub-ledger jobs end to end on a small synthetic world (plain Spark, no Iceberg): legs,
-settlement, journal, balances, trial balance, rules recon and candidates. Every hard check passes
+settlement, the reconciliation team's actions, journal, balances, trial balance, rules recon and
+candidates. Every hard check passes
 (overdraft incidence aside: five accounts are no sample), every rule shape and break type is
 exercised (the break rates are raised for this module), branches follow Decision 29, tampering is
 caught, the evaluation report has its four sections, a later as_of leaves the earlier rows
@@ -37,8 +38,9 @@ def raised_break_rates():
 @pytest.fixture(scope="module")
 def jobs():
     pytest.importorskip("pyspark")
-    return tuple(_load(JOBS / f) for f in ("generate_legs.py", "generate_settlement.py", "build_journal.py",
-                                            "build_balances.py", "reconcile_rules.py", "match_candidates.py"))
+    return tuple(_load(JOBS / f) for f in ("generate_legs.py", "generate_settlement.py", "generate_ops_actions.py",
+                                            "build_journal.py", "build_balances.py", "reconcile_rules.py",
+                                            "match_candidates.py"))
 
 
 def _world(spark):
@@ -120,15 +122,16 @@ def world(spark):
 
 
 def _recon(jobs, lines, frames, as_of, run_id):
-    _, _, _, _, rec, cand = jobs
-    out = {k: v.localCheckpoint() for k, v in rec.build(lines, frames["settlement_line"], as_of, run_id).items()}
+    rec, cand = jobs[5:]
+    out = {k: v.localCheckpoint() for k, v in rec.build(lines, frames["settlement_line"], as_of, run_id,
+                                                        frames["ops_resolution"]).items()}
     out.update({k: v.localCheckpoint() for k, v in cand.build(lines, frames["settlement_line"], out["break_queue"],
                                                                as_of, run_id).items()})
     return out
 
 
 def _run(spark, jobs, world, as_of):
-    gen, stl, journal, bal, _, _ = jobs
+    gen, stl, ops, journal, bal, _, _ = jobs
     run_id = f"t-{as_of}"
     frames, stats = gen.build(spark, world, as_of, run_id)
     # the jobs hand over through tables; checkpoints stand in for them and keep the plans small
@@ -138,6 +141,10 @@ def _run(spark, jobs, world, as_of):
                                                              frames["generated_leg"]).items()}
     frames["generated_leg"] = frames["generated_leg"].unionByName(settled.pop("generated_leg")).localCheckpoint()
     frames.update(settled)
+    worked = {k: v.localCheckpoint() for k, v in ops.build(frames["break_truth"], frames["settlement_line"], as_of,
+                                                            run_id).items()}
+    frames["generated_leg"] = frames["generated_leg"].unionByName(worked.pop("generated_leg")).localCheckpoint()
+    frames.update(worked)
     lines = journal.build(spark, world, as_of, run_id, frames["card_account"], frames["onus_vpa_account"],
                           frames["generated_leg"], frames["settlement_line"]).localCheckpoint()
     frames.update({k: v.localCheckpoint() for k, v in bal.build(lines, world["account"], frames["card_account"],
@@ -173,7 +180,8 @@ def test_hard_checks_pass(run_full, world):
     assert all(r["element_count"] > 0 for r in results.values())
 
 
-@pytest.mark.parametrize("tamper", ["balance", "lost_open_item", "settlement_journal", "double_reversal"])
+@pytest.mark.parametrize("tamper", ["balance", "lost_open_item", "settlement_journal", "double_reversal",
+                                    "lost_suspense_item"])
 def test_checks_catch_tampering(spark, run_full, world, tamper):
     frames, lines, _ = run_full
     t = dict(_inputs(world, frames, lines))
@@ -196,6 +204,11 @@ def test_checks_catch_tampering(spark, run_full, world, tamper):
         t["journal_line"] = jl
         t["trial_balance_daily"] = balances.trial_balance(jl, AS_OF, "t")
         expect = [("trial_balance_daily", f"5 clearing GL = open items + matched differences ({checks.CHECK5_FORM})")]
+    elif tamper == "lost_suspense_item":  # an item moved to 2900 dropped from the register
+        bq = frames["break_queue"]
+        gone = bq.where("status = 'SUSPENSE'").orderBy("item_id").limit(1)
+        t["break_queue"] = bq.join(gone.select("item_id"), "item_id", "left_anti")
+        expect = [("break_queue", f"suspense {recon.SUSPENSE_GL} = open transferred items, per age bucket and in total")]
     else:                                 # the same original reversed twice
         legs = frames["generated_leg"]
         t["generated_leg"] = legs.unionByName(legs.where("leg_type = 'UPI_REVERSAL'").limit(1)
@@ -247,10 +260,10 @@ def test_branches(run_full, world):
     atm = {r[0] for r in lines.where("event_type IN ('OPENING_ATM_CASH', 'ATM_REPLENISH')")
            .select("branch_code").distinct().collect()}
     assert atm == {"B001"}
-    # head office books the settlement journals only (Decision 31)
+    # head office books the settlement journals and the reconciliation team's only (Decision 31, R19)
     head_office = config.settings()["generator"]["head_office_branch"]
     ho = lines.where(F.col("branch_code") == head_office)
-    assert ho.count() and ho.where("leg != 'settlement'").count() == 0
+    assert ho.count() and ho.where("leg != 'settlement' AND NOT event_type LIKE 'OPS_%'").count() == 0
     assert lines.where("leg = 'settlement'").where(F.col("branch_code") != head_office).count() == 0
 
 
@@ -303,6 +316,9 @@ def test_an_earlier_as_of_gives_the_same_earlier_rows(spark, jobs, world, run_fu
     # the settlement side (R17): files, lines and the answer key
     for t, col in jobs[1].VERIFY_TABLES.items():
         assert early_frames[t].count() and rows(early_frames[t], col) == rows(frames[t], col, EARLIER), t
+    # the reconciliation team (R19) and the exact matches (R22)
+    for t, col in (("ops_resolution", "action_date"), ("recon_match_exact", "matched_on")):
+        assert early_frames[t].count() and rows(early_frames[t], col) == rows(frames[t], col, EARLIER), t
 
 
 def test_settlement_files_and_breaks(run_full):
@@ -335,8 +351,16 @@ def test_settlement_files_and_breaks(run_full):
 
 def test_rules_recon_and_queue(run_full):
     frames, lines, _ = run_full
-    rm, bq = frames["recon_match"], frames["break_queue"]
-    assert {r[0] for r in rm.select("rule_tier").distinct().collect()} >= {"R1", "R2"}
+    rm = frames["recon_match"].drop("as_of").unionByName(frames["recon_match_exact"])
+    bq_all = frames["break_queue"]
+    bq = bq_all.where("status != 'SUSPENSE'")
+    tiers = {r[0] for r in rm.select("rule_tier").distinct().collect()}
+    assert tiers >= {"R1", "R2", "OPS"}
+    assert {r[0] for r in frames["recon_match_exact"].select("rule_tier").distinct().collect()} == {"R1"}
+    assert "R1" not in {r[0] for r in frames["recon_match"].select("rule_tier").distinct().collect()}
+    # R3 suggests only (R18): it never matches, it ranks the candidate first
+    if config.settings()["recon"]["r3_mode"] == "suggest":
+        assert "R3" not in tiers
     # a line or an item is in at most one group, and a matched one is not in the queue
     assert rm.groupBy("stl_line_id").agg(F.countDistinct("match_group_id").alias("n")).where("n > 1").count() == 0
     item = F.concat_ws("#", "journal_id", F.col("line_no").cast("string"))
@@ -357,12 +381,36 @@ def test_rules_recon_and_queue(run_full):
     assert mf.join(mc, "candidate_id", "left_anti").count() == 0 and mf.count() == mc.count()
     jw = mf.agg(F.min("ref_jaro_winkler"), F.max("ref_jaro_winkler")).first()
     assert 0.0 <= jw[0] <= jw[1] <= 1.0
+    assert {r[0] for r in mf.select("r3_suggested").distinct().collect()} <= {0, 1}
+    assert mc.join(bq_all.where("status = 'SUSPENSE'").select("item_id"), "item_id").count() == 0
+
+
+def test_reconciliation_team(run_full):
+    frames, lines, _ = run_full
+    ops, legs = frames["ops_resolution"], frames["generated_leg"]
+    types = {r[0] for r in ops.select("action_type").distinct().collect()}
+    assert {"CONFIRM_MATCH", "ADJUSTMENT", "AGED_TRANSFER"} <= types
+    assert ops.where(F.col("action_date") > F.lit(AS_OF)).count() == 0
+    assert ops.groupBy("action_id").count().where("count > 1").count() == 0
+    # every journal action is a leg, booked through the posting rules on its clearing GL
+    journals = ops.where("leg_id IS NOT NULL").select(F.concat(F.lit("P|"), "leg_id").alias("journal_id"))
+    booked = lines.where("event_type LIKE 'OPS_%'").select("journal_id").distinct()
+    assert journals.count() and journals.exceptAll(booked).count() == 0
+    assert legs.where("leg_type LIKE 'OPS_%' AND clearing_gl IS NULL").count() == 0
+    ops_lines = lines.where("event_type LIKE 'OPS_%' AND line_no = 1")
+    assert ops_lines.where(~F.col("gl_code").isin(*recon.CLEARING)).count() == 0
+    # an aged item moves to 2900 with its item-level reference; break_queue holds it as SUSPENSE
+    aged = ops.where("action_type = 'AGED_TRANSFER'")
+    assert aged.where("datediff(action_date, opened_on) < 30").count() == 0
+    bq = frames["break_queue"].where("status = 'SUSPENSE'")
+    assert bq.count() and bq.where("transferred_on IS NULL OR suspense_amount IS NULL").count() == 0
 
 
 def test_evaluation_report(run_full):
     frames, lines, _ = run_full
     f = {"truth": frames["break_truth"], "journal_line": lines, "settlement_line": frames["settlement_line"],
-         "recon_match": frames["recon_match"], "break_queue": frames["break_queue"],
+         "recon_match": frames["recon_match"], "recon_match_exact": frames["recon_match_exact"],
+         "break_queue": frames["break_queue"],
          "match_candidate": frames["match_candidate"]}
     rep = evaluation.evaluate(f, AS_OF)
     assert {"1_close_rate", "2_precision", "3_recall", "4_candidate_coverage", "close_rate_guard"} <= set(rep)
@@ -370,7 +418,8 @@ def test_evaluation_report(run_full):
     assert one["overall"]["breaks"] > 0 and 0 <= one["overall"]["close_rate_count"] <= 1
     assert {"TIMING", "MISSING_IN_SETTLEMENT"} <= set(one["by_break_type"])
     assert one["by_break_type"]["MISSING_IN_SETTLEMENT"]["closed"] == 0       # nothing to match it to
-    assert set(rep["2_precision"]["by_tier"]) >= {"R1", "R2"}
+    assert set(rep["2_precision"]["by_tier"]) >= {"R1", "R2", "OPS"}
+    assert one["with_ops"]["overall"]["close_rate_count"] >= one["overall"]["close_rate_count"]
     assert all(0 <= v["precision"] <= 1 for v in rep["2_precision"]["by_tier"].values())
     assert rep["4_candidate_coverage"]["k"] == int(config.settings()["recon"]["top_k"])
 
@@ -378,7 +427,7 @@ def test_evaluation_report(run_full):
 def test_same_as_of_gives_the_same_recon_snapshot(jobs, run_full):
     frames, lines, _ = run_full
     again = _recon(jobs, lines, frames, AS_OF, "t-again")
-    for t in ("recon_match", "break_queue", "match_candidate", "match_features"):
+    for t in ("recon_match_exact", "recon_match", "break_queue", "match_candidate", "match_features"):
         a, b = frames[t].drop("run_id"), again[t].drop("run_id")
         assert a.count() and a.exceptAll(b).count() == 0 and b.exceptAll(a).count() == 0, t
 

@@ -399,6 +399,54 @@ A sub-ledger failure never affects Spend.
   determinism passes on the snapshot tables; tests are green; then the PROJECT_LOG entry and a
   commit on feature/subledger.
 
+### Rulings R18–R22 (Phase 3 review, 2026-12-02). Recorded as Decisions 38–42 in SUBLEDGER_PLAN.md
+
+Phase 3.1 is a short fix-up session: local only, no push, stop at the commit. Phase 4 (cluster)
+stays deferred; Phases 5 and 6 run locally first.
+
+- **R18 — Rules tiers close to 100% precise.** 99.5% is the model's target, not the rules'.
+  - Tighten R3: the match must be unique in both directions (the ledger item has exactly one
+    candidate and the settlement item has exactly one candidate), on the same day, within the
+    same file and cycle or batch. Whatever R3 can no longer auto-match goes to match_candidate
+    for the model.
+  - Report R3's precision and the overall close rate before and after. Target: zero false
+    matches across R1–R4.
+  - If R3 can't get there without collapsing its recall, report that and propose making R3
+    "suggest only" instead of guessing.
+- **R19 — Simulated operations team** (generator side, new job generate_ops_actions,
+  prefix-stable). Each break past its expected settlement time is worked by a simulated
+  reconciliation team, deterministic per item. All parameters go in config:
+  - most breaks are resolved within 1–10 days, with a lag distribution per break type;
+  - resolution types: confirm a match (with pair ids), reject a candidate, adjustment journal
+    (an amount difference goes to fee income or charges, or to suspense if it can't be
+    explained), raise a chargeback or retrieval request, or a write-off below a small
+    threshold (the threshold is in config);
+  - items still unresolved after 30 days are moved by a dated "aged-item transfer" journal
+    from the clearing GL to 2900 Suspense, with item-level references kept;
+  - an ops error rate of about 0.5% (wrong confirmations) is in config, so the labels are
+    realistic and not identical to the truth.
+  - Write subl_gold.ops_resolution with these decisions, and post their journals through the
+    normal posting rules. ops_resolution is generated from break_truth, so it is generator
+    output, like the settlement files.
+- **R20 — Training labels come only from ops_resolution, never from break_truth.** The
+  truth-isolation test is updated: training and feature modules may read ops_resolution and
+  must still never read break_truth. Evaluation reads break_truth only.
+- **R21 — Check 5 and suspense.** Clearing balance = open ledger items − open settlement
+  items, not counting items transferred to suspense. New check (critical): the 2900 balance
+  equals the sum of open transferred items, by age bucket. break_queue now ages over a
+  realistic range. Report the new ageing profile and the suspense ageing (0–30, 31–90, 90+).
+- **R22 — Size the recon snapshots.** recon.retain_as_of keeps the last 7 daily as_of dates
+  plus month-end dates (instead of 35 days). R1 exact matches don't change between dates, so
+  they are stored once in a prefix-stable recon_match_exact table; only R2–R4 and model (and
+  ops) matches are stored per as_of. Re-estimate the cluster size and report it.
+- **Card files.** Diagnose why the card files close at 76% (interchange netting? batch
+  one-to-many? chargebacks?). Report the cause and a proposed rule fix; apply it only if it
+  keeps precision at 100%.
+- **Phase 3.1 done-when:** R1–R4 make zero false matches (or the R3 "suggest only" proposal is
+  reported); all checks pass, including the new suspense check; ageing and suspense profiles
+  are reported; ops_resolution is prefix-stable; truth isolation still holds; tests are green;
+  then a PROJECT_LOG entry and a commit. Stop.
+
 ### Volume notes
 
 About 31.5M events give roughly 70–100M journal lines and about 120M account-day balances.

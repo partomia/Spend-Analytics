@@ -94,14 +94,16 @@ def journal_lines(spark: SparkSession, events: DataFrame, parties: DataFrame, le
          .withColumn("resolved", (F.col("party") == "none") | F.col("p_product").isNotNull()))
     control = F.coalesce(*[F.when(F.col("p_product") == p, F.lit(gl)) for p, gl in controls.items()])
     gl = (F.when(~F.col("resolved"), F.lit(unresolved))
-          .when(F.col("gl") == "DEPOSIT", control).otherwise(F.col("gl")))
+          .when(F.col("gl") == "DEPOSIT", control)
+          .when(F.col("gl") == "CLEARING", F.col("clearing_gl")).otherwise(F.col("gl")))
+    clearing_card = (F.col("gl") == "CLEARING") & (F.col("clearing_gl") == "2320")
     on_party = F.col("resolved") & (F.col("party") != "none")
     return x.select(
         F.concat(F.lit(LEG_PREFIX[leg] + "|"), F.col("source_id")).alias("journal_id"), "line_no", "event_type",
         F.lit(leg).alias("leg"), "source_kind", "source_id", "posting_date", "value_date", "txn_ts",
         gl.alias("gl_code"),
-        F.when(F.col("sub") == "network", F.col("network")).when(F.col("sub") == "atm_id", F.col("atm_id"))
-        .alias("gl_sub_key"),
+        F.when((F.col("sub") == "network") | clearing_card, F.col("network"))
+        .when(F.col("sub") == "atm_id", F.col("atm_id")).alias("gl_sub_key"),
         F.when(on_party & F.col("party").isin("customer", "payee"), F.col("party_id")).alias("account_id"),
         F.when(on_party & (F.col("party") == "card"), F.col("party_id")).alias("card_account_id"),
         F.when(on_party, F.col("p_cif")).alias("cif"), F.when(on_party, F.col("p_product")).alias("product"),

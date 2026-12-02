@@ -73,7 +73,9 @@ TABLES = {
         ("stl_line_id", "STRING"), ("group_id", "STRING"), ("ext_ref", "STRING"), ("ledger_amount", MONEY),
         ("settled_amount", MONEY), ("txn_date", "DATE"), ("settle_date", "DATE"), ("detail", "STRING"),
         # the first day the break exists (prefix comparison, Decision 36)
-        ("known_on", "DATE"), ("run_id", "STRING"),
+        ("known_on", "DATE"),
+        # the clearing GL and the ledger item (journal_id#line_no) the break concerns (R19)
+        ("gl_code", "STRING"), ("item_id", "STRING"), ("run_id", "STRING"),
     ],
     "anomaly_truth": [
         ("anomaly_id", "STRING"), ("anomaly_type", "STRING"), ("journal_id", "STRING"), ("account_id", "STRING"),
@@ -101,7 +103,9 @@ TABLES = {
         # set only on legs with no party: interest accrual (account branch), ATM cash (custodian)
         ("branch_code", "STRING"),
         # the posted spend_event a reversal or chargeback leg undoes (R15)
-        ("orig_event_id", "STRING"), ("run_id", "STRING"),
+        ("orig_event_id", "STRING"),
+        # the clearing GL a reconciliation team journal books on (gl: CLEARING, R19)
+        ("clearing_gl", "STRING"), ("run_id", "STRING"),
     ],
     "stl_npci_upi": [
         ("file_id", "STRING"), ("line_no", "INT"), ("settle_date", "DATE"), ("cycle", "INT"), ("rrn", "STRING"),
@@ -169,7 +173,15 @@ TABLES = {
         ("product", "STRING"), ("opening_balance", MONEY), ("dr_total", MONEY), ("cr_total", MONEY),
         ("closing_balance", MONEY), ("n_lines", "BIGINT"), ("run_id", "STRING"),
     ],
-    # a snapshot per as_of (R17); amount_diff is the group's ledger - settlement, on its first row
+    # R1 exact pairs, stored once (R22): prefix-stable on matched_on
+    "recon_match_exact": [
+        ("match_id", "STRING"), ("match_group_id", "STRING"), ("journal_id", "STRING"), ("line_no", "INT"),
+        ("gl_code", "STRING"), ("stl_line_id", "STRING"), ("rule_tier", "STRING"), ("score", "DOUBLE"),
+        ("amount_diff", MONEY), ("day_diff", "INT"), ("matched_on", "DATE"), ("late_days", "INT"),
+        ("run_id", "STRING"),
+    ],
+    # a snapshot per as_of (R17) of the R2-R4 and OPS groups (R22); amount_diff is the group's
+    # ledger - settlement, on its first row; stl_line_id is NULL on a ledger-only group (a write-off)
     "recon_match": [
         ("as_of", "DATE"), ("match_id", "STRING"), ("match_group_id", "STRING"), ("journal_id", "STRING"),
         ("line_no", "INT"), ("gl_code", "STRING"), ("stl_line_id", "STRING"), ("rule_tier", "STRING"),
@@ -180,7 +192,16 @@ TABLES = {
         ("item_id", "STRING"), ("item_side", "STRING"), ("journal_id", "STRING"), ("line_no", "INT"),
         ("stl_line_id", "STRING"), ("gl_code", "STRING"), ("ext_ref", "STRING"), ("amount", MONEY),
         ("txn_date", "DATE"), ("opened_on", "DATE"), ("as_of", "DATE"), ("age_days", "INT"),
-        ("ageing_bucket", "STRING"), ("predicted_type", "STRING"), ("status", "STRING"), ("run_id", "STRING"),
+        ("ageing_bucket", "STRING"), ("predicted_type", "STRING"), ("status", "STRING"),
+        # status SUSPENSE: moved to 2900 on transferred_on; suspense_amount = its DR-positive balance there (R21)
+        ("transferred_on", "DATE"), ("suspense_amount", MONEY), ("run_id", "STRING"),
+    ],
+    # the simulated reconciliation team's decisions (R19), generator output; never a break_id
+    "ops_resolution": [
+        ("action_id", "STRING"), ("action_group_id", "STRING"), ("action_date", "DATE"), ("action_type", "STRING"),
+        ("reason", "STRING"), ("journal_id", "STRING"), ("line_no", "INT"), ("stl_line_id", "STRING"),
+        ("gl_code", "STRING"), ("amount", MONEY), ("leg_id", "STRING"), ("contra_gl", "STRING"),
+        ("opened_on", "DATE"), ("run_id", "STRING"),
     ],
     "match_candidate": [
         ("candidate_id", "STRING"), ("item_id", "STRING"), ("item_side", "STRING"), ("journal_id", "STRING"),
@@ -191,7 +212,9 @@ TABLES = {
         ("candidate_id", "STRING"), ("as_of", "DATE"), ("amount_diff", "DOUBLE"), ("amount_diff_pct", "DOUBLE"),
         ("day_diff", "INT"), ("ref_jaro_winkler", "DOUBLE"), ("ref_edit_distance", "INT"),
         ("same_channel", "INT"), ("same_network", "INT"), ("same_cycle", "INT"), ("counterparty_match", "INT"),
-        ("in_same_batch", "INT"), ("batch_size", "INT"), ("run_id", "STRING"),
+        ("in_same_batch", "INT"), ("batch_size", "INT"),
+        # the pair is R3's unique attribute match, suggested rather than matched (R18)
+        ("r3_suggested", "INT"), ("run_id", "STRING"),
     ],
     "posting_anomaly_score": [
         ("run_date", "DATE"), ("run_id", "STRING"), ("journal_id", "STRING"), ("account_id", "STRING"),
@@ -222,7 +245,8 @@ LAYER = {
                              "stl_neft_inward")},
     **{t: "silver" for t in ("journal_line", "account_balance_daily", "card_account_balance_daily",
                              "settlement_line")},
-    **{t: "gold" for t in ("trial_balance_daily", "recon_match", "break_queue", "match_candidate",
+    **{t: "gold" for t in ("trial_balance_daily", "recon_match", "recon_match_exact", "ops_resolution",
+                           "break_queue", "match_candidate",
                            "match_features", "posting_anomaly_score", "cash_forecast", "subl_model_run")},
 }
 
@@ -240,6 +264,7 @@ PARTITION = {
     "card_account_balance_daily": ("month", "balance_date"),
     "trial_balance_daily": ("month", "balance_date"),
     "recon_match": ("identity", "as_of"),
+    "recon_match_exact": ("month", "matched_on"), "ops_resolution": ("month", "action_date"),
     "break_queue": ("identity", "as_of"), "match_candidate": ("identity", "as_of"),
     "match_features": ("identity", "as_of"),
     "posting_anomaly_score": ("identity", "run_date"), "cash_forecast": ("identity", "run_date"),
@@ -269,6 +294,8 @@ MERGE_KEYS = {
     "settlement_line": ["stl_line_id"],
     "trial_balance_daily": ["balance_date", "gl_code", "gl_sub_key", "branch_code", "product"],
     "recon_match": ["as_of", "match_id"],
+    "recon_match_exact": ["match_id"],
+    "ops_resolution": ["action_id"],
     "break_queue": ["as_of", "item_id"],
     "match_candidate": ["as_of", "candidate_id"],
     "match_features": ["as_of", "candidate_id"],

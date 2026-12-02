@@ -98,7 +98,8 @@ def items(spark: SparkSession, src: dict[str, DataFrame], as_of: date, card_acco
     seed = int(g["seed"])
     raw = sources.posting_events(src, as_of, card_account, onus_vpa_account).unionByName(
         sources.leg_events(legs.where((F.col("value_date") <= F.lit(as_of))
-                                      & ~F.col("leg_type").isin(*recon.SETTLEMENT_LEG_TYPES))))
+                                      & ~F.col("leg_type").isin(*recon.SETTLEMENT_LEG_TYPES)
+                                      & ~F.col("leg_type").startswith(recon.OPS_PREFIX))))
     rules = spark.createDataFrame(item_rules(), "event_type string, gl_code string, line_no int")
     mcc = src["spend_event"].select(F.col("event_id").alias("source_id"), "mcc")
     rate = F.when(F.col("card_type") == "CREDIT", F.lit(g["interchange_rate_credit"])).otherwise(
@@ -315,7 +316,8 @@ def _legs(rev: DataFrame, cb: DataFrame, as_of: date, run_id: str) -> DataFrame:
             account.alias("account_id"), card.alias("card_account_id"), "cif", value_date.alias("value_date"),
             ts.alias("txn_ts"), F.col("amount").cast(DEC).alias("amount"), F.lit(None).cast(DEC).alias("gst"),
             "ext_ref", "counterparty", null_s.alias("atm_id"), "network", null_s.alias("source_event_id"),
-            null_s.alias("branch_code"), F.col("source_id").alias("orig_event_id"), F.lit(run_id).alias("run_id"))
+            null_s.alias("branch_code"), F.col("source_id").alias("orig_event_id"), null_s.alias("clearing_gl"),
+            F.lit(run_id).alias("run_id"))
 
     credit = F.coalesce(F.col("card_type") == "CREDIT", F.lit(False))     # the rule that posted the original
     out = shape(rev.where(F.col("rev_kind") != "deemed"), "RVL", F.lit("UPI_REVERSAL"), F.col("rev_date"),
@@ -333,12 +335,21 @@ def _truth(it: DataFrame, lines: DataFrame, rev: DataFrame, cb: DataFrame, combi
     ln = lines.select("source_id", "kind", "stl_line_id", F.col("ext_ref").alias("stl_ref"),
                       F.col("amount").alias("settled"), "settle_date", "noise")
 
+    # the clearing line of a reversal / chargeback leg's journal (its rule's line on the item's GL)
+    leg_line = {r["event_type"]: r["line_no"] for r in posting.rule_lines("posting")
+                if r["event_type"] in recon.SETTLEMENT_LEG_TYPES and r["gl"] in recon.CLEARING}
+
     def row(df, btype, break_key, journal, stl, group, ledger_amt, settled, txn_date, settle_date, detail, known):
+        line = (F.when(journal.startswith("P|RVL|"), F.lit(leg_line["UPI_REVERSAL"]))
+                .when(journal.startswith("P|CBK|"), F.lit(leg_line["CHARGEBACK_DEBIT_CARD"]))
+                .otherwise(F.col("line_no")))
         return df.select(F.concat_ws("|", F.lit(btype), *break_key).alias("break_id"), F.lit(btype).alias("break_type"),
                          recon.file_of().alias("stl_file"), journal.alias("journal_id"), stl.alias("stl_line_id"),
                          group.alias("group_id"), F.col("ext_ref"), ledger_amt.cast(DEC).alias("ledger_amount"),
                          settled.cast(DEC).alias("settled_amount"), txn_date.alias("txn_date"),
-                         settle_date.alias("settle_date"), detail.alias("detail"), known.alias("known_on"))
+                         settle_date.alias("settle_date"), detail.alias("detail"), known.alias("known_on"),
+                         F.col("gl_code"),
+                         F.when(journal.isNotNull(), F.concat_ws("#", journal, line.cast("string"))).alias("item_id"))
 
     sid, jid, amt, td = F.col("source_id"), F.col("journal_id"), F.col("amount"), F.col("txn_date")
     main = it.join(ln.where(F.col("kind") == "main"), "source_id", "left")
@@ -391,7 +402,7 @@ def run(spark: SparkSession, as_of: date | None, run_id: str | None) -> dict:
     t = config.table
     frames = build(spark, src, as_of, run_id, spark.table(t("card_account")), spark.table(t("onus_vpa_account")),
                    spark.table(t("generated_leg")))
-    spark_io.write_table(spark, frames.pop("generated_leg"), "generated_leg", delete_scope=recon.owned_legs(True))
+    spark_io.write_table(spark, frames.pop("generated_leg"), "generated_leg", delete_scope=recon.owned_legs("settlement"))
     for name, df in frames.items():
         spark_io.write_table(spark, df, name)
     sl = spark.table(t("settlement_line"))

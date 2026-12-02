@@ -22,8 +22,9 @@ from subledger import config, keyed, recon, sources
 CRITICAL, PROVISIONAL, WARNING, INFO = "critical", "critical-provisional", "warning", "info"
 BLOCKING = (CRITICAL, PROVISIONAL)
 
-# Check 5 in its settlement form (R13, Decision 32; R8's pre-settlement form is superseded)
-CHECK5_FORM = "settlement: TB at as_of = sign x (open ledger - open settlement + matched differences), recon snapshot"
+# Check 5 in its settlement form (R13, R21, Decisions 32, 41; R8's pre-settlement form is superseded)
+CHECK5_FORM = ("settlement: TB at as_of = sign x (open ledger - open settlement + matched differences), "
+               "suspense items aside, recon snapshot")
 # reversal / chargeback leg -> the rule of the original it undoes (R15)
 REVERSED_RULE = {"UPI_REVERSAL": "UPI_OUTWARD", "CHARGEBACK_DEBIT_CARD": "CARD_DEBIT",
                  "CHARGEBACK_CREDIT_CARD": "CARD_CREDIT"}
@@ -75,7 +76,10 @@ def journal_checks(jl: DataFrame, spend_event: DataFrame) -> tuple[dict, list[Sp
         F.coalesce("duplicates", F.lit(0)).alias("duplicates"))
 
     suspense_gl = str(config.posting_rules()["unresolved_gl"])
-    suspense = jl.agg(F.sum((F.col("gl_code") == suspense_gl).cast("int")).alias("suspense_lines")).na.fill(0)
+    # the reconciliation team's transfers to 2900 are checked by suspense_check, not counted here
+    unresolved = (F.col("gl_code") == suspense_gl) & ~F.coalesce(F.col("event_type").startswith(recon.OPS_PREFIX),
+                                                                 F.lit(False))
+    suspense = jl.agg(F.sum(unresolved.cast("int")).alias("suspense_lines")).na.fill(0)
     frames = {"journal_day": journal_day, "events_day": events_day, "suspense": suspense}
     specs = [
         Spec("journal_line", "journal_day", "1 every journal balances", "unbalanced_journals", 0, 0),
@@ -130,14 +134,16 @@ def control_check(tb: DataFrame, abd: DataFrame, cbd: DataFrame) -> tuple[dict, 
 
 def clearing_check(tb: DataFrame, recon_match: DataFrame, break_queue: DataFrame,
                    as_of: date) -> tuple[dict, list[Spec]]:
-    """Check 5, settlement form (R13): each clearing GL's trial balance at as_of = sign x (open
-    ledger items - open settlement items + matched differences), all from the recon snapshot."""
+    """Check 5, settlement form (R13, R21): each clearing GL's trial balance at as_of = sign x (open
+    ledger items - open settlement items + matched differences), all from the recon snapshot. Items
+    moved to suspense are not open: each nets to zero with its transfer line."""
     tol = _tol()
     gls = list(recon.CLEARING)
     actual = (tb.where((F.col("balance_date") == F.lit(as_of)) & F.col("gl_code").isin(gls))
               .groupBy("gl_code").agg(F.sum("closing_balance").alias("actual")))
     side = F.when(F.col("item_side") == "LEDGER", F.col("amount")).otherwise(-F.col("amount"))
-    open_ = (break_queue.where(F.col("as_of") == F.lit(as_of)).groupBy("gl_code").agg(F.sum(side).alias("open")))
+    open_ = (break_queue.where((F.col("as_of") == F.lit(as_of)) & (F.col("status") != "SUSPENSE"))
+             .groupBy("gl_code").agg(F.sum(side).alias("open")))
     diffs = (recon_match.where(F.col("as_of") == F.lit(as_of)).groupBy("gl_code")
              .agg(F.sum("amount_diff").alias("matched_diff")))
     zero = F.lit(0).cast("decimal(18,2)")
@@ -147,6 +153,34 @@ def clearing_check(tb: DataFrame, recon_match: DataFrame, break_queue: DataFrame
     return {"clearing_gl": gl}, [Spec("trial_balance_daily", "clearing_gl",
                                       f"5 clearing GL = open items + matched differences ({CHECK5_FORM})", "diff",
                                       -tol, tol)]
+
+
+def suspense_check(jl: DataFrame, tb: DataFrame, break_queue: DataFrame, as_of: date) -> tuple[dict, list[Spec]]:
+    """R21: the 2900 lines of the reconciliation team's journals = the SUSPENSE items of break_queue,
+    per suspense age bucket (days since the transfer), and the 2900 trial balance at as_of = their
+    total. The two sides come from generated_leg via journal_line and from ops_resolution via the
+    recon."""
+    tol = _tol()
+    gl = recon.SUSPENSE_GL
+    zero = F.lit(0).cast("decimal(18,2)")
+    names = [b[0] for b in recon.buckets("suspense_buckets")]
+    lines = (jl.where((F.col("gl_code") == gl) & F.col("event_type").startswith(recon.OPS_PREFIX))
+             .groupBy(recon.bucket_of(F.datediff(F.lit(as_of), "posting_date"), "suspense_buckets").alias("bucket"))
+             .agg(F.sum(F.col("dr_amount") - F.col("cr_amount")).alias("gl")))
+    items = (break_queue.where((F.col("as_of") == F.lit(as_of)) & (F.col("status") == "SUSPENSE"))
+             .groupBy(F.col("ageing_bucket").alias("bucket")).agg(F.sum("suspense_amount").alias("items")))
+    spark = jl.sparkSession
+    all_buckets = spark.createDataFrame([(n,) for n in names], "bucket string")
+    by_bucket = (all_buckets.join(lines, "bucket", "left").join(items, "bucket", "left")
+                 .select("bucket", _d(F.coalesce("gl", zero) - F.coalesce("items", zero)).alias("diff")))
+    total = (tb.where((F.col("balance_date") == F.lit(as_of)) & (F.col("gl_code") == gl))
+             .agg(F.sum("closing_balance").alias("tb")))
+    held = items.agg(F.sum("items").alias("items"))
+    tie = total.crossJoin(held).select(F.lit("TB").alias("bucket"),
+                                       _d(F.coalesce("tb", zero) - F.coalesce("items", zero)).alias("diff"))
+    return {"suspense_ageing": by_bucket.unionByName(tie)}, [
+        Spec("break_queue", "suspense_ageing", f"suspense {gl} = open transferred items, per age bucket and in total",
+             "diff", -tol, tol)]
 
 
 def reversal_check(jl: DataFrame, legs: DataFrame) -> tuple[dict, list[Spec]]:
@@ -278,6 +312,7 @@ def hard_checks(t: dict[str, DataFrame], as_of: date) -> tuple[dict, list[Spec]]
     frames, specs = {}, []
     for f, s in (journal_checks(jl, ev), reversal_check(jl, legs), tb_checks(tb), control_check(tb, abd, cbd),
                  clearing_check(tb, t["recon_match"], t["break_queue"], as_of),
+                 suspense_check(jl, tb, t["break_queue"], as_of),
                  balance_checks(jl, abd, cbd, accounts, t["card_account"], as_of), overdraft_check(abd),
                  atm_check(ev, t["atm_txn"])):
         frames.update(f)
