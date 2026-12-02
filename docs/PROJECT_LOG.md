@@ -1069,3 +1069,48 @@ Ideas taken from the CXR Triage CAI build guide and adapted (PLAN decisions 21-2
   reversal entries) are a candidate source of realistic reversal breaks (R11), not built.
 - pytest: 308 passed (sub-ledger 72: branch pairing, dense balances, flags, custodian, tampering
   caught by checks 2, 5 and 6, prefix property of the new tables).
+
+## 2026-12-02: Sub-ledger Phase 3 (settlement + reconciliation), branch `feature/subledger`
+
+- Rulings R12-R17 are in `docs/SUBLEDGER_SPEC.md` (R8 superseded) and recorded as Decisions 31-37
+  in `docs/SUBLEDGER_PLAN.md` (Decision 27 superseded).
+- Built: `subledger/recon.py` (expected settlement per network, ref normalisation, ledger and
+  settlement items, rule tiers R1 exact, R2 normalised ref + tolerance, R3 unique attributes,
+  R4a many-to-one by batch, R4b one-to-many by ref; break queue with PENDING vs BREAK and ageing),
+  CDE jobs `generate_settlement.py` (stl_* files, `settlement_line`, reversal and chargeback legs,
+  `break_truth` with `known_on`), `reconcile_rules.py` and `match_candidates.py` (blocking + top-k,
+  Jaro-Winkler / Levenshtein features). `build_journal` books one settlement journal per
+  (batch, GL); negative amounts flip side; journal_line carries `counterparty`. `recon_match`,
+  `break_queue`, `match_candidate`, `match_features` are snapshots partitioned by as_of, kept 35
+  days (`spark_io.write_snapshot`); `write_table` takes a `delete_scope` for shared tables.
+  `subledger/evaluation.py` writes `artifacts/subledger/recon_evaluation_<as_of>.json`.
+- Local book as of 2026-09-25: 3,261,021 settlement lines; injected breaks AMOUNT_MISMATCH 9,436,
+  CHARGEBACK 280, DUPLICATE 6,366, MISSING_IN_LEDGER 6,402, MISSING_IN_SETTLEMENT 9,458,
+  ONE_TO_MANY 58,769 units, REFERENCE_NOISE 157,938, REVERSAL 7,763, TIMING 47,711. Legs:
+  UPI_REVERSAL 5,878, chargebacks 241 debit + 39 credit card. journal_line 8,258,616, 0 suspense.
+- Recon groups: R1 2,972,010, R2 83,628, R3 31,439, R4 56,675; 47,680 closed by a later file.
+  Queue: 1,598 ledger PENDING, 32,306 ledger BREAK, 34,345 settlement BREAK.
+- DQ: all hard checks PASS, including check 5 in its settlement form (6 clearing GLs), branch TB
+  (56,031 branch-days) and reversal integrity (6,158 legs). Negative account-months before ->
+  after reversals: CA 802 -> 796, NRE 571 -> 571, SA 3,278 -> 3,251, SALARY 2,777 -> 2,743.
+- Evaluation (four sections):
+  1 close rate 84.83% by count (257,741 of 303,826), 85.04% by amount; linkable breaks only
+  92.79%. By type: TIMING 99.76%, ONE_TO_MANY 96.44%, REFERENCE_NOISE 94.67%, CHARGEBACK 100%,
+  REVERSAL 50.55% (two-sided all closed; deemed/timeout stay open by design),
+  AMOUNT_MISMATCH 0.31%. By file: atm 88.4%, bbps 84.1%, card 76.0%, neft 89.0%, upi 86.6%.
+  2 precision: R1, R2, R4 no false matches; R3 142 false of 31,439 (99.55%).
+  3 left open as they should be: DUPLICATE 99.92%, MISSING_IN_LEDGER 97.91%,
+  MISSING_IN_SETTLEMENT 99.83%, REVERSAL deemed/timeout 100%.
+  4 candidate coverage (k=5): 97.78% of 23,110 open true pairs (one-to-many 93.3%).
+  Close-rate guard (50-95%) not triggered.
+- Misses: rules close almost no AMOUNT_MISMATCH (fee/partial diffs exceed tolerance; left for the
+  model), R3 makes 142 false matches, and the queue ageing is mostly 31+ days (ledger 30,209,
+  settlement 32,192) because nobody works the queue over 18 months.
+- Determinism: verify 34/34 PASS (rerun reproduces every table incl. snapshot as_of partitions;
+  prefix rows <= 2026-06-29 unchanged). Run ~20 min; recon 38 s, candidates 17-33 s.
+- Phase 4 sizing, per as_of locally: recon_match 3.23M rows / 126 MB, break_queue 68k / 2.3 MB,
+  match_candidate and match_features 328k / 7-9 MB. At ~11x cluster scale with 35 retained
+  as_of partitions, recon_match is ~1.2B rows / ~48 GB; consider shorter retention or storing
+  only non-R1 matches.
+- pytest: 314 passed (sub-ledger 78: settlement files and breaks, rules and queue, evaluation
+  report, same-as_of snapshot determinism, tampering caught by check 5 and reversal integrity).

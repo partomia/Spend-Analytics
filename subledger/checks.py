@@ -17,22 +17,16 @@ from datetime import date
 from pyspark.sql import DataFrame, Window
 from pyspark.sql import functions as F
 
-from subledger import config, keyed, sources
+from subledger import config, keyed, recon, sources
 
 CRITICAL, PROVISIONAL, WARNING, INFO = "critical", "critical-provisional", "warning", "info"
 BLOCKING = (CRITICAL, PROVISIONAL)
 
-# Check 5 before settlement exists (R8, Decision 27): what feeds each clearing GL, from the sources
-# themselves, never from the posting rules. sign: +1 the GL is debited (inward), -1 credited.
-CLEARING_SOURCES = {
-    "2300": ("spend_event", "UPI outward (P2M and off-us P2P)", -1),
-    "2310": ("generated_leg", "UPI_INWARD", +1),
-    "2320": ("spend_event", "CARD", -1),
-    "2330": ("spend_event", "ATM at an off-us ATM", -1),
-    "2340": ("spend_event", "NB", -1),
-    "2350": ("generated_leg", "SALARY, NEFT_INWARD", +1),
-}
-CHECK5_FORM = "pre-settlement: cumulative spend_event + generated_leg by channel"
+# Check 5 in its settlement form (R13, Decision 32; R8's pre-settlement form is superseded)
+CHECK5_FORM = "settlement: TB at as_of = sign x (open ledger - open settlement + matched differences), recon snapshot"
+# reversal / chargeback leg -> the rule of the original it undoes (R15)
+REVERSED_RULE = {"UPI_REVERSAL": "UPI_OUTWARD", "CHARGEBACK_DEBIT_CARD": "CARD_DEBIT",
+                 "CHARGEBACK_CREDIT_CARD": "CARD_CREDIT"}
 
 
 @dataclass
@@ -134,37 +128,45 @@ def control_check(tb: DataFrame, abd: DataFrame, cbd: DataFrame) -> tuple[dict, 
                                        "2 customer balances = control GL, per product per day", "diff", -tol, tol)]
 
 
-def clearing_check(tb: DataFrame, spend_event: DataFrame, legs: DataFrame,
-                   atm_txn: DataFrame) -> tuple[dict, list[Spec]]:
-    """Check 5, pre-settlement form (R8): each clearing GL's balance per day = the cumulative
-    signed amounts of what feeds it, computed from spend_event and generated_leg."""
+def clearing_check(tb: DataFrame, recon_match: DataFrame, break_queue: DataFrame,
+                   as_of: date) -> tuple[dict, list[Spec]]:
+    """Check 5, settlement form (R13): each clearing GL's trial balance at as_of = sign x (open
+    ledger items - open settlement items + matched differences), all from the recon snapshot."""
     tol = _tol()
-    clearing = [c for c, a in config.gl_chart().items() if a.get("clearing")]
-    atm = sources.dedupe(atm_txn, "txn_id").select(F.col("txn_id").alias("event_id"), "atm_id")
-    ev = spend_event.join(atm, "event_id", "left")
-    onus_p2p = (F.col("channel") == "UPI_P2P") & sources.onus_flag()
-    ev_gl = (F.when((F.col("source") == "UPI") & ~onus_p2p, F.lit("2300"))
-             .when(F.col("source") == "CARD", F.lit("2320"))
-             .when((F.col("source") == "ATM") & F.coalesce(sources.atm_offus_flag(), F.lit(False)), F.lit("2330"))
-             .when(F.col("source") == "NB", F.lit("2340")))
-    leg_gl = (F.when(F.col("leg_type") == "UPI_INWARD", F.lit("2310"))
-              .when(F.col("leg_type").isin("SALARY", "NEFT_INWARD"), F.lit("2350")))
-    sign = {gl: s for gl, (_, _, s) in CLEARING_SOURCES.items()}
-    signed = F.coalesce(*[F.when(F.col("gl_code") == gl, F.lit(s)) for gl, s in sign.items()])
-    feed = (ev.select(ev_gl.alias("gl_code"), F.col("txn_date").alias("balance_date"),
-                      F.col("amount").cast("decimal(18,2)").alias("amount"))
-            .unionByName(legs.select(leg_gl.alias("gl_code"), F.col("value_date").alias("balance_date"), "amount"))
-            .where(F.col("gl_code").isNotNull())
-            .groupBy("gl_code", "balance_date").agg((F.sum("amount") * signed).alias("move")))
-    actual = (tb.where(F.col("gl_code").isin(clearing)).groupBy("gl_code", "balance_date")
-              .agg(F.sum("closing_balance").alias("actual")))
-    w = Window.partitionBy("gl_code").orderBy("balance_date").rowsBetween(Window.unboundedPreceding, 0)
-    day = (actual.join(feed, ["gl_code", "balance_date"], "full")
-           .withColumn("expected", F.sum(F.coalesce("move", F.lit(0))).over(w))
-           .select("gl_code", "balance_date", _d(F.coalesce("actual", F.lit(0)) - F.col("expected")).alias("diff")))
-    return {"clearing_day": day}, [Spec("trial_balance_daily", "clearing_day",
-                                        f"5 clearing GL = independent source ({CHECK5_FORM})", "diff", -tol, tol,
-                                        PROVISIONAL)]
+    gls = list(recon.CLEARING)
+    actual = (tb.where((F.col("balance_date") == F.lit(as_of)) & F.col("gl_code").isin(gls))
+              .groupBy("gl_code").agg(F.sum("closing_balance").alias("actual")))
+    side = F.when(F.col("item_side") == "LEDGER", F.col("amount")).otherwise(-F.col("amount"))
+    open_ = (break_queue.where(F.col("as_of") == F.lit(as_of)).groupBy("gl_code").agg(F.sum(side).alias("open")))
+    diffs = (recon_match.where(F.col("as_of") == F.lit(as_of)).groupBy("gl_code")
+             .agg(F.sum("amount_diff").alias("matched_diff")))
+    zero = F.lit(0).cast("decimal(18,2)")
+    expected = recon.sign_of() * (F.coalesce("open", zero) + F.coalesce("matched_diff", zero))
+    gl = (actual.join(open_, "gl_code", "full").join(diffs, "gl_code", "full")
+          .select("gl_code", _d(F.coalesce("actual", zero) - expected).alias("diff")))
+    return {"clearing_gl": gl}, [Spec("trial_balance_daily", "clearing_gl",
+                                      f"5 clearing GL = open items + matched differences ({CHECK5_FORM})", "diff",
+                                      -tol, tol)]
+
+
+def reversal_check(jl: DataFrame, legs: DataFrame) -> tuple[dict, list[Spec]]:
+    """R15: every reversal / chargeback leg points to exactly one posted original of the right rule,
+    dated no later, and no original is undone twice."""
+    rule = F.coalesce(*[F.when(F.col("leg_type") == k, F.lit(v)) for k, v in REVERSED_RULE.items()])
+    rl = legs.where(F.col("leg_type").isin(list(REVERSED_RULE))).select(
+        "leg_id", "orig_event_id", "value_date", rule.alias("orig_rule"))
+    orig = jl.where((F.col("source_kind") == "spend_event") & (F.col("leg") == "posting") & (F.col("line_no") == 1)
+                    ).select(F.col("source_id").alias("orig_event_id"), F.col("event_type").alias("_rule"),
+                             F.col("posting_date").alias("_d"))
+    per_leg = (rl.join(orig, (rl.orig_event_id == orig.orig_event_id) & (F.col("_rule") == F.col("orig_rule"))
+                       & (F.col("_d") <= F.col("value_date")), "left")
+               .groupBy("leg_id").agg(F.count("_rule").alias("n_originals")))
+    per_orig = rl.groupBy("orig_event_id").agg(F.count("*").alias("n_reversals"))
+    frames = {"reversal_leg": per_leg, "reversed_original": per_orig}
+    return frames, [
+        Spec("generated_leg", "reversal_leg", "reversal / chargeback leg undoes exactly one posted original",
+             "n_originals", 1, 1),
+        Spec("generated_leg", "reversed_original", "no original reversed or charged back twice", "n_reversals", 1, 1)]
 
 
 def _row_errors(df: DataFrame, key: str, move: F.Column, start: F.Column, as_of: date) -> DataFrame:
@@ -264,7 +266,8 @@ def atm_check(spend_event: DataFrame, atm_txn: DataFrame) -> tuple[dict, list[Sp
 
 def hard_checks(t: dict[str, DataFrame], as_of: date) -> tuple[dict, list[Spec]]:
     """t: journal_line, trial_balance_daily, account_balance_daily, card_account_balance_daily,
-    generated_leg, account, card_account and the pinned spend_event and atm_txn."""
+    generated_leg, account, card_account, recon_match, break_queue and the pinned spend_event and
+    atm_txn."""
     jl = _upto(t["journal_line"], "posting_date", as_of)
     tb = _upto(t["trial_balance_daily"], "balance_date", as_of)
     abd = _upto(t["account_balance_daily"], "balance_date", as_of)
@@ -273,8 +276,8 @@ def hard_checks(t: dict[str, DataFrame], as_of: date) -> tuple[dict, list[Spec]]
     legs = _upto(t["generated_leg"], "value_date", as_of)
     accounts = sources.deposit_accounts(t["account"], as_of)
     frames, specs = {}, []
-    for f, s in (journal_checks(jl, ev), tb_checks(tb), control_check(tb, abd, cbd),
-                 clearing_check(tb, ev, legs, t["atm_txn"]),
+    for f, s in (journal_checks(jl, ev), reversal_check(jl, legs), tb_checks(tb), control_check(tb, abd, cbd),
+                 clearing_check(tb, t["recon_match"], t["break_queue"], as_of),
                  balance_checks(jl, abd, cbd, accounts, t["card_account"], as_of), overdraft_check(abd),
                  atm_check(ev, t["atm_txn"])):
         frames.update(f)
@@ -312,9 +315,46 @@ def reports(t: dict[str, DataFrame], as_of: date) -> list[dict]:
     out.append({"table_name": "account_balance_daily", "check_name": "report: overdraft by product (account-months)",
                 "observed_value": json.dumps(dict(sorted(by_product.items()))),
                 "element_count": sum(v["account_months"] for v in by_product.values())})
+    out.append(_overdraft_before_reversals(jl, abd, by_product))
+    bq = t["break_queue"].where((F.col("as_of") == F.lit(as_of)) & (F.col("status") == "PENDING"))
+    pending = {r["f"]: {"items": r["n"], "amount": str(r["a"])} for r in bq.groupBy(recon.file_of().alias("f")).agg(
+        F.count("*").alias("n"), F.sum("amount").alias("a")).collect()}
+    out.append({"table_name": "break_queue", "check_name": f"report: pending items by file as of {as_of}",
+                "observed_value": json.dumps(dict(sorted(pending.items()))),
+                "element_count": sum(v["items"] for v in pending.values())})
     out.append({"table_name": "trial_balance_daily", "check_name": "report: check 5 form",
                 "observed_value": CHECK5_FORM, "element_count": None})
     return out
+
+
+def _overdraft_before_reversals(jl: DataFrame, abd: DataFrame, after: dict) -> dict:
+    """R15: negative account-months by product with the reversal and chargeback credits taken out
+    (before) next to the booked balances (after). Insufficient funds = negative on a product without
+    an overdraft facility."""
+    od = {p.strip() for p in str(config.settings()["generator"]["od_facility_products"]).split(",")}
+    undo = (jl.where(F.col("event_type").isin(list(REVERSED_RULE)) & F.col("account_id").isNotNull())
+            .groupBy("account_id", F.col("posting_date").alias("balance_date"))
+            .agg(F.sum(F.col("cr_amount") - F.col("dr_amount")).alias("_u")))
+    hit = abd.join(undo.select("account_id").distinct(), "account_id")
+    w = Window.partitionBy("account_id").orderBy("balance_date").rowsBetween(Window.unboundedPreceding, 0)
+    hit = (hit.join(undo, ["account_id", "balance_date"], "left")
+           .withColumn("_before", F.col("closing_balance") - F.sum(F.coalesce("_u", F.lit(0))).over(w)))
+    months = (hit.groupBy("account_id", "product", F.trunc("balance_date", "month").alias("m"))
+              .agg(F.max((F.col("closing_balance") < 0).cast("int")).alias("a"),
+                   F.max((F.col("_before") < 0).cast("int")).alias("b"))
+              .groupBy("product").agg(F.sum("a").alias("a"), F.sum("b").alias("b")))
+    shift = {r["product"]: (r["b"] or 0) - (r["a"] or 0) for r in months.collect()}
+    rows = {}
+    for p, v in after.items():
+        n, neg = v["account_months"], v["negative_months"]
+        before = neg + shift.get(p, 0)
+        rows[p] = {"account_months": n, "negative_after": neg, "negative_before": before,
+                   "rate_after": round(neg / n, 5), "rate_before": round(before / n, 5),
+                   "kind": "overdrawn (facility)" if p in od else "insufficient funds"}
+    return {"table_name": "account_balance_daily",
+            "check_name": "report: negative account-months by product before / after reversals and chargebacks",
+            "observed_value": json.dumps(dict(sorted(rows.items()))),
+            "element_count": sum(v["account_months"] for v in rows.values())}
 
 
 # ------------------------------------------------------------------ plain-Spark evaluation (tests)

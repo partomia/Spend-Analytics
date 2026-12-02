@@ -1,7 +1,9 @@
-"""generate_legs, build_journal, build_balances and gl_rollup end to end on a small synthetic world
-(plain Spark, no Iceberg): every hard check passes (overdraft incidence aside: five accounts are no
-sample), every rule shape is exercised, branches follow Decision 29, tampering is caught, and a
-later as_of leaves the earlier rows unchanged."""
+"""The sub-ledger jobs end to end on a small synthetic world (plain Spark, no Iceberg): legs,
+settlement, journal, balances, trial balance, rules recon and candidates. Every hard check passes
+(overdraft incidence aside: five accounts are no sample), every rule shape and break type is
+exercised (the break rates are raised for this module), branches follow Decision 29, tampering is
+caught, the evaluation report has its four sections, a later as_of leaves the earlier rows
+unchanged and the same as_of gives the same recon snapshot."""
 
 import random
 from datetime import date, datetime, timedelta
@@ -9,19 +11,34 @@ from datetime import date, datetime, timedelta
 import pytest
 from pyspark.sql import functions as F
 
-from subledger import balances, checks, config, keyed, sources
+from subledger import balances, checks, config, evaluation, keyed, recon, sources
 from tests.conftest import ROOT, _load
 
 START = date(2025, 4, 1)
 AS_OF = date(2025, 8, 20)
 EARLIER = date(2025, 6, 29)
 JOBS = ROOT / "cde" / "jobs" / "subledger"
+# a few hundred clearing items: rates high enough that every break type occurs
+BREAK_RATES = {"reversal_rate": 0.12, "chargeback_rate": 0.06, "timing_rate": 0.08,
+               "missing_in_settlement_rate": 0.04, "duplicate_rate": 0.04, "amount_mismatch_rate": 0.05,
+               "one_to_many_rate": 0.1, "reference_noise_rate": 0.2, "missing_in_ledger_rate": 0.04}
+
+
+@pytest.fixture(scope="module", autouse=True)
+def raised_break_rates():
+    b = config.settings()["breaks"]
+    saved = dict(b)
+    b.update(BREAK_RATES)
+    yield
+    b.clear()
+    b.update(saved)
 
 
 @pytest.fixture(scope="module")
 def jobs():
     pytest.importorskip("pyspark")
-    return (_load(JOBS / "generate_legs.py"), _load(JOBS / "build_journal.py"), _load(JOBS / "build_balances.py"))
+    return tuple(_load(JOBS / f) for f in ("generate_legs.py", "generate_settlement.py", "build_journal.py",
+                                            "build_balances.py", "reconcile_rules.py", "match_candidates.py"))
 
 
 def _world(spark):
@@ -102,17 +119,31 @@ def world(spark):
     return _world(spark)
 
 
+def _recon(jobs, lines, frames, as_of, run_id):
+    _, _, _, _, rec, cand = jobs
+    out = {k: v.localCheckpoint() for k, v in rec.build(lines, frames["settlement_line"], as_of, run_id).items()}
+    out.update({k: v.localCheckpoint() for k, v in cand.build(lines, frames["settlement_line"], out["break_queue"],
+                                                               as_of, run_id).items()})
+    return out
+
+
 def _run(spark, jobs, world, as_of):
-    gen, journal, bal = jobs
+    gen, stl, journal, bal, _, _ = jobs
     run_id = f"t-{as_of}"
     frames, stats = gen.build(spark, world, as_of, run_id)
     # the jobs hand over through tables; checkpoints stand in for them and keep the plans small
     frames = {k: v.localCheckpoint() for k, v in frames.items()}
+    settled = {k: v.localCheckpoint() for k, v in stl.build(spark, world, as_of, run_id, frames["card_account"],
+                                                             frames["onus_vpa_account"],
+                                                             frames["generated_leg"]).items()}
+    frames["generated_leg"] = frames["generated_leg"].unionByName(settled.pop("generated_leg")).localCheckpoint()
+    frames.update(settled)
     lines = journal.build(spark, world, as_of, run_id, frames["card_account"], frames["onus_vpa_account"],
-                          frames["generated_leg"]).localCheckpoint()
+                          frames["generated_leg"], frames["settlement_line"]).localCheckpoint()
     frames.update({k: v.localCheckpoint() for k, v in bal.build(lines, world["account"], frames["card_account"],
                                                                  as_of, run_id).items()})
     frames["trial_balance_daily"] = balances.trial_balance(lines, as_of, run_id).localCheckpoint()
+    frames.update(_recon(jobs, lines, frames, as_of, run_id))
     return frames, lines, stats
 
 
@@ -136,12 +167,13 @@ def test_hard_checks_pass(run_full, world):
     results = _results(_inputs(world, frames, lines))
     failed = {k: r for k, r in results.items() if not r["passed"] and not k[1].startswith("7 ")}
     assert not failed, failed
-    assert any(k[1].startswith("5 ") and r["severity"] == checks.PROVISIONAL for k, r in results.items())
-    assert len(results) >= 20
+    five = [r for k, r in results.items() if k[1].startswith("5 ")]
+    assert len(five) == 1 and five[0]["severity"] == checks.CRITICAL and five[0]["element_count"] == len(recon.CLEARING)
+    assert len(results) >= 22
     assert all(r["element_count"] > 0 for r in results.values())
 
 
-@pytest.mark.parametrize("tamper", ["balance", "unposted_leg"])
+@pytest.mark.parametrize("tamper", ["balance", "lost_open_item", "settlement_journal", "double_reversal"])
 def test_checks_catch_tampering(spark, run_full, world, tamper):
     frames, lines, _ = run_full
     t = dict(_inputs(world, frames, lines))
@@ -153,11 +185,22 @@ def test_checks_catch_tampering(spark, run_full, world, tamper):
             "closing_balance", F.when(hit, F.col("closing_balance") + 1).otherwise(F.col("closing_balance")))
         expect = [("account_balance_daily", "6 every row: opening + movement = closing = next opening"),
                   ("account_balance_daily", "2 customer balances = control GL, per product per day")]
-    else:                         # a salary credit that never reached the journal
+    elif tamper == "lost_open_item":     # an open break dropped from the queue
+        bq = frames["break_queue"]
+        gone = bq.where("status = 'BREAK'").orderBy("item_id").limit(1)
+        t["break_queue"] = bq.join(gone.select("item_id"), "item_id", "left_anti")
+        expect = [("trial_balance_daily", f"5 clearing GL = open items + matched differences ({checks.CHECK5_FORM})")]
+    elif tamper == "settlement_journal":  # a settlement batch never booked
+        sj = lines.where("leg = 'settlement'").select("journal_id").orderBy("journal_id").first()[0]
+        jl = lines.where(F.col("journal_id") != sj)
+        t["journal_line"] = jl
+        t["trial_balance_daily"] = balances.trial_balance(jl, AS_OF, "t")
+        expect = [("trial_balance_daily", f"5 clearing GL = open items + matched differences ({checks.CHECK5_FORM})")]
+    else:                                 # the same original reversed twice
         legs = frames["generated_leg"]
-        t["generated_leg"] = legs.unionByName(legs.where("leg_type = 'SALARY'").limit(1)
-                                              .withColumn("leg_id", F.lit("SAL|ghost")))
-        expect = [("trial_balance_daily", f"5 clearing GL = independent source ({checks.CHECK5_FORM})")]
+        t["generated_leg"] = legs.unionByName(legs.where("leg_type = 'UPI_REVERSAL'").limit(1)
+                                              .withColumn("leg_id", F.lit("RVL|again")))
+        expect = [("generated_leg", "no original reversed or charged back twice")]
     results = _results(t)
     assert all(not results[k]["passed"] for k in expect)
     assert sum(not r["passed"] and not k[1].startswith("7 ") for k, r in results.items()) >= len(expect)
@@ -204,8 +247,11 @@ def test_branches(run_full, world):
     atm = {r[0] for r in lines.where("event_type IN ('OPENING_ATM_CASH', 'ATM_REPLENISH')")
            .select("branch_code").distinct().collect()}
     assert atm == {"B001"}
+    # head office books the settlement journals only (Decision 31)
     head_office = config.settings()["generator"]["head_office_branch"]
-    assert lines.where(F.col("branch_code") == head_office).count() == 0
+    ho = lines.where(F.col("branch_code") == head_office)
+    assert ho.count() and ho.where("leg != 'settlement'").count() == 0
+    assert lines.where("leg = 'settlement'").where(F.col("branch_code") != head_office).count() == 0
 
 
 def test_every_party_and_rule_shape(run_full, world):
@@ -254,6 +300,87 @@ def test_an_earlier_as_of_gives_the_same_earlier_rows(spark, jobs, world, run_fu
     for t in ("account_balance_daily", "card_account_balance_daily", "trial_balance_daily"):
         assert rows(early_frames[t], "balance_date") == rows(frames[t], "balance_date", EARLIER), t
     assert rows(early_frames["atm_custodian"], "atm_id") == rows(frames["atm_custodian"], "atm_id")
+    # the settlement side (R17): files, lines and the answer key
+    for t, col in jobs[1].VERIFY_TABLES.items():
+        assert early_frames[t].count() and rows(early_frames[t], col) == rows(frames[t], col, EARLIER), t
+
+
+def test_settlement_files_and_breaks(run_full):
+    frames, lines, _ = run_full
+    truth, sl = frames["break_truth"], frames["settlement_line"]
+    types = {r[0] for r in truth.select("break_type").distinct().collect()}
+    assert types == {"TIMING", "MISSING_IN_SETTLEMENT", "DUPLICATE", "AMOUNT_MISMATCH", "ONE_TO_MANY",
+                     "REFERENCE_NOISE", "MISSING_IN_LEDGER", "REVERSAL", "CHARGEBACK"}
+    kinds = {r[0].split(" ")[0] for r in truth.where("break_type = 'REVERSAL'").select("detail").collect()}
+    assert kinds == {"two_sided", "deemed", "timeout"}
+    assert sum(frames[t].count() for t in ("stl_npci_upi", "stl_card_network", "stl_atm_switch", "stl_bbps",
+                                           "stl_neft_inward")) == sl.count()
+    assert {r[0] for r in sl.select("stl_file").distinct().collect()} == {"npci_upi", "card_network", "atm_switch",
+                                                                          "bbps", "neft_inward"}
+    # each settlement journal books its batch's signed total on the clearing GL (R12)
+    total = sl.groupBy(F.concat_ws("|", F.lit("S"), "batch_id", "gl_code").alias("journal_id"), "gl_code").agg(
+        F.sum("amount").alias("total"))
+    booked = lines.where("leg = 'settlement'").join(total, ["journal_id", "gl_code"]).select(
+        "journal_id", (F.col("dr_amount") - F.col("cr_amount") + recon.sign_of() * F.col("total")).alias("off"))
+    assert booked.count() == total.count() and booked.where("off != 0").count() == 0
+    # reversal and chargeback legs undo a posted original of the right kind (R15)
+    legs = frames["generated_leg"].where(F.col("leg_type").isin(*recon.SETTLEMENT_LEG_TYPES))
+    orig = lines.where("leg = 'posting' AND line_no = 1").select(F.col("source_id").alias("orig_event_id"),
+                                                                 "event_type")
+    pairs = {(r[0], r[1]) for r in legs.join(orig, "orig_event_id").select("leg_type", "event_type")
+             .distinct().collect()}
+    assert legs.count() and pairs <= {("UPI_REVERSAL", "UPI_OUTWARD"), ("CHARGEBACK_DEBIT_CARD", "CARD_DEBIT"),
+                                      ("CHARGEBACK_CREDIT_CARD", "CARD_CREDIT")}
+
+
+def test_rules_recon_and_queue(run_full):
+    frames, lines, _ = run_full
+    rm, bq = frames["recon_match"], frames["break_queue"]
+    assert {r[0] for r in rm.select("rule_tier").distinct().collect()} >= {"R1", "R2"}
+    # a line or an item is in at most one group, and a matched one is not in the queue
+    assert rm.groupBy("stl_line_id").agg(F.countDistinct("match_group_id").alias("n")).where("n > 1").count() == 0
+    item = F.concat_ws("#", "journal_id", F.col("line_no").cast("string"))
+    assert rm.groupBy(item).agg(F.countDistinct("match_group_id").alias("n")).where("n > 1").count() == 0
+    assert bq.join(rm.select(item.alias("item_id")), "item_id").count() == 0
+    assert bq.join(rm.select(F.col("stl_line_id").alias("item_id")), "item_id").count() == 0
+    # pending = before the expected settlement (R14); breaks carry an ageing bucket
+    assert bq.where("(status = 'PENDING') != (opened_on > as_of)").count() == 0
+    assert bq.where("status = 'PENDING' AND item_side = 'SETTLEMENT'").count() == 0
+    names = {b[0] for b in recon.buckets()}
+    assert {r[0] for r in bq.where("status = 'BREAK'").select("ageing_bucket").distinct().collect()} <= names
+    # timing breaks are closed by the later file
+    assert rm.where("late_days > 0").count() > 0
+    # candidates: at most top_k per open break, each with its features
+    k = int(config.settings()["recon"]["top_k"])
+    mc, mf = frames["match_candidate"], frames["match_features"]
+    assert mc.count() and mc.groupBy("item_side", "item_id").count().where(f"count > {k}").count() == 0
+    assert mf.join(mc, "candidate_id", "left_anti").count() == 0 and mf.count() == mc.count()
+    jw = mf.agg(F.min("ref_jaro_winkler"), F.max("ref_jaro_winkler")).first()
+    assert 0.0 <= jw[0] <= jw[1] <= 1.0
+
+
+def test_evaluation_report(run_full):
+    frames, lines, _ = run_full
+    f = {"truth": frames["break_truth"], "journal_line": lines, "settlement_line": frames["settlement_line"],
+         "recon_match": frames["recon_match"], "break_queue": frames["break_queue"],
+         "match_candidate": frames["match_candidate"]}
+    rep = evaluation.evaluate(f, AS_OF)
+    assert {"1_close_rate", "2_precision", "3_recall", "4_candidate_coverage", "close_rate_guard"} <= set(rep)
+    one = rep["1_close_rate"]
+    assert one["overall"]["breaks"] > 0 and 0 <= one["overall"]["close_rate_count"] <= 1
+    assert {"TIMING", "MISSING_IN_SETTLEMENT"} <= set(one["by_break_type"])
+    assert one["by_break_type"]["MISSING_IN_SETTLEMENT"]["closed"] == 0       # nothing to match it to
+    assert set(rep["2_precision"]["by_tier"]) >= {"R1", "R2"}
+    assert all(0 <= v["precision"] <= 1 for v in rep["2_precision"]["by_tier"].values())
+    assert rep["4_candidate_coverage"]["k"] == int(config.settings()["recon"]["top_k"])
+
+
+def test_same_as_of_gives_the_same_recon_snapshot(jobs, run_full):
+    frames, lines, _ = run_full
+    again = _recon(jobs, lines, frames, AS_OF, "t-again")
+    for t in ("recon_match", "break_queue", "match_candidate", "match_features"):
+        a, b = frames[t].drop("run_id"), again[t].drop("run_id")
+        assert a.count() and a.exceptAll(b).count() == 0 and b.exceptAll(a).count() == 0, t
 
 
 def test_as_of_before_the_calibration_window_is_refused(spark, jobs, world):

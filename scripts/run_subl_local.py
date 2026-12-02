@@ -4,17 +4,21 @@ Run the sub-ledger CDE jobs on a laptop against the local Iceberg (Hadoop) catal
 scripts/run_cde_local.py runs Spend's. They read Spend's local silver, ref and bronze (never
 written) and write only <prefix>_subl_*.
 
-  python scripts/run_subl_local.py legs journal balances gl dq --as-of 2026-09-25
+  python scripts/run_subl_local.py legs settlement journal balances gl recon candidates dq evaluate \
+      --as-of 2026-09-25
   python scripts/run_subl_local.py dq
   python scripts/run_subl_local.py verify --as-of 2026-09-25 --prefix-as-of 2026-06-29
 
-Stages, in DAG order: legs (generate_legs), journal (build_journal), balances (build_balances),
-gl (gl_rollup), dq (dq_check_subl: the hard checks, results in subl_ref.dq_results; `checks` is
-an alias); and verify, which runs legs .. gl as of --prefix-as-of, then as of --as-of twice, and
-checks with Iceberg time travel that
-  - the second --as-of run reproduces every row of the first (run ids aside), and
-  - every row dated <= --prefix-as-of is the same in the --as-of run (adding days changes no
-    earlier row).
+Stages, in DAG order: legs (generate_legs), settlement (generate_settlement), journal
+(build_journal), balances (build_balances), gl (gl_rollup), recon (reconcile_rules), candidates
+(match_candidates), dq (dq_check_subl: the hard checks, results in subl_ref.dq_results; `checks`
+is an alias), evaluate (subledger/evaluation.py against the answer key, with the close-rate
+guard); and verify, which runs legs .. candidates as of --prefix-as-of, then as of --as-of twice,
+and checks with Iceberg time travel that
+  - the second --as-of run reproduces every row of the first (run ids aside), including the
+    as_of partition of the recon snapshots (same as_of, same output), and
+  - every row dated <= --prefix-as-of of the prefix-stable tables is the same in the --as-of run
+    (adding days changes no earlier row).
 verify leaves the tables as of --as-of. Spend's data must exist (run_cde_local.py); it is never
 regenerated here.
 """
@@ -23,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import sys
 import time
 from datetime import date
@@ -34,13 +39,11 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 from run_cde_local import local_spark  # noqa: E402
 
 JOBS = ROOT / "cde" / "jobs" / "subledger"
-# table -> the date column that orders it, for the prefix comparison (None: compared whole)
-VERIFY_TABLES = {"generated_leg": "value_date", "journal_line": "posting_date", "card_account": "issued_on",
-                 "onus_vpa_account": "first_txn_date", "atm_custodian": None,
-                 "account_balance_daily": "balance_date", "card_account_balance_daily": "balance_date",
-                 "trial_balance_daily": "balance_date"}
-STAGE_JOBS = {"legs": "generate_legs.py", "journal": "build_journal.py", "balances": "build_balances.py",
-              "gl": "gl_rollup.py"}
+STAGE_JOBS = {"settlement": "generate_settlement.py", "journal": "build_journal.py", "balances": "build_balances.py",
+              "gl": "gl_rollup.py", "recon": "reconcile_rules.py", "candidates": "match_candidates.py"}
+PIPELINE = ("settlement", "journal", "balances", "gl", "recon", "candidates")
+# recon snapshots (R17): compared on the as_of partition, rerun only
+SNAPSHOT_TABLES = ("recon_match", "break_queue", "match_candidate", "match_features")
 
 
 def load_job(name: str):
@@ -55,10 +58,20 @@ def load_job(name: str):
     return module
 
 
+def verify_tables() -> dict:
+    """table -> the date column that orders it, for the prefix comparison (None: compared whole).
+    The settlement tables come from generate_settlement, the only job besides evaluation that may
+    name the answer key."""
+    return {"generated_leg": "value_date", "journal_line": "posting_date", "card_account": "issued_on",
+            "onus_vpa_account": "first_txn_date", "atm_custodian": None,
+            "account_balance_daily": "balance_date", "card_account_balance_daily": "balance_date",
+            "trial_balance_daily": "balance_date", **load_job("generate_settlement.py").VERIFY_TABLES}
+
+
 def run_pipeline(spark, as_of: str | None) -> dict:
-    """legs, then journal, balances and gl on the legs run."""
+    """legs, then settlement .. candidates on the legs run."""
     out = {"legs": load_job("generate_legs.py").main(["--as-of", as_of] if as_of else [], spark=spark)}
-    for stage in ("journal", "balances", "gl"):
+    for stage in PIPELINE:
         out[stage] = load_job(STAGE_JOBS[stage]).main(["--run-id", out["legs"]["run_id"]], spark=spark)
     return out
 
@@ -75,16 +88,28 @@ def run_dq(spark, as_of: str | None, run_id: str | None) -> bool:
     return not job.blocking_failures(results)
 
 
-def _snapshots(spark) -> dict[str, int]:
+def run_evaluate(spark, as_of: str | None, run_id: str | None) -> bool:
+    from subledger import evaluation, spark_io
+
+    d, _ = spark_io.resolve_run(spark, date.fromisoformat(as_of) if as_of else None, run_id)
+    report = evaluation.run(spark, d)
+    print(json.dumps(report, indent=2, default=str), flush=True)
+    guard = report["close_rate_guard"]
+    if guard["triggered"]:
+        print(f"CLOSE-RATE GUARD: rules close rate {guard['close_rate']} outside {guard['range']}: review before "
+              f"committing", flush=True)
+    return True
+
+
+def _snapshots(spark, tables) -> dict[str, int]:
     from subledger import config, spark_io
-    return {t: spark_io.current_snapshot(spark, config.table(t))[0] for t in VERIFY_TABLES}
+    return {t: spark_io.current_snapshot(spark, config.table(t))[0] for t in tables}
 
 
-def _diff(spark, table: str, a: int, b: int, upto: date | None = None) -> tuple[int, int]:
+def _diff(spark, table: str, a: int, b: int, where: str = "") -> tuple[int, int]:
     """Rows only in snapshot a, rows only in snapshot b (run columns excluded)."""
     from subledger import config, schema, spark_io
     cols = ", ".join(c for c, _ in schema.TABLES[table] if c not in spark_io.RUN_COLUMNS)
-    where = f"WHERE {VERIFY_TABLES[table]} <= DATE'{upto}'" if upto and VERIFY_TABLES[table] else ""
     q = lambda sid: f"SELECT {cols} FROM {config.table(table)} VERSION AS OF {sid} {where}"  # noqa: E731
     only_a = spark.sql(f"{q(a)} EXCEPT ALL {q(b)}").count()
     only_b = spark.sql(f"{q(b)} EXCEPT ALL {q(a)}").count()
@@ -93,24 +118,30 @@ def _diff(spark, table: str, a: int, b: int, upto: date | None = None) -> tuple[
 
 def verify(spark, as_of: str, prefix_as_of: str) -> bool:
     ok = True
+    tables = verify_tables()
     print(f"\n--- verify: run as of {prefix_as_of}", flush=True)
     run_pipeline(spark, prefix_as_of)
-    snap_a = _snapshots(spark)
+    snap_a = _snapshots(spark, tables)
     print(f"\n--- verify: run as of {as_of}", flush=True)
     run_pipeline(spark, as_of)
-    snap_b = _snapshots(spark)
+    snap_b = _snapshots(spark, [*tables, *SNAPSHOT_TABLES])
     print(f"\n--- verify: rerun as of {as_of}", flush=True)
     run_pipeline(spark, as_of)
-    snap_c = _snapshots(spark)
-    for t in VERIFY_TABLES:
-        a, b = _diff(spark, t, snap_b[t], snap_c[t])
+    snap_c = _snapshots(spark, [*tables, *SNAPSHOT_TABLES])
+    for t in [*tables, *SNAPSHOT_TABLES]:
+        where = f"WHERE as_of = DATE'{as_of}'" if t in SNAPSHOT_TABLES else ""
+        a, b = _diff(spark, t, snap_b[t], snap_c[t], where)
         same = a == 0 and b == 0
-        print(f"{'PASS' if same else 'FAIL'}  rerun as of {as_of} reproduces {t}: {a} rows only in the first run, "
-              f"{b} only in the rerun{'' if snap_b[t] != snap_c[t] else ' (no new snapshot)'}", flush=True)
+        part = " (as_of partition)" if where else ""
+        print(f"{'PASS' if same else 'FAIL'}  rerun as of {as_of} reproduces {t}{part}:"
+              f" {a} rows only in the first run, {b} only in the rerun"
+              f"{'' if snap_b[t] != snap_c[t] else ' (no new snapshot)'}", flush=True)
         ok &= same
-        a, b = _diff(spark, t, snap_a[t], snap_c[t], date.fromisoformat(prefix_as_of))
+    for t, col in tables.items():
+        where = f"WHERE {col} <= DATE'{prefix_as_of}'" if col else ""
+        a, b = _diff(spark, t, snap_a[t], snap_c[t], where)
         same = a == 0 and b == 0
-        scope = f"rows dated <= {prefix_as_of}" if VERIFY_TABLES[t] else "all rows"
+        scope = f"rows with {col} <= {prefix_as_of}" if col else "all rows"
         print(f"{'PASS' if same else 'FAIL'}  {t} {scope} unchanged by the run as of {as_of}: "
               f"{a} only before, {b} only after", flush=True)
         ok &= same
@@ -119,10 +150,10 @@ def verify(spark, as_of: str, prefix_as_of: str) -> bool:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("stages", nargs="+", choices=["legs", "journal", "balances", "gl", "dq", "checks", "verify"])
+    p.add_argument("stages", nargs="+", choices=["legs", *STAGE_JOBS, "dq", "checks", "evaluate", "verify"])
     p.add_argument("--as-of", default=None)
     p.add_argument("--prefix-as-of", default=None, help="verify: the earlier as_of")
-    p.add_argument("--run-id", default=None, help="journal .. dq: the generate_legs run (default: latest)")
+    p.add_argument("--run-id", default=None, help="settlement .. evaluate: the generate_legs run (default: latest)")
     p.add_argument("--warehouse", default=str(ROOT / "data" / "warehouse"))
     p.add_argument("--driver-memory", default="8g")
     args = p.parse_args()
@@ -148,6 +179,8 @@ def main() -> None:
                 load_job(STAGE_JOBS[stage]).main(job_args, spark=spark)
             elif stage in ("dq", "checks"):
                 ok &= run_dq(spark, args.as_of, run_id)
+            elif stage == "evaluate":
+                ok &= run_evaluate(spark, args.as_of, run_id)
             elif stage == "verify":
                 ok &= verify(spark, args.as_of, args.prefix_as_of)
             print(f"--- {stage} took {time.time() - started:.0f}s", flush=True)

@@ -31,9 +31,7 @@ from __future__ import annotations
 
 import argparse
 import logging
-import shutil
 import sys
-import tempfile
 import uuid
 from datetime import date, datetime, time
 from decimal import ROUND_HALF_UP, Decimal
@@ -47,14 +45,14 @@ if str(ROOT) not in sys.path:
 from pyspark.sql import DataFrame, SparkSession, Window  # noqa: E402
 from pyspark.sql import functions as F  # noqa: E402
 
-from subledger import config, onus, posting, schema, simulate, sources, spark_io  # noqa: E402
+from subledger import config, onus, posting, recon, schema, simulate, sources, spark_io  # noqa: E402
 from subledger.sources import from_paise, to_paise  # noqa: E402
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 LEG_SHAPE = ["leg_id", "leg_type", "account_id", "card_account_id", "value_date", "txn_ts", "amount", "gst",
-             "ext_ref", "counterparty", "atm_id", "network", "source_event_id", "branch_code"]
+             "ext_ref", "counterparty", "atm_id", "network", "source_event_id", "branch_code", "orig_event_id"]
 
 
 def parse_args(argv=None) -> argparse.Namespace:
@@ -63,13 +61,6 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--run-id", default=None)
     args, _ = p.parse_known_args(argv)
     return args
-
-
-def ship_package(spark: SparkSession) -> None:
-    """Executors import subledger.simulate inside applyInPandas: send them the package."""
-    tmp = Path(tempfile.mkdtemp())
-    shutil.copytree(ROOT / "subledger", tmp / "subledger", ignore=shutil.ignore_patterns("__pycache__"))
-    spark.sparkContext.addPyFile(shutil.make_archive(str(tmp / "subledger"), "zip", tmp, "subledger"))
 
 
 def _rupees(v: float) -> Decimal:
@@ -247,7 +238,7 @@ def build(spark: SparkSession, src: dict[str, DataFrame], as_of: date, run_id: s
 
 
 def run(spark: SparkSession, as_of: date | None, run_id: str | None) -> dict:
-    ship_package(spark)
+    spark_io.ship_package(spark)
     if as_of is None:
         as_of = spark.table(config.table("src_spend_event")).agg(F.max("txn_date")).first()[0]
     run_id = run_id or f"subl-{as_of:%Y%m%d}-{uuid.uuid4().hex[:8]}"
@@ -257,8 +248,10 @@ def run(spark: SparkSession, as_of: date | None, run_id: str | None) -> dict:
     existing = (spark.table(onus_table).where(F.col("first_txn_date") <= F.lit(as_of))
                 if spark.catalog.tableExists(onus_table) else None)
     frames, stats = build(spark, src, as_of, run_id, existing)
-    for name in ("card_account", "onus_vpa_account", "atm_custodian", "generated_leg"):
+    for name in ("card_account", "onus_vpa_account", "atm_custodian"):
         spark_io.write_table(spark, frames[name], name)
+    # the reversal and chargeback legs are generate_settlement's (Decision 34)
+    spark_io.write_table(spark, frames["generated_leg"], "generated_leg", delete_scope=recon.owned_legs(False))
     legs = spark.table(config.table("generated_leg"))
     legs.groupBy("leg_type").agg(F.count("*").alias("legs"), F.sum("amount").alias("amount")).orderBy(
         "leg_type").show(40, truncate=False)

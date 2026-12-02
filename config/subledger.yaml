@@ -132,13 +132,25 @@ generator:
   atm_replenish_days: 3             # ATM cash is topped up from 1100 every N days
   atm_cash_opening: 2000000.0       # per own-bank ATM; each top-up restores it
 
+# Expected settlement (R14, Decision 33): an item is PENDING until then, a BREAK after.
 settlement:
-  upi_cycles_per_day: 10            # NPCI settlement cycles
-  card_lag_days: 1                  # network settles T+1
+  upi_cycles_per_day: 10            # NPCI settlement cycles; an item settles in the next cycle
+  card_lag_days: 1                  # network settles T+1, a batch per network
   atm_lag_days: 1
   bbps_lag_days: 1
-  neft_batches_per_day: 48          # half-hourly
-  timing_lag_days_max: 3            # a timing break settles T+2 .. T+3
+  neft_batches_per_day: 48          # half-hourly; an item settles in the next batch
+  timing_lag_days_min: 2            # a timing break settles T+2 .. T+3
+  timing_lag_days_max: 3
+  reversal_two_sided_share: 0.5     # UPI reversals: ledger leg and NPCI record (R15)
+  reversal_deemed_share: 0.25       # NPCI record only; the rest are timeouts (ledger leg only)
+  reversal_lag_minutes_max: 1440    # reversal 30 min .. this after the original (T+0 / T+1)
+  chargeback_days_min: 20           # chargeback date after the original card spend
+  chargeback_days_max: 60
+  chargeback_recovery_days_max: 11  # network recovery line 1 .. this days after the chargeback
+  mismatch_fee_pct: 0.015           # amount mismatch, fee netted
+  mismatch_partial_min: 0.5         # amount mismatch, partial settlement share
+  mismatch_partial_max: 0.9
+  split_lines_max: 3                # a one-to-many item splits into 2 .. this lines
 
 # Injected break rates (ground truth in subl_ref.break_truth, read by evaluation only)
 breaks:
@@ -158,10 +170,14 @@ anomalies:
   unusual_gl_rate: 0.0002
 
 recon:
-  date_window_days: 3               # rule R2
-  top_k: 5                          # candidates per open item
+  date_window_days: 3               # rules R2 and R4
+  ref_norm_length: 10               # normalised reference: the last N alphanumerics (R2)
+  top_k: 5                          # candidates per open break
+  candidate_window_days: 7          # candidate blocking: txn dates this close
+  candidate_amount_base: 1.5        # and amounts within one log-bucket of this base
   amount_tolerance: 0.01            # rupees, for an "equal" amount
   ageing_buckets: "0-1,2-3,4-7,8-30,31+"
+  retain_as_of_days: 35             # as_of partitions of the recon snapshots kept (R17)
 
 dq:
   amount_tolerance: 0.005           # rupees; journal balance, tie-outs, residuals

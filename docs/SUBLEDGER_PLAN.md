@@ -114,7 +114,8 @@ Endpoint `subledger-scorer`: `match`, `classify_break`, `explain_balance`.
 DAG `subledger_pipeline` on the same vcluster, started by a sensor on a new Spend silver
 snapshot (or a trigger at the end of Spend's DAG), never a clock time, to stay clear of Churn
 (22:00 UTC): source_snapshot pin -> generate_legs -> generate_settlement -> build_journal ->
-build_balances -> gl_rollup -> dq -> reconcile_rules -> match_candidates -> CAI feature ->
+build_balances -> gl_rollup -> reconcile_rules -> match_candidates -> dq (check 5 needs the
+recon, Decision 36) -> CAI feature ->
 train -> evaluate (gate) -> register -> endpoint refresh. A sub-ledger failure never affects Spend.
 
 ## Phases
@@ -268,7 +269,8 @@ only, misses included, and the generator is never tuned to make a model pass.
     deduped with build_silver's `dedupe()` (imported), joined on `event_id = txn_id`; the
     contract covers `atm_txn (txn_id, card_hash, atm_id, amount, txn_ts)`. DQ, critical: every
     ATM event resolves to exactly one atm_id (none unresolved, none with two).
-27. **Check 5 against an independent source until settlement exists (R8).** Each clearing GL's
+27. *(Superseded in Phase 3 by Decision 32 / R13.)* **Check 5 against an independent source
+    until settlement exists (R8).** Each clearing GL's
     cumulative balance per day (trial_balance_daily) must equal the cumulative signed sum of
     the matching rows of `silver.spend_event` and `generated_leg`, mapped to clearing GLs in
     `dq_check_subl.py` from channel and leg type, never from journal_line or the posting
@@ -310,3 +312,67 @@ only, misses included, and the generator is never tuned to make a model pass.
     `insufficient_funds_flag`; both reported by product. Phase 1's simulation figure is
     reported next to it. Open for Phase 3: insufficient-funds debits as declined or reversed
     events, a source of realistic reversal breaks.
+31. **One settlement journal per batch (R12).** `build_journal` posts each (batch_id, clearing
+    GL) of settlement_line as journal `S|<batch_id>|<gl>` with the settlement lines of the
+    file's rule (UPI outward → UPI_OUTWARD, UPI inward → UPI_INWARD, card → CARD_DEBIT, ATM →
+    ATM_OFFUS, BBPS → NB_BILLPAY, NEFT → NEFT_INWARD), amounts = the batch's signed totals
+    (card: Dr 2320 gross per network, Cr 1100 net, Cr 4100 interchange). Duplicates,
+    missing-in-ledger lines and chargeback recoveries are inside the totals. A negative total
+    swaps the line's side. The journals have no party, so they book in HO (central
+    operations); each branch still balances. settlement_line carries batch_id for the drill-down
+    journal → settlement lines → recon_match.
+32. **Check 5, settlement form (R13).** At as_of, per clearing GL: trial-balance closing =
+    sign × (Σ open ledger items − Σ open settlement items + Σ matched differences), all signed
+    in the settlement direction (+ = what the file should carry: an outward debit, an inward
+    credit; sign −1 for the outward GLs 2300/2320/2330/2340, +1 for the inward 2310/2350).
+    Open items come from break_queue (pending and break) and the differences from recon_match;
+    nothing reads break_truth. Critical. Replaces the pre-settlement form (Decision 27).
+33. **Expected settlement time; pending vs break (R14).** `subledger/recon.py` computes each
+    item's expected settlement (date, cycle, batch_id) from its txn_ts, shared by the generator
+    and the recon: UPI the next of 10 daily cycles (the last cycle rolls to the next day's
+    first), card / ATM / BBPS T+1, NEFT the next of 48 half-hourly batches. An unmatched ledger
+    item is PENDING while expected settlement > as_of, else a BREAK aged from its expected
+    settlement date; an unmatched settlement line is a BREAK aged from its settle_date.
+    Buckets 0-1, 2-3, 4-7, 8-30, 31+ days. "Auto-closed by a later file" = a matched ledger
+    item whose settlement line arrived after its expected date. Pending items are reported by
+    file.
+34. **Reversal and chargeback legs (R15).** `generate_settlement` writes them to generated_leg
+    with `orig_event_id` (generate_legs and generate_settlement each delete only their own leg
+    types). UPI reversals (UPI outward only): the reversal is dated T+0 or T+1; half are
+    two-sided (ledger UPI_REVERSAL leg + NPCI REVERSAL record, possibly another cycle), a
+    quarter deemed (NPCI record only: the customer was not refunded), a quarter timeout
+    (ledger leg only: NPCI shows the original as settled). Chargebacks (card only) 20-60 days
+    after the original: CHARGEBACK_DEBIT_CARD or _CREDIT_CARD credits the customer, and the
+    network recovery record arrives in a card batch 1-11 days later. DQ, critical: each such
+    leg points to exactly one posted original of the right source (UPI / CARD) dated no later,
+    and no original has more than one. The report gives the negative-balance rates by product
+    before and after these legs.
+35. **Insufficient-funds reversals deferred (R16).** Open item, two-pass design: pass 1 builds
+    balances without reversals and picks SA/SALARY/NRE debits that took a balance negative;
+    pass 2 writes their reversal legs and settlement records. Balances then depend on
+    reversals that depend on balances, so it needs its own fixed point and prefix proof.
+36. **Prefix stability, snapshots, retention (R17).** Prefix-stable: stl_*, settlement_line,
+    settlement journals, break_truth, reversal and chargeback legs. `stl_line_id` is an opaque
+    keyed hash of (file, item, k), not a line position, so a truth row can name a line that
+    settles after it; `break_truth.known_on` (the first day the break exists) orders the truth
+    rows for the prefix comparison. recon_match (now partitioned by as_of), break_queue,
+    match_candidate and match_features are snapshots per as_of: rerunning an as_of replaces
+    only that partition, and the jobs drop partitions older than `recon.retain_as_of_days`
+    (35). DAG order: ... gl_rollup → reconcile_rules → match_candidates → dq → evaluation,
+    because check 5 needs the recon outputs.
+37. **Settlement generator and rules engine (Phase 3 design).** Each ledger item (the clearing
+    line of an original posting) draws one break type from a keyed hash over the spec's rates,
+    applied to its eligible population (reversal: UPI outward; chargeback: card): timing (T+2
+    or T+3), missing in settlement, duplicate (the line twice), amount mismatch (rounding,
+    fee netted or partial), one-to-many (items sharing an expected batch and counterparty are
+    combined into one line; a lone item is split into 2-3 lines), and independently reference
+    noise (5%: zero-stripped, truncated or lower-cased reference) and missing in ledger (0.2%:
+    a settlement-only clone with a fresh reference, same amount, counterparty and batch). The
+    rules match within a clearing GL, in tiers on what is still open: R1 exact ext_ref +
+    amount + txn_date; R2 normalised reference (upper, alphanumerics, leading zeros stripped,
+    last 10 characters) + amount within ±`date_window_days`; R3 amount + txn_date + network +
+    counterparty unique on both sides (UPI payee VPA, card none, ATM atm_id, BBPS biller,
+    inward: the account); R4 sum-match: open items of one expected batch and counterparty
+    against one line, or several lines of one normalised reference against one item. Truth
+    rows exist only for breaks; the evaluation counts a match of two items with no truth row
+    and the identical ext_ref as correct (a clean item settles as an exact copy).

@@ -4,7 +4,7 @@ it into the balanced journal lines of config/posting_rules.yaml.
 Input rows have the shape of sources.posting_events() / sources.leg_events(). A line whose party
 (customer, payee or card account) does not resolve posts to unresolved_gl (2900) without an
 account, so its journal still balances (Decision 12). journal_id is 'P|' + source id for the
-posting journal ('S|' for the settlement journal, Phase 3). Every line carries a branch: its own
+posting journal, 'S|' + batch_id|gl for a settlement batch (Decision 31). Every line carries a branch: its own
 party's, or for a GL-only line the party it pairs with, else the leg's branch_code, else head
 office (Decision 29), so each branch's journal lines balance.
 """
@@ -106,10 +106,11 @@ def journal_lines(spark: SparkSession, events: DataFrame, parties: DataFrame, le
         F.when(on_party & (F.col("party") == "card"), F.col("party_id")).alias("card_account_id"),
         F.when(on_party, F.col("p_cif")).alias("cif"), F.when(on_party, F.col("p_product")).alias("product"),
         F.coalesce("pair_branch", "branch_code", F.lit(head_office)).alias("branch_code"),
-        F.when(F.col("side") == "DR", amt).otherwise(F.lit(0).cast(dec)).alias("dr_amount"),
-        F.when(F.col("side") == "CR", amt).otherwise(F.lit(0).cast(dec)).alias("cr_amount"),
+        # a negative amount (a settlement batch of reversals) posts on the other side
+        F.when((F.col("side") == "DR") == (amt >= 0), F.abs(amt)).otherwise(F.lit(0).cast(dec)).alias("dr_amount"),
+        F.when((F.col("side") == "CR") == (amt >= 0), F.abs(amt)).otherwise(F.lit(0).cast(dec)).alias("cr_amount"),
         "ext_ref", F.coalesce("channel", "leg_type").alias("channel"),
-        F.concat_ws(" ", "event_type", "narration").alias("narration"))
+        F.concat_ws(" ", "event_type", "narration").alias("narration"), "counterparty")
 
 
 def gl_chart_rows(run_rules_version: str) -> list[tuple]:

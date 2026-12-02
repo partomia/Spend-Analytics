@@ -302,7 +302,8 @@ A sub-ledger failure never affects Spend.
   it, don't copy it). Join on `event_id = txn_id`. `atm_txn (txn_id, card_hash, atm_id, amount,
   txn_ts)` is in `test_contract.py`. DQ: every ATM event resolves to exactly one atm_id (count of
   unresolved events = 0, critical).
-- **R8 — Check 5 before settlement (2A, modified).** Build check 5 now, against an independent
+- **R8 — Check 5 before settlement (2A, modified).** *Superseded in Phase 3 by R13 (the
+  settlement form below); kept for the record.* Build check 5 now, against an independent
   source so it isn't true by definition. Until settlement exists, each clearing GL's cumulative
   balance per day must equal the cumulative sum of the matching spend_event amounts (plus
   generated legs) by channel, computed straight from `silver.spend_event` and `generated_leg`,
@@ -340,6 +341,63 @@ A sub-ledger failure never affects Spend.
   overdraft numbers are reported, the rerun and prefix-stability checks pass for
   account_balance_daily, card_account_balance_daily and trial_balance_daily, and all tests are
   green; then the PROJECT_LOG entry and a commit on feature/subledger.
+
+### Rulings R12–R17 (Phase 2 review, 2026-12-02). Recorded as Decisions 31–36 in SUBLEDGER_PLAN.md
+
+- **R12 — Settlement journals per batch (1A).** One settlement journal per file batch or cycle
+  (batch_id).
+  - Card network: Dr 2320 gross, Cr 1100 net, Cr 4100 interchange, all in the same journal.
+  - Settlement lines with no ledger match (missing-in-ledger, duplicates) are still inside the
+    batch total, so they show in the clearing balance. Intended: that is the break.
+  - settlement_line keeps line-level detail and carries batch_id, so a settlement journal
+    drills down to its lines and then to recon_match.
+- **R13 — Check 5, settlement form (2A).** Clearing balance = open ledger items − open
+  settlement items, computed from recon outputs; no truth is read. Replaces R8's Phase 3 form
+  (R8 marked superseded, not deleted). The comparison with break_truth goes only in the
+  evaluation report. Decision 20 (truth isolation) is unchanged.
+- **R14 — Pending vs break (3A, modified).** A 3-day grace would keep timing breaks (T+2/T+3)
+  out of the queue. Instead:
+  - each file has an expected settlement lag in config: UPI the next cycle (same day); card,
+    ATM and BBPS T+1; NEFT the next batch;
+  - "pending" = still before its expected settlement time; "break" = past it and unmatched;
+  - break_queue ageing buckets: 0–1, 2–3, 4–7, 8–30, 30+ days;
+  - report "breaks auto-closed by a later file" (timing breaks matched once they settled) as a
+    metric; short ageing is the signal triage uses in Phase 5;
+  - report pending items separately, by file, as of the as_of date.
+- **R15 — Reversal and chargeback legs (4A).** They go to generated_leg (UPI_REVERSAL,
+  CHARGEBACK_*) with truth rows in break_truth.
+  - Each leg carries orig_event_id.
+  - Check 3 counts only original postings. Reversal and chargeback legs are checked separately:
+    each points to exactly one posted original, and no original is reversed more than once
+    (critical).
+  - Chargebacks are card-only: the customer is credited on the chargeback date, and the network
+    recovery line comes in a later card settlement batch.
+  - Re-report the overdraft / insufficient-funds rates by product before and after reversals.
+- **R16 — Insufficient-funds reversals deferred (5A).** Reversals are drawn deterministically at
+  0.5% of UPI outward events. The two-pass design is an open item in the plan.
+- **R17 — Prefix stability and retention (6A + retention).**
+  - Prefix-stable: the stl_* files, settlement_line, settlement journals, break_truth, and the
+    reversal and chargeback legs.
+  - recon_match, break_queue and match_candidate are snapshots partitioned by as_of, and
+    deterministic: the same as_of always produces the same output.
+  - `recon.retain_as_of_days` (default 35): older as_of partitions are dropped by the job (on
+    the cluster, followed by Iceberg expire_snapshots). Locally, report the size per as_of
+    partition to size Phase 4.
+- **Evaluation report** (reads break_truth; the only module allowed to):
+  1. rules-only close rate, by count and by amount, overall and per break type and file;
+  2. rules precision: false matches vs truth, per tier R1–R4 (R3 is the likeliest to give false
+     positives; report it plainly);
+  3. recall per break type, and how many still sit in break_queue by ageing bucket;
+  4. coverage of the candidate set: the share of open truth items whose true counterpart is in
+     the top-k (the ceiling for the Phase 5 model), with the k used.
+- **Close-rate guard** (triggers review, not a target): if the rules close more than 95% of
+  injected breaks, or fewer than 50%, stop and report before committing. Do not tune break
+  difficulty or rates in either case.
+- **Phase 3 done-when:** all checks pass, including check 5 in its settlement form, the
+  branch trial-balance check and the reversal-integrity check; the evaluation report has all
+  four sections; rerun and prefix-stability checks pass on the prefix-stable tables; same-as_of
+  determinism passes on the snapshot tables; tests are green; then the PROJECT_LOG entry and a
+  commit on feature/subledger.
 
 ### Volume notes
 

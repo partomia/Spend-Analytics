@@ -10,7 +10,7 @@ the same rows commits no change.
 from __future__ import annotations
 
 import logging
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
@@ -38,7 +38,10 @@ def _partition_sql(table: str) -> str:
     return f"PARTITIONED BY ({col if transform == 'identity' else f'{transform}s({col})'})"
 
 
-def write_table(spark: SparkSession, df: DataFrame, table: str, delete_missing: bool = True) -> None:
+def write_table(spark: SparkSession, df: DataFrame, table: str, delete_missing: bool = True,
+                delete_scope: str | None = None) -> None:
+    """delete_scope: a predicate on the target row (alias t) limiting which rows the run owns and
+    may delete, for tables two jobs write (generated_leg) or snapshots per as_of."""
     target = config.table(table)
     spark.sql(f"CREATE DATABASE IF NOT EXISTS {target.split('.')[0]}")
     view = f"_src_{table}"
@@ -61,7 +64,8 @@ def write_table(spark: SparkSession, df: DataFrame, table: str, delete_missing: 
             ON {on}
             WHEN MATCHED AND ({changed}) THEN UPDATE SET {", ".join(f"t.{c} = s.{c}" for c in every)}
             WHEN NOT MATCHED THEN INSERT ({", ".join(every)}) VALUES ({", ".join(f"s.{c}" for c in every)})
-            {"WHEN NOT MATCHED BY SOURCE THEN DELETE" if delete_missing else ""}
+            {f"WHEN NOT MATCHED BY SOURCE {f'AND ({delete_scope}) ' if delete_scope else ''}THEN DELETE"
+             if delete_missing else ""}
         """)
         logger.info("merged into %s", target)
     else:
@@ -73,6 +77,32 @@ def write_table(spark: SparkSession, df: DataFrame, table: str, delete_missing: 
             AS SELECT * FROM {view}
         """)
         logger.info("created %s", target)
+
+
+def write_snapshot(spark: SparkSession, df: DataFrame, table: str, as_of: date) -> None:
+    """A snapshot table (R17): replace the as_of partition, then drop the partitions older than
+    recon.retain_as_of_days (on the cluster, Iceberg expire_snapshots then frees the files)."""
+    write_table(spark, df, table, delete_scope=f"t.as_of = DATE'{as_of}'")
+    keep = int(config.settings()["recon"]["retain_as_of_days"])
+    spark.sql(f"DELETE FROM {config.table(table)} WHERE as_of < DATE'{as_of - timedelta(days=keep)}'")
+
+
+def partition_sizes(spark: SparkSession, table: str) -> list[dict]:
+    """Rows and bytes of each as_of partition of a snapshot table."""
+    rows = spark.sql(f"SELECT partition.as_of AS as_of, SUM(record_count) AS n, SUM(file_size_in_bytes) AS bytes "
+                     f"FROM {config.table(table)}.files GROUP BY partition.as_of ORDER BY as_of").collect()
+    return [{"as_of": str(r["as_of"]), "rows": int(r["n"]), "bytes": int(r["bytes"])} for r in rows]
+
+
+def ship_package(spark: SparkSession) -> None:
+    """Executors import subledger inside pandas UDFs and applyInPandas: send them the package."""
+    import shutil
+    import tempfile
+    from pathlib import Path
+
+    tmp = Path(tempfile.mkdtemp())
+    shutil.copytree(config.ROOT / "subledger", tmp / "subledger", ignore=shutil.ignore_patterns("__pycache__"))
+    spark.sparkContext.addPyFile(shutil.make_archive(str(tmp / "subledger"), "zip", tmp, "subledger"))
 
 
 def current_snapshot(spark: SparkSession, name: str) -> tuple[int, datetime]:

@@ -6,13 +6,14 @@ each source row gets the first rule that matches it (Decision 13) and becomes on
 posting journal ('P|' + event or leg id) with a line per rule line. Customer-side lines carry the
 account (or card account) with its cif, product and branch; a party that does not resolve posts
 to suspense 2900 (Decision 12). Every line carries rules_version, the content hash of the chart
-and the rules. Settlement journals come with the settlement files (Phase 3).
+and the rules. Each settlement batch and clearing GL of settlement_line is one settlement journal
+('S|' + batch_id|gl, R12) booked with its rule's settlement lines in head office.
 
 Reads the Spend sources at the snapshots generate_legs pinned for --run-id (default: the latest
 run for --as-of), so both stages see the same data.
 
 Reads:   <prefix>_subl_ref.{source_snapshot, card_account, onus_vpa_account},
-         <prefix>_subl_bronze.generated_leg, the pinned Spend sources
+         <prefix>_subl_bronze.generated_leg, <prefix>_subl_silver.settlement_line, the pinned Spend sources
 Writes:  <prefix>_subl_ref.{gl_chart, posting_rules}, <prefix>_subl_silver.journal_line
 
 Usage:
@@ -34,7 +35,7 @@ if str(ROOT) not in sys.path:
 from pyspark.sql import DataFrame, SparkSession  # noqa: E402
 from pyspark.sql import functions as F  # noqa: E402
 
-from subledger import config, posting, sources, spark_io  # noqa: E402
+from subledger import config, posting, recon, sources, spark_io  # noqa: E402
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -49,11 +50,15 @@ def parse_args(argv=None) -> argparse.Namespace:
 
 
 def build(spark: SparkSession, src: dict[str, DataFrame], as_of: date, run_id: str, card_account: DataFrame,
-          onus_vpa_account: DataFrame, legs: DataFrame) -> DataFrame:
+          onus_vpa_account: DataFrame, legs: DataFrame, settlement_line: DataFrame | None = None) -> DataFrame:
     accounts = sources.deposit_accounts(src["account"], as_of)
+    parties = sources.party_dim(accounts, card_account)
     events = sources.posting_events(src, as_of, card_account, onus_vpa_account).unionByName(
         sources.leg_events(legs.where(F.col("value_date") <= F.lit(as_of))))
-    lines = posting.journal_lines(spark, posting.classify(events), sources.party_dim(accounts, card_account))
+    lines = posting.journal_lines(spark, posting.classify(events), parties)
+    if settlement_line is not None:
+        lines = lines.unionByName(posting.journal_lines(spark, recon.settlement_events(settlement_line, as_of),
+                                                        parties, leg="settlement"))
     return lines.withColumn("rules_version", F.lit(config.rules_version())).withColumn("run_id", F.lit(run_id))
 
 
@@ -61,8 +66,9 @@ def run(spark: SparkSession, as_of: date | None, run_id: str | None) -> dict:
     as_of, run_id = spark_io.resolve_run(spark, as_of, run_id)
     src = spark_io.read_sources(spark, spark_io.read_pins(spark, run_id))
     t = config.table
+    sl = spark.table(t("settlement_line")) if spark.catalog.tableExists(t("settlement_line")) else None
     lines = build(spark, src, as_of, run_id, spark.table(t("card_account")), spark.table(t("onus_vpa_account")),
-                  spark.table(t("generated_leg")))
+                  spark.table(t("generated_leg")), sl)
     for name, df in posting.ref_frames(spark).items():
         spark_io.write_table(spark, df, name)
     spark_io.write_table(spark, lines, "journal_line")

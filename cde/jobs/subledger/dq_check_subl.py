@@ -1,27 +1,32 @@
 """
-Sub-ledger stage 5 - hard DQ checks (docs/SUBLEDGER_PLAN.md "Hard DQ checks", Phase 2)
+Sub-ledger stage 7 - hard DQ checks (docs/SUBLEDGER_PLAN.md "Hard DQ checks", Phases 2-3)
 
-Validates the journal, balances and trial balance of --run-id with Great Expectations, the way
+Validates the journal, balances, trial balance and recon of --run-id with Great Expectations, the way
 Spend's dq_check.py does (its Check and run_checks are imported): each check of
 subledger/checks.py is a small derived frame and an expectation on one of its columns.
 
   1  every journal balances; the trial balance nets to zero each day
   -  each branch's trial balance nets to zero each day (R10)
   2  customer balances = control GL, per product per day
-  3  every spend_event posted exactly once (count and amount by txn_date, no duplicates)
+  3  every spend_event posted exactly once (count and amount by txn_date, no duplicates); original
+     postings only (R15)
+  -  every reversal / chargeback leg undoes exactly one posted original, none twice (R15)
   4  GL 2390 zero at every end of day, bank-wide
-  5  clearing GL = independent source; pre-settlement form until Phase 3 (R8), critical-provisional
+  5  clearing GL at as_of = open ledger - open settlement + matched differences, from the recon
+     snapshot (R13)
   6  balances = opening + cumulative journal (every row, dense days, a sample, the aggregate)
   7  overdraft incidence within dq.overdraft_min .. overdraft_max (R11)
   -  every ATM event resolves to exactly one atm_id (R7)
   -  suspense lines (warning, expected 0)
 
-Reports (HO lines by event_type, inter-branch 2390 positions, overdraft by product, the check 5
-form) are recorded with severity info. Every result is appended to subl_ref.dq_results; a failed
-critical or critical-provisional check exits 1, so the DAG stops.
+Reports (HO lines by event_type, inter-branch 2390 positions, overdraft by product before and
+after reversals, pending items by file, the check 5 form) are recorded with severity info. Every
+result is appended to subl_ref.dq_results; a failed critical or critical-provisional check exits
+1, so the DAG stops.
 
 Reads:   <prefix>_subl_silver.{journal_line, account_balance_daily, card_account_balance_daily},
-         <prefix>_subl_gold.trial_balance_daily, <prefix>_subl_bronze.generated_leg,
+         <prefix>_subl_gold.{trial_balance_daily, recon_match, break_queue},
+         <prefix>_subl_bronze.generated_leg,
          <prefix>_subl_ref.{source_snapshot, card_account}, the pinned Spend sources of --run-id
 Writes:  <prefix>_subl_ref.dq_results (append)
 
@@ -71,7 +76,8 @@ def inputs(spark: SparkSession, run_id: str) -> dict:
     t = config.table
     src = spark_io.read_sources(spark, spark_io.read_pins(spark, run_id))
     out = {name: spark.table(t(name)) for name in ("journal_line", "trial_balance_daily", "account_balance_daily",
-                                                   "card_account_balance_daily", "generated_leg", "card_account")}
+                                                   "card_account_balance_daily", "generated_leg", "card_account",
+                                                   "recon_match", "break_queue")}
     out.update(spend_event=src["spend_event"], atm_txn=src["atm_txn"], account=src["account"])
     return out
 
