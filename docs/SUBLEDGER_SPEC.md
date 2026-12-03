@@ -556,6 +556,21 @@ local only, no push, stop at the commit.
   including the score stage; all checks and tests are green; then a PROJECT_LOG entry and a
   commit. Stop.
 
+### Rulings R34–R35 (Phase 5.1 acceptance, 2026-12-03). Recorded as Decisions 54–55 in SUBLEDGER_PLAN.md
+
+Phase 5.1 is accepted (verify 40/40, gate PASS).
+
+- **R34 Release.** AUTO_MATCH is released. SUGGEST is not released: its band precision on the
+  test window was 0.762 against a 0.97 target. Until Phase 5.2, predict.py and the break-queue
+  view show SUGGEST candidates as REVIEW_RANKED: a ranked list for review, with no one-click
+  approval. Phase 5.2 scope: allow each settlement line only one match across all items (global
+  assignment); add settlement-lag and competing-candidate features; target the TIMING false
+  matches. 5.2 runs on CAI after the cluster cutover.
+- **R35 Laptop scope.** The laptop is for unit tests and a smoke run only.
+  scripts/run_subl_local.py gets `--sample` (default 0.10 of customers, deterministic by cif
+  hash). verify splits into `verify --smoke` (the sample, a few minutes, run after each fix) and
+  `verify --full` (once before a commit, and from now on mostly on the cluster).
+
 ### Volume notes
 
 About 31.5M events give roughly 70–100M journal lines and about 120M account-day balances.

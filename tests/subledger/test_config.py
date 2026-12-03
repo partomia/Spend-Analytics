@@ -208,5 +208,19 @@ def test_spend_env_vars_do_not_leak_into_the_subledger(fresh):
     assert config.table("journal_line") == "rsingh_spend_anl_subl_silver.journal_line"
 
 
+def test_a_sample_run_writes_only_its_own_smoke_outputs(fresh):
+    """R35: a sample moves the sub-ledger's databases, artifacts and experiment, never Spend's names."""
+    assert config.sample_fraction() == 1.0 and config.table("journal_line") == "rsingh_spend_anl_subl_silver.journal_line"
+    config.settings.cache_clear()
+    fresh.setenv("SUBL_SAMPLE_FRACTION", "0.1")
+    s = config.settings()
+    assert config.sample_fraction() == 0.1
+    assert config.table("journal_line") == "rsingh_spend_anl_subl_silver_smoke.journal_line"
+    assert config.table("break_truth") == "rsingh_spend_anl_subl_ref_smoke.break_truth"
+    assert config.table("src_spend_event") == "rsingh_spend_anl_silver.spend_event"
+    assert s["storage"]["artifacts_dir"] == "artifacts/subledger_smoke" and s["tracking"]["experiment"] == "subledger_smoke"
+    assert s["tracking"]["uri"] == "mlruns/subledger"          # the champion is read from the full book's registry
+
+
 def test_rules_version_is_stable():
     assert config.rules_version() == config.rules_version() and len(config.rules_version()) == 12

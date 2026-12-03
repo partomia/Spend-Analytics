@@ -24,6 +24,7 @@ except ImportError:  # the CDE env ships ruamel.yaml (Great Expectations), not a
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_DIR = Path(os.environ.get("SUBL_CONFIG_DIR", ROOT / "config"))
 DATABASES = ("bronze", "silver", "gold", "ref", "spend_bronze", "spend_silver", "spend_ref")
+OWN_DATABASES = ("bronze", "silver", "gold", "ref")
 
 
 def _coerce(value: str, like):
@@ -52,8 +53,19 @@ def _resolve_names(cfg: dict) -> dict:
     prefix = dbs["prefix"]
     for key in DATABASES:
         dbs[key] = dbs[key].format(prefix=prefix)
+    if float(cfg["sample"]["fraction"]) < 1:       # a smoke run (R35): only the sub-ledger's own outputs move
+        sfx = cfg["sample"]["db_suffix"]
+        for key in OWN_DATABASES:
+            dbs[key] += sfx
+        cfg["storage"]["artifacts_dir"] += sfx
+        cfg["tracking"]["experiment"] += sfx
     cfg["tables"] = {k: v.format(**dbs) for k, v in cfg["tables"].items()}
     return cfg
+
+
+def sample_fraction() -> float:
+    """The share of Spend's customers a run reads (R35); 1.0 = the full book."""
+    return float(settings()["sample"]["fraction"])
 
 
 def _load(name: str) -> dict:

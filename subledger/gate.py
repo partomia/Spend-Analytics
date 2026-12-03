@@ -64,7 +64,8 @@ def evaluate(kpis: dict, cfg: dict, code_hash: str | None = None) -> tuple[bool,
     passed = all(ok for ok, _ in checks)
     lines = [f"{'PASS' if ok else 'FAIL'} {line}" for ok, line in checks]
     bands = kpis.get("bands") or {}
-    lines.append(f"INFO SUGGEST (threshold {_fmt(kpis.get('suggest_threshold'))}, one-click with maker-checker, "
+    released = "one-click with maker-checker" if kpis.get("suggest_released") else "not released: REVIEW_RANKED (R34)"
+    lines.append(f"INFO SUGGEST (threshold {_fmt(kpis.get('suggest_threshold'))}, {released}, "
                  f"never posted): {_band(bands.get('SUGGEST'))}")
     lines.append(f"INFO AUTO_MATCH (threshold {_fmt(auto)}): {_band(bands.get('AUTO_MATCH'))}")
     lines.append(f"INFO Phase 5 operating point (ops precision >= 0.997, threshold "

@@ -179,6 +179,29 @@ def resolve_run(spark: SparkSession, as_of: date | None, run_id: str | None) -> 
 
 
 def read_sources(spark: SparkSession, pins: dict[str, int]) -> dict[str, DataFrame]:
-    """The Spend sources at their pinned snapshots, keyed without the src_ prefix."""
-    return {key.removeprefix("src_"): spark.sql(f"SELECT * FROM {config.table(key)} VERSION AS OF {sid}")
-            for key, sid in pins.items()}
+    """The Spend sources at their pinned snapshots, keyed without the src_ prefix (a smoke run's
+    keyed sample of customers, R35)."""
+    src = {key.removeprefix("src_"): spark.sql(f"SELECT * FROM {config.table(key)} VERSION AS OF {sid}")
+           for key, sid in pins.items()}
+    return sample(src, config.sample_fraction())
+
+
+def sample(src: dict[str, DataFrame], fraction: float) -> dict[str, DataFrame]:
+    """The customers with u(seed, 'sample', cif) < fraction and what belongs to them: their accounts and
+    events, the cards of those accounts and the ATM transactions of those events (R35). Reference
+    tables stay whole. The same fraction always keeps the same customers."""
+    if fraction >= 1:
+        return src
+    from subledger import keyed
+    seed = int(config.settings()["generator"]["seed"])
+    out = dict(src)
+    out["customer"] = src["customer"].where(keyed.u_col(seed, F.lit("sample"), "cif") < F.lit(fraction))
+    cifs = out["customer"].select("cif")
+    out["account"] = src["account"].join(cifs, "cif", "left_semi")
+    out["spend_event"] = src["spend_event"].join(cifs, "cif", "left_semi")
+    if "card_master" in src:
+        out["card_master"] = src["card_master"].join(out["account"].select("account_id"), "account_id", "left_semi")
+    if "atm_txn" in src:
+        out["atm_txn"] = src["atm_txn"].join(out["spend_event"].select(F.col("event_id").alias("txn_id")), "txn_id",
+                                             "left_semi")
+    return out

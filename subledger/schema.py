@@ -205,7 +205,7 @@ TABLES = {
     "model_match": [
         ("as_of", "DATE"), ("match_id", "STRING"), ("journal_id", "STRING"), ("line_no", "INT"),
         ("stl_line_id", "STRING"), ("gl_code", "STRING"), ("break_side", "STRING"), ("break_item_id", "STRING"),
-        # band AUTO_MATCH | SUGGEST (R30); status MATCHED | APPROVAL (R25) | SUGGESTED
+        # band AUTO_MATCH | SUGGEST (R30); status MATCHED | APPROVAL (R25) | REVIEW_RANKED (R34) | SUGGESTED
         ("band", "STRING"), ("status", "STRING"), ("score", "DOUBLE"), ("amount_diff", MONEY), ("day_diff", "INT"),
         ("proposed_gl", "STRING"), ("proposed_amount", MONEY), ("model_version", "INT"), ("run_id", "STRING"),
     ],

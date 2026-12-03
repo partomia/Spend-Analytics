@@ -128,6 +128,7 @@ train -> evaluate (gate) -> register -> endpoint refresh. A sub-ledger failure n
 | **3 Settlement + rules recon** | `generate_settlement` with breaks and truth, `reconcile_rules` R1–R4, `break_queue`, `match_candidate` + features | rules-only close rate and per-break-type recall reported |
 | **4 CDE deploy + DAG** | deploy scripts, DAG with snapshot sensor, the Decision 1 rollout (scheduled with Ravi) | one green DAG run on the cluster, row counts logged |
 | **5 CAI project + ML** | `ci/setup_cai.py --profile spend\|subledger`; jobs, MLflow, gate, registry, `subledger-scorer` | gate decisions logged with real KPIs; endpoint answers all three actions |
+| **5.2 SUGGEST band** (CAI, after the cutover) | global one-to-one assignment, settlement-lag and competing-candidate features, TIMING false matches (Decision 54) | SUGGEST band precision ≥ 0.97 on the test window; then it is released |
 | **6 Cockpit app** | recon summary, break queue with ageing, trial balance, GL -> journal -> event drill-down, balance explainer | runs locally on parquet and on CAI |
 | **7 Hardening** | anomaly + forecast models, CI for both suites, `platform_ctl.py --project subledger` + Cursor rule, `docs/SUBLEDGER_RUNBOOK.md`, optional Databricks export of gold | CI green, runbook demo done end to end |
 
@@ -590,4 +591,22 @@ only, misses included, and the generator is never tuned to make a model pass.
     by construction) and items without a customer account. Triage (R26) and its truth mapping
     follow: a duplicate copy (a settlement line with an identical twin) → CLAIM, any other
     non-reversal settlement line → CUSTOMER_CREDIT (post to the customer).
+54. **Release: AUTO_MATCH yes, SUGGEST no (R34).** Phase 5.1's SUGGEST band was 0.762 precise on
+    the test window against 0.97, so `model.operating_point.suggest_released` is false: score_breaks
+    writes the band's pairs to model_match with status REVIEW_RANKED (the break-queue view; since
+    Decision 52 break_queue itself carries no model output) and no proposed adjustment, and
+    predict.py's `match` answers REVIEW_RANKED for them, ranked by score, with no one-click
+    approval. The gate reports the band as "not released". Phase 5.2 (on CAI, after the cluster
+    cutover) flips the switch only when the band passes: each settlement line matched at most once
+    across all items (a global assignment instead of the day-by-day greedy one), settlement-lag and
+    competing-candidate features, and the TIMING false matches (30 of the 40) as its target.
+55. **Laptop: unit tests and smoke runs (R35).** `scripts/run_subl_local.py --sample` (default
+    0.10) reads the customers with sha256(seed, 'sample', cif) < the fraction, their accounts and
+    events, the cards of those accounts and the ATM transactions of those events
+    (`spark_io.sample`, inside read_sources, so every job sees the same sample; reference tables
+    whole). A sample writes its own `<prefix>_subl_<layer>_smoke` databases,
+    `artifacts/subledger_smoke` and MLflow experiment `subledger_smoke`, never the full book's; it
+    reads the full book's champion for scoring, and its gate never registers a model. `verify
+    --smoke` runs on the sample after each fix; `verify --full` (the full book) runs once before a
+    commit, and mostly on the cluster from Phase 4. The cluster jobs never set a sample.
 

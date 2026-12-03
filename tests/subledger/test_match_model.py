@@ -127,6 +127,18 @@ def test_gate_lines_and_failures():
     assert passed and any("a classifier on ops_resolution is due" in x for x in lines)
 
 
+def test_suggest_band_is_review_ranked_until_released(monkeypatch):
+    from subledger import scoring
+    assert config.settings()["model"]["operating_point"]["suggest_released"] is False
+    assert scoring.decision(0.95, 0.0, 0.98, 0.8) == "REVIEW_RANKED"
+    assert scoring.decision(0.5, 0.0, 0.98, 0.8) == "NO_MATCH" == scoring.decision(0.95, 0.0, 0.98, None)
+    assert scoring.decision(0.99, 0.0, 0.98, 0.8) == "MATCH"
+    monkeypatch.setattr(scoring, "suggest_released", lambda: True)          # Phase 5.2
+    assert scoring.decision(0.95, 0.0, 0.98, 0.8) == "SUGGEST"
+    passed, lines = gate.evaluate({"suggest_released": False}, config.settings()["gate"])
+    assert any(x.startswith("INFO SUGGEST") and "not released: REVIEW_RANKED" in x for x in lines)
+
+
 def test_wilson_lower_bound():
     assert evaluation.wilson_lower(0, 0) is None
     assert evaluation.wilson_lower(362, 362) == pytest.approx(0.98955, abs=1e-4)

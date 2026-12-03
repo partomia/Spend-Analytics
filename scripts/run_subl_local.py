@@ -7,7 +7,14 @@ written) and write only <prefix>_subl_*.
   python scripts/run_subl_local.py legs settlement ops journal balances gl recon candidates dq evaluate \
       --as-of 2026-09-25
   python scripts/run_subl_local.py dq
-  python scripts/run_subl_local.py verify --as-of 2026-09-25 --prefix-as-of 2026-06-29
+  python scripts/run_subl_local.py verify --smoke --as-of 2026-09-25 --prefix-as-of 2026-06-29   # after each fix
+  python scripts/run_subl_local.py verify --full --as-of 2026-09-25 --prefix-as-of 2026-06-29    # before a commit
+
+R35: the laptop runs unit tests and smoke runs. --sample (default 0.10) keeps a keyed share of
+Spend's customers (sha256(seed, cif)) with their accounts, events, cards and ATM transactions,
+and writes the <prefix>_subl_*_smoke databases and artifacts/subledger_smoke, never the full
+book's; a smoke gate never registers a model (score uses the full book's champion). --sample 1, or
+verify --full, runs the full book.
 
 Phase 5 stages (the CAI jobs of cai/subledger/jobs, local Spark): features (feature_engineering),
 train (train_models), gate (evaluate_models: the gate against the answer key, MLflow and the
@@ -32,6 +39,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import os
 import sys
 import time
 from datetime import date
@@ -171,9 +179,24 @@ def main() -> None:
     p.add_argument("--run-id", default=None, help="settlement .. evaluate: the generate_legs run (default: latest)")
     p.add_argument("--warehouse", default=str(ROOT / "data" / "warehouse"))
     p.add_argument("--driver-memory", default="8g")
+    p.add_argument("--sample", type=float, default=0.10,
+                   help="share of Spend's customers read, keyed on cif (R35; default 0.10, 1 = the full book); "
+                        "a sample writes the <prefix>_subl_*_smoke databases")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--smoke", action="store_true", help="verify on the --sample (minutes; after each fix)")
+    mode.add_argument("--full", action="store_true", help="verify on the full book (once before a commit)")
     args = p.parse_args()
     if "verify" in args.stages and not (args.as_of and args.prefix_as_of):
         sys.exit("verify needs --as-of and --prefix-as-of")
+    if "verify" in args.stages and not (args.smoke or args.full):
+        sys.exit("verify needs --smoke (the sample) or --full (the full book)")
+    if not 0 < args.sample <= 1:
+        sys.exit("--sample must be in (0, 1]")
+    fraction = 1.0 if args.full else args.sample
+    os.environ["SUBL_SAMPLE_FRACTION"] = str(fraction)   # read by subledger.config before its first use
+    from subledger import config
+    print(f"sample {fraction:g} of customers: sub-ledger databases {config.settings()['databases']['bronze']} ...",
+          flush=True)
 
     spark = local_spark(Path(args.warehouse), args.driver_memory)
     spark.sparkContext.setLogLevel("WARN")

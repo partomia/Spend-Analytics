@@ -69,6 +69,14 @@ storage:
   parquet_dir: data/subledger/parquet
   artifacts_dir: artifacts/subledger
 
+# R35 (Decision 55): a smoke run reads a keyed sample of Spend's customers (sha256(seed, cif)) and
+# writes its own databases (<prefix>_subl_<layer><db_suffix>), artifacts and MLflow experiment, so it
+# never mixes with the full book; its gate never registers a model. SUBL_SAMPLE_FRACTION (the runner's
+# --sample) sets it; the cluster jobs keep 1.0.
+sample:
+  fraction: 1.0
+  db_suffix: _smoke
+
 impala:
   host: coordinator-federal-impala-1.dw-federal-cdp-env.dp5i-5vkq.cloudera.site  # SUBL_IMPALA_HOST
   port: 443
@@ -233,6 +241,7 @@ model:
     auto_precision: 0.995           # AUTO_MATCH: ops-label precision >= this - the noise gap, truth precision
                                     # and its Wilson 95% lower bound >= this
     suggest_truth_precision: 0.97   # SUGGEST: down to the threshold with truth precision >= this
+    suggest_released: false         # R34: SUGGEST pairs are REVIEW_RANKED (review only, no one-click) until 5.2
     grid: 120                       # thresholds on the curve (score quantiles of the validation candidates)
   pool_horizon_days: 30             # an open item is a candidate up to this many days after its txn date
   max_iter: 300                     # HistGradientBoostingClassifier

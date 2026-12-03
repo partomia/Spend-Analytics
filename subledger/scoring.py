@@ -4,7 +4,8 @@ Actions (score(request, ctx)):
   match            {"pair": {feature: value, ...}}: the pair's score and the threshold decision; or
                    {"item_id", "item_side"[, "k"]}: the open item's top-k candidates as of ctx.as_of,
                    scored, with the decision (a match with an amount difference is MATCH_WITH_EXCEPTION
-                   and carries the proposed adjustment: never posted, it waits for approval, R25)
+                   and carries the proposed adjustment: never posted, it waits for approval, R25; a
+                   SUGGEST-band candidate is REVIEW_RANKED until the band is released, R34)
   classify_break   {"item_id", "item_side"}: the triage label (subledger/triage.py) and suggested action
   explain_balance  {"account_id", "date"}: opening balance + the day's journal lines + their source
                    events + the team's adjustments = closing balance
@@ -86,11 +87,20 @@ def proposed(diff: float) -> dict:
             "proposed_amount": round(float(diff), 2)}
 
 
+def suggest_released() -> bool:
+    """R34: the SUGGEST band is released for one-click approval only from Phase 5.2; until then its
+    pairs are a ranked list for review (REVIEW_RANKED) with no proposed adjustment."""
+    return bool(config.settings()["model"]["operating_point"]["suggest_released"])
+
+
 def decision(score: float, diff: float, thr: float, suggest: float | None = None) -> str:
     """AUTO_MATCH band: MATCH, or MATCH_WITH_EXCEPTION with an amount difference (waits for
-    approval); SUGGEST band: SUGGEST (one-click approval, maker-checker; never posted, R30)."""
+    approval); SUGGEST band: REVIEW_RANKED while it is not released (R34), else SUGGEST (one-click
+    approval, maker-checker; never posted, R30)."""
     if score < thr:
-        return "SUGGEST" if suggest is not None and score >= suggest else "NO_MATCH"
+        if suggest is None or score < suggest:
+            return "NO_MATCH"
+        return "SUGGEST" if suggest_released() else "REVIEW_RANKED"
     tol = float(config.settings()["recon"]["amount_tolerance"])
     return "MATCH" if abs(diff) <= tol else "MATCH_WITH_EXCEPTION"
 

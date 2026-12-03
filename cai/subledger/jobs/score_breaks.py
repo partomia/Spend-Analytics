@@ -9,7 +9,9 @@ one-to-one matches in the champion's two bands (match_model.decide_bands) go to 
   - AUTO_MATCH with an amount difference: status APPROVAL (R25: matched with exception), with the
     proposed adjustment (proposed_gl 5200 for a positive ledger - settlement difference, 4400 for a
     negative one; proposed_amount);
-  - SUGGEST: status SUGGESTED, for one-click approval with maker-checker (R30), with the proposed
+  - SUGGEST: status REVIEW_RANKED while the band is not released (R34: a ranked list for review, no
+    one-click approval, no proposed adjustment); once released (model.operating_point.suggest_released,
+    Phase 5.2) status SUGGESTED, for one-click approval with maker-checker (R30), with the proposed
     adjustment when the amounts differ.
 Nothing is posted. The breaks at least triage.after_days old get a break_triage row (R26): MATCH
 when an AUTO pair names them, else the rule triage.
@@ -72,7 +74,7 @@ def parse_args(argv=None) -> argparse.Namespace:
 
 def _status(band: str, diff: float, tol: float) -> str:
     if band == "SUGGEST":
-        return "SUGGESTED"
+        return "SUGGESTED" if scoring.suggest_released() else "REVIEW_RANKED"
     return "MATCHED" if abs(diff) <= tol else "APPROVAL"
 
 
@@ -87,8 +89,8 @@ def build(ctx: scoring.Context, bq: DataFrame, run_id: str) -> tuple[dict, dict]
     rows = []
     for r in dec.itertuples():
         st = _status(r.band, r.amount_diff, tol)
-        p = scoring.proposed(r.amount_diff) if abs(r.amount_diff) > tol else {"proposed_gl": None,
-                                                                              "proposed_amount": None}
+        p = scoring.proposed(r.amount_diff) if abs(r.amount_diff) > tol and st != "REVIEW_RANKED" else {
+            "proposed_gl": None, "proposed_amount": None}
         rows.append({"l_id": r.l_id, "stl_line_id": r.stl_line_id, "gl_code": r.gl_code, "break_side": r.break_side,
                      "item_id": r.item_id, "band": r.band, "status": st, "score": float(r.score),
                      "amount_diff": float(r.amount_diff), "day_diff": int(r.day_diff), **p})

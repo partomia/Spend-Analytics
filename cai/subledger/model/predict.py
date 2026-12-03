@@ -5,6 +5,7 @@ Local only for now: a local Spark session on the Iceberg Hadoop catalog (data/wa
 champion of the local MLflow registry (subledger/tracking.py). Not deployed to CAI; when it is,
 the context will read gold through Impala like cai/model/predict.py. Request / response format:
 see subledger/scoring.py; cai/subledger/model/test_endpoint.py --local exercises all three actions.
+A SUGGEST-band candidate answers REVIEW_RANKED until the band is released (R34).
 """
 
 import os

@@ -108,6 +108,7 @@ def run(spark: SparkSession, as_of: date | None, run_id: str | None) -> dict:
         "ops_precision_test": round(float((lab["label"] == 1).mean()), 6) if len(lab) else None,
         "phase5_threshold": op["phase5"]["threshold"], "phase5_test": kpis["bands"].get("PHASE5"),
         "min_auto_matches_for_lb": evaluation._lb_n(float(config.settings()["gate"]["auto_match_wilson_lb_min"])),
+        "suggest_released": bool(config.settings()["model"]["operating_point"]["suggest_released"]),
     })
     champ = tracking.champion() if tracking.enabled() else None
     passed, lines = gate.evaluate(kpis, config.settings()["gate"], features.feature_hash())
@@ -122,11 +123,13 @@ def run(spark: SparkSession, as_of: date | None, run_id: str | None) -> dict:
     if tracking.enabled() and tr.get("mlflow_run_id"):
         tracking.log_operating_point(tr["mlflow_run_id"], point, [folder / "pr_curve.json", folder / "pr_curve.svg"])
         tracking.log_gate(tr["mlflow_run_id"], kpis, passed, lines)
-        if passed:
+        if passed and config.sample_fraction() < 1:
+            logger.info("smoke run (sample %s): gate passed, nothing registered (R35)", config.sample_fraction())
+        elif passed:
             version = tracking.register(tr["mlflow_run_id"], point)
     out = {"as_of": str(as_of), "run_id": run_id, "gate_passed": passed, "gate": lines, "kpis": kpis,
            "registered_version": version, "previous_champion": champ,
-           "champion": version if passed else (champ or {}).get("version")}
+           "champion": version if version is not None else (champ or {}).get("version")}
     (folder / "gate.json").write_text(json.dumps(out, indent=2, default=str))
 
     n_breaks = len(breaks)
@@ -140,7 +143,7 @@ def run(spark: SparkSession, as_of: date | None, run_id: str | None) -> dict:
         "match_threshold": auto, "auto_match_precision": kpis["model_precision"],
         "triage_macro_f1": kpis["triage_macro_f1"], "anomaly_precision_at_k": None, "wape_model": None,
         "wape_naive": None, "wape_ratio": None, "gate_passed": passed, "gate_detail": "\n".join(lines),
-        "outputs_published": passed, "mlflow_run_id": tr.get("mlflow_run_id"),
+        "outputs_published": passed and config.sample_fraction() >= 1, "mlflow_run_id": tr.get("mlflow_run_id"),
         "duration_s": round(time.time() - started, 1),
         "model_version": version, "champion_version": out["champion"],
         "model_precision_wilson_lb": kpis["model_precision_wilson_lb"],

@@ -1261,3 +1261,28 @@ Ideas taken from the CXR Triage CAI build guide and adapted (PLAN decisions 21-2
 - pytest: 363 passed (sub-ledger 109: two bands, operating point and noise gap, gate per band
   with "too few", champion thresholds from the version's tags, R33 resolutions through the
   posting rules, score determinism).
+
+## 2026-12-03: Sub-ledger R34-R35 (SUGGEST not released, laptop smoke runs), branch `feature/subledger`
+
+- Phase 5.1 accepted. Rulings R34-R35 are in `docs/SUBLEDGER_SPEC.md` and recorded as Decisions
+  54-55 in `docs/SUBLEDGER_PLAN.md`; Phase 5.2 added to the phase table. Local only.
+- R34: AUTO_MATCH released, SUGGEST not (band precision 0.762 against 0.97).
+  `model.operating_point.suggest_released: false`: score_breaks writes SUGGEST pairs to
+  model_match as REVIEW_RANKED with no proposed adjustment; predict.py (`subledger/scoring.py`)
+  answers REVIEW_RANKED for them, ranked by score; the gate's INFO line says "not released". The
+  break queue's view of model output is model_match (Decision 52: break_queue carries none).
+  Phase 5.2 (global one-to-one assignment, settlement-lag and competing-candidate features, the
+  TIMING false matches) runs on CAI after the cutover.
+- R35: `scripts/run_subl_local.py --sample` (default 0.10) reads the customers with
+  sha256(seed, 'sample', cif) < 0.10 with their accounts, events, cards and ATM transactions
+  (`spark_io.sample` inside read_sources), and writes `<prefix>_subl_*_smoke`,
+  `artifacts/subledger_smoke` and the `subledger_smoke` experiment; a smoke gate never registers;
+  score uses the full book's champion. verify needs `--smoke` or `--full`.
+- verify --smoke (as of 2026-09-25, prefix 2026-06-29): 40/40 PASS in 8 min (full: 24 min);
+  the sample is ~9.9% of the book (321,461 of 3,261,021 settlement lines, 206 of 2,026 breaks
+  scored). Fixed Spark overhead keeps it above the hoped-for "few minutes". No SUGGEST pair fell
+  in the sample, so REVIEW_RANKED is covered by unit tests there.
+- verify --full (as of 2026-09-25, prefix 2026-06-29, sample 1, driver 12g): 40/40 PASS,
+  0 FAIL, in 1692 s (28 min): 23 rerun-reproduces checks and 17 prefix-unchanged checks.
+- pytest: 366 passed (REVIEW_RANKED decision and release switch, smoke names, whole-customer
+  sample).

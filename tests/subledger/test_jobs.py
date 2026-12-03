@@ -594,7 +594,10 @@ def test_model_gate_and_scorer(spark, world, run_full, model_run, tmp_path):
     item = frames["break_queue"].where("status = 'BREAK'").orderBy(F.col("age_days").desc(), "item_id").first()
     r = scoring.score({"action": "match", "item_id": item["item_id"], "item_side": item["item_side"], "k": 3}, ctx)
     assert "error" not in r and len(r["candidates"]) <= 3
-    assert all(c["decision"] in ("MATCH", "NO_MATCH", "MATCH_WITH_EXCEPTION", "SUGGEST") for c in r["candidates"])
+    assert all(c["decision"] in ("MATCH", "NO_MATCH", "MATCH_WITH_EXCEPTION", "REVIEW_RANKED")
+               for c in r["candidates"])
+    # R34: a review-ranked candidate carries no one-click adjustment
+    assert all("proposed_gl" not in c for c in r["candidates"] if c["decision"] == "REVIEW_RANKED")
     r = scoring.score({"action": "classify_break", "item_id": item["item_id"], "item_side": item["item_side"]}, ctx)
     assert r["triage_action"] in triage.ACTIONS and r["suggested_action"]
     acct = lines.where("account_id IS NOT NULL AND event_type LIKE 'OPS_%'").orderBy("posting_date", "account_id").first() \
@@ -634,9 +637,33 @@ def test_score_is_deterministic(spark, world, run_full, model_run, tmp_path):
         assert a.count() and a.exceptAll(b).count() == 0 and b.exceptAll(a).count() == 0, t
     mm = first["model_match"]
     assert mm.groupBy("match_id").count().where("count > 1").count() == 0
-    assert {r[0] for r in mm.select("status").distinct().collect()} <= {"MATCHED", "APPROVAL", "SUGGESTED"}
-    assert mm.where("band = 'SUGGEST' AND status != 'SUGGESTED'").count() == 0
-    assert mm.where("status = 'MATCHED' AND proposed_gl IS NOT NULL").count() == 0
+    assert {r[0] for r in mm.select("status").distinct().collect()} <= {"MATCHED", "APPROVAL", "REVIEW_RANKED"}
+    # R34: SUGGEST is not released: review only, no proposed adjustment
+    assert mm.where("band = 'SUGGEST' AND status != 'REVIEW_RANKED'").count() == 0
+    assert mm.where("status IN ('MATCHED', 'REVIEW_RANKED') AND proposed_gl IS NOT NULL").count() == 0
     tri = first["break_triage"]
     assert tri.where(F.col("age_days") < int(config.settings()["triage"]["after_days"])).count() == 0
     assert c1["untriaged_younger_than_after_days"] == c1["breaks_scored"] - c1["triaged"]
+
+
+def test_sample_keeps_whole_customers(world):
+    """R35: a keyed sample of customers keeps each kept customer's accounts, events, cards and ATM
+    transactions whole, drops the rest, is the same every time, and 1.0 is the full book."""
+    from subledger import keyed, spark_io
+    assert spark_io.sample(world, 1.0) is world
+    seed = int(config.settings()["generator"]["seed"])
+    u = {r["cif"]: keyed.u(seed, "sample", r["cif"]) for r in world["customer"].collect()}
+    frac = sorted(u.values())[1] + 1e-9                     # keeps exactly two of the four customers
+    s = spark_io.sample(world, frac)
+    kept = {r["cif"] for r in s["customer"].collect()}
+    assert kept == {c for c, v in u.items() if v < frac} and len(kept) == 2
+    assert {r["cif"] for r in s["account"].collect()} <= kept
+    assert {r["cif"] for r in s["spend_event"].collect()} <= kept
+    assert s["spend_event"].count() == world["spend_event"].where(F.col("cif").isin(*kept)).count()
+    accts = {r["account_id"] for r in s["account"].collect()}
+    assert {r["account_id"] for r in s["card_master"].collect()} <= accts
+    atm_events = {r["event_id"] for r in s["spend_event"].where("source = 'ATM'").collect()}
+    assert atm_events and {r["txn_id"] for r in s["atm_txn"].collect()} == atm_events
+    assert s["atm_location"] is world["atm_location"]
+    again = spark_io.sample(world, frac)
+    assert again["spend_event"].exceptAll(s["spend_event"]).count() == 0
