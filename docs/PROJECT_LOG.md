@@ -1170,3 +1170,35 @@ Ideas taken from the CXR Triage CAI build guide and adapted (PLAN decisions 21-2
   (0.31%; the team and the model handle those). 2,026 breaks remain open in the queue.
 - pytest: 321 passed (sub-ledger 85: reconciliation team, R3 suggest only, exact table,
   tampering caught by the suspense check, truth isolation with ops_resolution).
+
+## 2026-12-03: Sub-ledger Phase 5 (match model, gate, aged suspense, scorer), branch `feature/subledger`
+
+- Rulings R23-R29 are in `docs/SUBLEDGER_SPEC.md` and recorded as Decisions 43-49 in
+  `docs/SUBLEDGER_PLAN.md`. Local only: nothing touches CAI.
+- Gate (as of 2026-09-25, model `subledger-match` version 1): **PASS on point estimate, Wilson
+  LB 0.990 < 0.995; automation 0.8%: under review in 5.1.** Model precision vs truth 1.000
+  (0 false of 362 matches, Wilson 95% lower bound 0.9895); rules + model 1.000 (651,536 rule
+  pairs in the window); 336 of 40,278 manual confirmations made first (0.83%), median 2 days
+  saved; 5,352 test positives (window 2026-06-09 .. 2026-09-25, not widened); feature_hash
+  eadc0e59339980a7. The threshold (validation precision vs ops labels >= 99.7%) is 0.99983:
+  ops-label precision 0.9971 on validation, 0.9894 on test, while truth precision is 1.000, so
+  label noise pushes the threshold far up. Candidate coverage 0.225; model recall 2.7% (amount
+  mismatch 18.0%, one-to-many 1.6%, reference noise 1.9%).
+- Triage (R26) on the test window: macro F1 0.901 vs truth (MATCH 0.79, WRITE_OFF 0.93, CLAIM
+  0.95, CUSTOMER_CREDIT 1.00, ESCALATE 0.83); rules suffice.
+- R28 aged suspense: 22,581 items older than 90 days before, 12,223 after, all of them
+  escalated (claims 7,455 raised, 5,118 recovered, 2,220 written off; 1,496 recoveries; 1,424
+  customer credits; 694 small write-offs). The suspense check passes. Target missed: the 90+
+  bucket is escalated only, but not small (duplicates 4,651, missing in ledger 4,738, partial
+  amount mismatches 2,118 have no resolution under R28): R33 in 5.1.
+- Scorer (R29): `cai/subledger/model/test_endpoint.py --local` answers match, classify_break and
+  explain_balance. score as of 2026-09-25: 1,998 breaks scored, 1,675 triaged (ESCALATE 823,
+  CLAIM 631, CUSTOMER_CREDIT 115, MATCH 99, WRITE_OFF 7). A rerun of score kept 28 APPROVAL items
+  from the earlier score run and reported 0 new matches: score reads its own output (R32 in 5.1).
+- Fixes: the test Spark session runs with 4 GB (the 1 GB default ran out of memory in the
+  earlier-as_of test, which then overflowed the stack); the five sub-ledger CAI scripts resolve
+  the repo root without `__file__` (CAI contract); the local runner clears Spark's cache between
+  stages (verify's three pipelines in one session ran out of the 8 GB heap).
+- DQ: 30 checks PASS. verify 38/38 PASS (as of 2026-09-25, prefix 2026-06-29; the score stage
+  is not in verify yet: R32).
+- pytest: 355 passed.

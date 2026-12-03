@@ -447,6 +447,64 @@ stays deferred; Phases 5 and 6 run locally first.
   are reported; ops_resolution is prefix-stable; truth isolation still holds; tests are green;
   then a PROJECT_LOG entry and a commit. Stop.
 
+### Rulings R23–R29 (Phase 3.1 review, 2026-12-02). Recorded as Decisions 43–49 in SUBLEDGER_PLAN.md
+
+Phase 5 (ML) runs locally only: nothing touches CAI (no `setup_cai.py` change, no project, no
+deployment), no push, stop at the commit. Decision 21 (atm_id from bronze.atm_txn) was ruled as
+R7 and is closed. Posting anomaly and cash forecast stay in Phase 7.
+
+- **R28 Aged suspense (step 0).** First, in the evaluation report only, the 2900 items by break
+  type and age (from break_truth). Then, in generate_ops_actions (prefix-stable, parameters in
+  config), items in suspense are resolved by break type before they pass 90 days:
+  missing-in-settlement → a claim is raised, then recovered or written off; a deemed or
+  timed-out reversal → customer credit or recovery; amounts under the write-off threshold →
+  write-off to 5300. Anything left is flagged as escalated: it stays in 2900 with an escalation
+  date. Every resolution posts through the posting rules. Report the suspense ageing before and
+  after; the suspense check must still pass. Target: a small 90+ bucket of escalated items only,
+  without tuning break rates.
+- **R23 Match model.** Purpose: close residual breaks automatically before the ops team does.
+  Evaluated against the fixed record of what ops did: model matches never change
+  generate_ops_actions or ops_resolution (no feedback loop).
+  - Point-in-time: each open item is scored as of the day it first became a break, with
+    features from data available on that day only. A test fails if any feature reads
+    ops_resolution or settlement rows dated after the scoring date.
+  - Labels from ops_resolution only: positive = a pair ops confirmed; negative = a candidate ops
+    rejected, or another candidate of an item ops matched to a different counterpart. Items moved
+    to suspense or still open are unlabelled and excluded, not negatives.
+  - Split by time: train / validate / test on consecutive windows of break dates.
+  - Model: sklearn HistGradientBoostingClassifier. R3 suggestions stay a feature (rank-1 flag),
+    not an override.
+  - Threshold chosen on the validation set: precision against ops labels ≥ 99.7%.
+- **R24 Gate** (test window; the evaluation code reads break_truth):
+  - model precision vs truth ≥ 99.5%, reported with the Wilson 95% lower bound and the count of
+    false matches;
+  - combined precision of rules plus model ≥ 99.5%;
+  - automation value: the share of the ops team's manual confirmations the model would have made
+    first, and the median days-to-close saved, both > 0;
+  - reported alongside: candidate coverage (the ceiling), recall per break type and per file.
+  - Fewer than 1,000 positives in the test window: say so and widen it rather than gate on noise.
+    A FAIL keeps the previous champion. Thresholds are not loosened.
+- **R25 Matched with exception.** A model match with an amount difference becomes "matched with
+  exception" with a proposed adjustment (GL and amount). It is never posted automatically; it
+  goes to an approval list in break_queue.
+- **R26 Break triage.** Rule-based, from the match outcome, ageing and candidate patterns; its
+  action labels line up with R28's resolutions (claim, write-off, customer credit, escalate,
+  match). Macro F1 measured against break_truth; a classifier trained on ops_resolution only if
+  macro F1 < 0.85.
+- **R27 Tracking and registry.** MLflow with a local file store, experiment "subledger"; gate
+  logic reused from spend/gate.py; registry on the local backend, like spend/registry.py.
+  subl_gold.subl_model_run records each run with its PASS/FAIL detail.
+- **R29 Endpoint.** cai/subledger/model/predict.py with three actions: `match` (score a pair, or
+  the top-k for an open item, with the threshold decision), `classify_break` (triage label and
+  suggested action), `explain_balance` (opening balance + journal lines + source events + ops
+  adjustments, for an account on a date). A local contract test covers all three, like
+  cai/model/test_endpoint.py.
+- **Phase 5 done-when:** step 0's suspense profile is reported and the checks pass; the gate
+  decision is logged with real numbers (precision against ops labels and against truth, the
+  Wilson lower bound, the automation value); the point-in-time and truth-isolation tests pass;
+  predict.py answers all three actions locally; the full suite is green; verify passes. Then a
+  PROJECT_LOG entry and a commit on feature/subledger. Stop.
+
 ### Volume notes
 
 About 31.5M events give roughly 70–100M journal lines and about 120M account-day balances.

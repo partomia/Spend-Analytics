@@ -37,6 +37,9 @@ OPS_PREFIX = "OPS_"
 # ops actions the recon applies: matched as an OPS group, or moved to suspense
 OPS_MATCH_ACTIONS = ("CONFIRM_MATCH", "ADJUSTMENT", "WRITE_OFF")
 OPS_TRANSFER = "AGED_TRANSFER"
+# aged suspense (R28): a resolution clears the item from 2900; an escalation keeps it there
+OPS_RESOLVE = ("CLAIM_RECOVERED", "CLAIM_WRITE_OFF", "RECOVERY", "CUSTOMER_CREDIT", "SUSPENSE_WRITE_OFF")
+OPS_ESCALATE = "ESCALATE"
 SUSPENSE_GL = "2900"
 
 
@@ -342,28 +345,62 @@ def apply_ops(led_open: DataFrame, stl_open: DataFrame, members: DataFrame) -> d
     has_item = tr.where(~F.col("is_line")).select("action_group_id").distinct().withColumn("_item", F.lit(True))
     tr = tr.join(has_item, "action_group_id", "left")
     keep = [F.col("member_id").alias("item_id"), F.col("side").alias("item_side"),
-            F.col("action_date").alias("transferred_on"), "is_line"]
+            F.col("action_date").alias("transferred_on"), "is_line", "action_group_id"]
     held = ~F.col("is_line") | F.col("_item").isNull()
     suspense = tr.where(held).select(*keep).unionByName(match.where("to_suspense").select(*keep))
     consumed = tr.where(~held).select(F.col("member_id").alias("item_id"))
     return {"pairs": pairs, "suspense": suspense, "consumed": consumed, "skipped": skipped}
 
 
+def _ref(ops: DataFrame) -> F.Column:
+    """The item a team action names: the ledger item (journal#line) or the settlement line."""
+    return F.coalesce(F.when(F.col("journal_id").isNotNull(),
+                             F.concat_ws("#", "journal_id", F.col("line_no").cast("string"))), F.col("stl_line_id"))
+
+
+def suspense_outcome(suspense: DataFrame, ops: DataFrame, as_of: date) -> DataFrame:
+    """R28: the SUSPENSE items still in 2900 at as_of, with escalated_on. A resolution names the
+    transferred item (or the team's adjustment line); a transfer whose item the rules took holds its
+    own line, found through the transfer's group."""
+    x = ops.where(F.col("action_date") <= F.lit(as_of))
+    transfers = x.where(F.col("action_type") == OPS_TRANSFER).select(
+        _ref(x).alias("_ref"), F.concat_ws("|", F.lit("T"), "action_id").alias("_group"))
+
+    def named(types) -> DataFrame:
+        acts = x.where(F.col("action_type").isin(*types)).select(_ref(x).alias("_ref"), "action_date")
+        by_item = acts.select(F.col("_ref").alias("item_id"), "action_date")
+        by_group = acts.join(transfers, "_ref").select(F.col("_group").alias("action_group_id"), "action_date")
+        return by_item, by_group
+
+    out = suspense.drop("escalated_on") if "escalated_on" in suspense.columns else suspense
+    r_item, r_group = named(OPS_RESOLVE)
+    out = (out.join(r_item.select("item_id").distinct(), "item_id", "left_anti")
+           .join(r_group.select("action_group_id").distinct(), "action_group_id", "left_anti"))
+    e_item, e_group = named([OPS_ESCALATE])
+    e_item = e_item.groupBy("item_id").agg(F.min("action_date").alias("_e1"))
+    e_group = e_group.groupBy("action_group_id").agg(F.min("action_date").alias("_e2"))
+    return (out.join(e_item, "item_id", "left").join(e_group, "action_group_id", "left")
+            .withColumn("escalated_on", F.coalesce("_e1", "_e2")).drop("_e1", "_e2"))
+
+
 def match(led: DataFrame, stl: DataFrame, ops: DataFrame | None = None, as_of: date | None = None) -> dict:
     """The rules, then the team's actions on what they left open. pairs: (item_id, stl_line_id,
-    rule_tier, group_key); suspense: the transferred items; consumed: their transfer lines;
+    rule_tier, group_key); transferred: the items moved to 2900; suspense: those still there (R28,
+    with escalated_on); consumed: their transfer lines;
     r3: R3's suggestions; skipped: team actions whose items were no longer all open."""
     pairs, r3 = match_rules(led, stl)
     pairs = pairs.withColumn("group_key", F.lit(None).cast("string"))
     empty = led.sparkSession.createDataFrame([], "item_id string, item_side string, transferred_on date, "
-                                                 "is_line boolean")
+                                                 "is_line boolean, action_group_id string, escalated_on date")
     out = {"pairs": pairs, "r3": r3, "suspense": empty,
            "consumed": empty.select("item_id"), "skipped": empty.select(F.col("item_id").alias("action_group_id"))}
     if ops is None:
         return out
     led_open, stl_open = _open(led, stl, pairs)
     res = apply_ops(led_open, stl_open, ops_members(ops, as_of))
-    out.update(pairs=pairs.unionByName(res["pairs"]).localCheckpoint(), suspense=res["suspense"].localCheckpoint(),
+    transferred = res["suspense"].localCheckpoint()
+    out.update(pairs=pairs.unionByName(res["pairs"]).localCheckpoint(), transferred=transferred,
+               suspense=suspense_outcome(transferred, ops, as_of).localCheckpoint(),
                consumed=res["consumed"].localCheckpoint(), skipped=res["skipped"])
     return out
 
@@ -426,7 +463,7 @@ def break_queue(led: DataFrame, stl: DataFrame, result: dict, as_of: date, run_i
     from its settle_date. An item the team moved to 2900 is SUSPENSE, its bucket by days since the
     transfer; its transfer line is gone with it."""
     pairs, suspense = result["pairs"], result["suspense"]
-    gone = result["consumed"].unionByName(suspense.select("item_id"))
+    gone = result["consumed"].unionByName(result.get("transferred", suspense).select("item_id"))
     led_open, stl_open = _open(led, stl, pairs)
     led_open = led_open.join(gone, "item_id", "left_anti")
     stl_open = stl_open.join(gone.withColumnRenamed("item_id", "stl_line_id"), "stl_line_id", "left_anti")
@@ -441,8 +478,10 @@ def break_queue(led: DataFrame, stl: DataFrame, result: dict, as_of: date, run_i
     open_ = (lq.join(led_open.select("item_id"), "item_id").unionByName(
         sq.join(stl_open.select(F.col("stl_line_id").alias("item_id")), "item_id"))
              .withColumn("transferred_on", F.lit(None).cast("date")).withColumn("is_line", F.lit(None)
-                                                                                 .cast("boolean")))
-    parked = lq.unionByName(sq).join(suspense, ["item_id", "item_side"])
+                                                                                 .cast("boolean"))
+             .withColumn("escalated_on", F.lit(None).cast("date")))
+    parked = lq.unionByName(sq).join(suspense.select("item_id", "item_side", "transferred_on", "is_line",
+                                                     "escalated_on"), ["item_id", "item_side"])
     pending = (F.col("opened_on") > F.lit(as_of)) & F.col("transferred_on").isNull()
     age = F.datediff(F.lit(as_of), "opened_on")
     in_suspense = F.col("transferred_on").isNotNull()
@@ -456,7 +495,10 @@ def break_queue(led: DataFrame, stl: DataFrame, result: dict, as_of: date, run_i
         bucket.alias("ageing_bucket"), F.lit(None).cast("string").alias("predicted_type"), status.alias("status"),
         "transferred_on",
         F.when(in_suspense, suspense_amount((F.col("item_side") == "LEDGER") & ~F.col("is_line"), "amount"))
-        .alias("suspense_amount"),
+        .alias("suspense_amount"), "escalated_on",
+        F.lit(None).cast("string").alias("model_counterpart"), F.lit(None).cast("double").alias("model_score"),
+        F.lit(None).cast("string").alias("proposed_gl"), F.lit(None).cast(DEC).alias("proposed_amount"),
+        F.lit(None).cast("string").alias("triage_action"),
         F.lit(run_id).alias("run_id"))
 
 

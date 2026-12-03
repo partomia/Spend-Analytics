@@ -242,7 +242,7 @@ only, misses included, and the generator is never tuned to make a model pass.
     scoring, match or recon module that names them, or imports a reader directly or through
     other repo modules, fails `tests/subledger/test_truth_isolation.py`; a planted violation
     shows the checker works.
-21. **`atm_id` comes from `bronze.atm_txn`** (ruled in R7, Decision 26). Silver `spend_event`
+21. **`atm_id` comes from `bronze.atm_txn`** (ruled in R7, Decision 26; closed, R23–R29 review). Silver `spend_event`
     has no `atm_id`, but off-us routing (Decision 10), ATM fees and ATM cash legs need it.
 22. **Deposit calibration: mean-reverting credits.** Spend's events are debits only, so
     `generate_legs` invents the inflows. Opening balance = `opening_months_of_spend` (2.5) ×
@@ -441,3 +441,92 @@ only, misses included, and the generator is never tuned to make a model pass.
     the run's as_of are never dropped. DAG: generate_legs → generate_settlement →
     generate_ops_actions → build_journal → build_balances → gl_rollup → reconcile_rules →
     match_candidates → dq → evaluation.
+43. **Aged suspense (R28).** generate_ops_actions resolves the items in 2900 by break type, all
+    dated from the transfer and keyed per item (prefix-stable), parameters in config `ops`:
+    - from `suspense_review_days` (60, plus a keyed lag of `suspense_review_lag_days`) after
+      the transfer: a missing-in-settlement item gets CLAIM_RAISED, then after
+      `claim_outcome_days` CLAIM_RECOVERED (`claim_recovered_share`, contra 1100: the network
+      pays into the settlement account) or CLAIM_WRITE_OFF (5300); a timed-out reversal (the
+      ledger credited the customer, NPCI never reversed) gets RECOVERY (contra 1100); a deemed
+      reversal (NPCI reversed, the ledger never did) gets CUSTOMER_CREDIT (contra the
+      customer's deposit account: party customer, the original event's account from the pinned
+      spend_event); any other item with |amount| <= `writeoff_threshold` gets SUSPENSE_WRITE_OFF
+      (5300);
+    - everything else gets ESCALATE (no journal) at `escalate_days` (90) after the transfer: it
+      stays in 2900 and break_queue carries `escalated_on`.
+    Each resolution journal is CR 2900 c / DR contra c (c = the item's balance in 2900, a
+    negative c flips the sides), ext_ref = the transferred item's id. A resolution names the
+    suspense item it clears (the item or line; for a partial-settlement adjustment, the team's
+    own journal line). In recon a resolved SUSPENSE item leaves break_queue (it already netted to
+    zero on the clearing GL). The suspense check groups the 2900 lines by the item they belong
+    to (ext_ref) and ages them from the item's first 2900 line, so a resolved item nets to zero
+    in its bucket. The evaluation report breaks the 2900 items down by break type and age.
+44. **Match model (R23).** `subledger/features.py` builds point-in-time candidates and features:
+    - A break item is a clearing item (a ledger item on a clearing GL that is not the team's
+      own line, or a settlement line) whose break date (ledger: expected settlement; line: its
+      settle_date) passes without a rule match dated on or before it. Its scoring date = its
+      break date.
+    - The candidate pool on day d: items of the other side available by d (ledger posting_date,
+      line settle_date <= d), not rule-matched by d (matched_on <= d in recon_match_exact or
+      the latest recon_match), not taken by a team action dated before d, and within
+      `model.pool_horizon_days` (30) of its txn date. Blocking, ranking and features are
+      match_candidates' (same GL and sign, window, amount bucket, reference or batch; the shared
+      helpers moved to features.py); plus the candidate's rank and the break's candidate count,
+      the days the candidate has been open, the amount's size, and R3's suggestion as a flag
+      (key equal, unique both ways among the day's break candidates), never an override. Nothing
+      dated after d is read: tests/subledger/test_jobs.py::test_point_in_time alters, then
+      removes, every ledger, settlement, team and rule-match row dated after the scoring date
+      and requires the same candidates and features (and checks the alteration does reach later
+      breaks).
+    - `subledger/labels.py`: positive = a CONFIRM_MATCH pair; negative = a REJECT_CANDIDATE pair,
+      or another candidate of an item (on either side) the team confirmed with a different
+      counterpart; everything else unlabelled and excluded.
+    - `subledger/match_model.py`: consecutive windows of scoring date: train, validate, test
+      (`model.split`, by labelled-pair count; the test window starts early enough for
+      `gate.min_test_positives` positives). HistGradientBoostingClassifier; threshold = the
+      lowest score whose validation precision against ops labels is >= `model.ops_precision_min`
+      (0.997). Model matches: day by day, best score first, a pair at or above the threshold is
+      kept when its break, ledger item and line are all still free (one-to-one; a greedy form
+      of mutual best).
+    - Jobs: cai/subledger/jobs/feature_engineering.py, train_models.py, evaluate_models.py
+      (gate; the only CAI job that reads break_truth), score_breaks.py (applies the champion
+      to the as_of queue: R25, R26).
+45. **Gate (R24).** `subledger/gate.py` (the PASS/FAIL line format of spend/gate.py), KPIs from
+    `subledger/evaluation.model_kpis` on the test window: model precision vs truth >=
+    `gate.auto_match_precision_min` (0.995) with the Wilson 95% lower bound and the false
+    matches; rules (R1–R4 pairs matched in the window) plus model precision >=
+    `gate.combined_precision_min` (0.995); automation share (the team's CONFIRM_MATCH pairs
+    dated in the window that the model matched on an earlier break date) > 0 and the median days
+    saved (action_date - break date) > 0; the test window has >= `gate.min_test_positives`
+    (1,000) ops positives, else it is widened before gating (still short: FAIL); the run's
+    feature_hash equals the code's. Reported (INFO): triage macro F1, candidate coverage, recall
+    per break type and file, precision vs ops labels on validate and test. A FAIL registers
+    nothing: the previous champion stays.
+46. **Matched with exception (R25).** score_breaks writes clean model matches as tier MODEL in
+    recon_match (the as_of snapshot) and drops their items from break_queue; a model match whose
+    amount difference exceeds `recon.amount_tolerance` stays in break_queue with status APPROVAL,
+    the counterpart, the score and a proposed adjustment (proposed_gl 5200 if the difference is a
+    charge, 4400 if income, by R19's sign rule; proposed_amount). Both sides of the pair carry it.
+    Nothing is posted. Check 5 holds: APPROVAL items are open items. reconcile_rules rebuilds the
+    as_of snapshot without MODEL rows, so score_breaks runs after it each day; the breaks left
+    at least `triage.after_days` old get `triage_action`.
+47. **Break triage (R26).** `subledger/triage.py`, rules on observable data on the triage date
+    (break date + `triage.after_days`): a candidate scoring >= `triage.match_score` → MATCH;
+    else |amount| <= writeoff_threshold → WRITE_OFF; a ledger item → CLAIM (missing in
+    settlement; a timed-out reversal's recovery is a claim on the network); a settlement
+    reversal line → CUSTOMER_CREDIT; another settlement line → ESCALATE. The truth label
+    (evaluation only) maps the break types the same way (linkable types → MATCH). Macro F1 vs
+    truth on the test window; a classifier on ops_resolution only if < `gate.triage_macro_f1_min`.
+48. **Tracking and registry (R27).** MLflow, local file store `mlruns/subledger` (gitignored;
+    MLflow 3's file store refuses a run path with a folder named `artifacts` above it)
+    (mlflow-skinny installed in the local venv only; CAI has mlflow pre-installed, so
+    requirements.txt is unchanged and the tests skip what needs mlflow when it is absent),
+    experiment `subledger`; params, KPIs, gate detail and the sklearn model. Registry: the MLflow
+    model registry on the same file store, model `subledger-match`; a PASS registers a version
+    and the highest version is the champion. subl_gold.subl_model_run: one row per gate run,
+    with the registry versions, the test window and its KPIs (additive columns).
+49. **Endpoint (R29).** cai/subledger/model/predict.py → `subledger/scoring.py`: `match`,
+    `classify_break`, `explain_balance` over a context (the champion model and the as_of
+    tables). Local contract: cai/subledger/model/test_endpoint.py --local, and a pytest over
+    the synthetic world (test_jobs.py::test_model_gate_and_scorer). Local stages:
+    scripts/run_subl_local.py features train gate score (after recon, before dq).

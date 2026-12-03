@@ -194,6 +194,12 @@ ops:
   writeoff_threshold: 200.0         # single-sided breaks up to this amount (rupees) are written off
   error_rate: 0.005                 # confirmations of a wrong pair (labels are not the truth)
   reject_share: 0.3                 # confirmed breaks whose team also rejected a neighbouring candidate
+  # aged suspense (R28), days after the transfer to 2900
+  suspense_review_days: 60          # claims, recoveries, customer credits and small write-offs from here
+  suspense_review_lag_days: 10      # plus a keyed lag up to this (skewed short)
+  claim_outcome_days: "5-15"        # a claim's outcome this long after it is raised
+  claim_recovered_share: 0.7        # claims the network pays; the rest are written off (5300)
+  escalate_days: 90                 # what is left is escalated here and stays in 2900
 
 dq:
   amount_tolerance: 0.005           # rupees; journal balance, tie-outs, residuals
@@ -209,8 +215,16 @@ gate:
   anomaly_k: 100
   anomaly_precision_at_k_min: 0.5   # provisional until Phase 7 measures it
   wape_ratio_max: 0.9               # cash forecast WAPE / seasonal-naive WAPE, as in Spend
+  combined_precision_min: 0.995     # rules + model matches of the test window, vs break_truth (R24)
+  min_test_positives: 1000          # ops-confirmed pairs in the test window; fewer: widen it (R24)
 
 model:
+  # match model (R23, Decision 44): point-in-time breaks, labels from ops_resolution
+  split: [0.6, 0.2, 0.2]            # train / validate / test: consecutive break-date windows, by labelled pairs
+  ops_precision_min: 0.997          # the threshold: lowest score with validation precision vs ops labels >= this
+  pool_horizon_days: 30             # an open item is a candidate up to this many days after its txn date
+  max_iter: 300                     # HistGradientBoostingClassifier
+  learning_rate: 0.1
   forecaster: amazon/chronos-2
   device: ""
   local_dir: ""
@@ -220,8 +234,14 @@ endpoint:
   access_key: ""
   api_key: ""
 
+# rule triage of open breaks (R26, Decision 47)
+triage:
+  after_days: 3                     # a break is triaged this many days after its break date
+  match_score: 0.5                  # a candidate scoring at least this: MATCH
+
 tracking:
   experiment: subledger
+  uri: mlruns/subledger             # local MLflow file store (R27; not under artifacts/: MLflow 3 rejects a run path with an "artifacts" folder); SUBL_TRACKING_URI
   enabled: true
 
 registry:

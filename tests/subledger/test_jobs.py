@@ -4,7 +4,8 @@ candidates. Every hard check passes
 (overdraft incidence aside: five accounts are no sample), every rule shape and break type is
 exercised (the break rates are raised for this module), branches follow Decision 29, tampering is
 caught, the evaluation report has its four sections, a later as_of leaves the earlier rows
-unchanged and the same as_of gives the same recon snapshot."""
+unchanged and the same as_of gives the same recon snapshot. Phase 5: the match model's features are
+point in time, and the model, gate, scoring and the three scorer actions run on the world."""
 
 import random
 from datetime import date, datetime, timedelta
@@ -12,7 +13,8 @@ from datetime import date, datetime, timedelta
 import pytest
 from pyspark.sql import functions as F
 
-from subledger import balances, checks, config, evaluation, keyed, recon, sources
+from subledger import (balances, checks, config, evaluation, features, gate, keyed, labels, match_model, recon,
+                       scoring, sources, triage)
 from tests.conftest import ROOT, _load
 
 START = date(2025, 4, 1)
@@ -142,7 +144,7 @@ def _run(spark, jobs, world, as_of):
     frames["generated_leg"] = frames["generated_leg"].unionByName(settled.pop("generated_leg")).localCheckpoint()
     frames.update(settled)
     worked = {k: v.localCheckpoint() for k, v in ops.build(frames["break_truth"], frames["settlement_line"], as_of,
-                                                            run_id).items()}
+                                                            run_id, world["spend_event"]).items()}
     frames["generated_leg"] = frames["generated_leg"].unionByName(worked.pop("generated_leg")).localCheckpoint()
     frames.update(worked)
     lines = journal.build(spark, world, as_of, run_id, frames["card_account"], frames["onus_vpa_account"],
@@ -397,13 +399,23 @@ def test_reconciliation_team(run_full):
     booked = lines.where("event_type LIKE 'OPS_%'").select("journal_id").distinct()
     assert journals.count() and journals.exceptAll(booked).count() == 0
     assert legs.where("leg_type LIKE 'OPS_%' AND clearing_gl IS NULL").count() == 0
+    resolve = [f"OPS_{a}" for a in recon.OPS_RESOLVE]
     ops_lines = lines.where("event_type LIKE 'OPS_%' AND line_no = 1")
-    assert ops_lines.where(~F.col("gl_code").isin(*recon.CLEARING)).count() == 0
+    assert ops_lines.where(~F.col("event_type").isin(*resolve) & ~F.col("gl_code").isin(*recon.CLEARING)).count() == 0
+    # an R28 resolution clears 2900 on its first line
+    assert ops_lines.where(F.col("event_type").isin(*resolve) & (F.col("gl_code") != "2900")).count() == 0
     # an aged item moves to 2900 with its item-level reference; break_queue holds it as SUSPENSE
     aged = ops.where("action_type = 'AGED_TRANSFER'")
     assert aged.where("datediff(action_date, opened_on) < 30").count() == 0
     bq = frames["break_queue"].where("status = 'SUSPENSE'")
     assert bq.count() and bq.where("transferred_on IS NULL OR suspense_amount IS NULL").count() == 0
+    # R28: aged suspense is resolved through the posting rules (CR 2900), or escalated with a date
+    res = ops.where(F.col("action_type").isin(*recon.OPS_RESOLVE))
+    assert res.count() and res.where("leg_id IS NULL").count() == 0
+    res_lines = lines.where(F.col("event_type").isin(*[f"OPS_{a}" for a in recon.OPS_RESOLVE]))
+    assert res_lines.where("gl_code = '2900'").count() == res.count()
+    assert ops.where("action_type = 'ESCALATE' AND leg_id IS NOT NULL").count() == 0
+    assert bq.where("escalated_on IS NOT NULL AND escalated_on > as_of").count() == 0
 
 
 def test_evaluation_report(run_full):
@@ -411,7 +423,7 @@ def test_evaluation_report(run_full):
     f = {"truth": frames["break_truth"], "journal_line": lines, "settlement_line": frames["settlement_line"],
          "recon_match": frames["recon_match"], "recon_match_exact": frames["recon_match_exact"],
          "break_queue": frames["break_queue"],
-         "match_candidate": frames["match_candidate"]}
+         "match_candidate": frames["match_candidate"], "ops_resolution": frames["ops_resolution"]}
     rep = evaluation.evaluate(f, AS_OF)
     assert {"1_close_rate", "2_precision", "3_recall", "4_candidate_coverage", "close_rate_guard"} <= set(rep)
     one = rep["1_close_rate"]
@@ -435,3 +447,144 @@ def test_same_as_of_gives_the_same_recon_snapshot(jobs, run_full):
 def test_as_of_before_the_calibration_window_is_refused(spark, jobs, world):
     with pytest.raises(SystemExit, match="calibration_days"):
         jobs[0].build(spark, world, START + timedelta(days=10), "t")
+
+
+# Phase 5: the match model (R23-R29)
+
+def _model_inputs(frames, lines):
+    return lines, frames["settlement_line"], frames["recon_match_exact"].unionByName(
+        frames["recon_match"].drop("as_of")), frames["ops_resolution"]
+
+
+def _cols(df):
+    return df.select("pair_id", "break_side", "item_id", "l_id", "stl_line_id", "score_date", *features.FEATURES)
+
+
+def test_point_in_time(run_full):
+    """R23: a break scored on day D gets the same candidates and features whether the data dated
+    after D is there, altered, or gone: no feature reads settlement, ledger or team rows (or rule
+    matches) dated after the scoring date."""
+    frames, lines, _ = run_full
+    jl, sl, rm, ops = _model_inputs(frames, lines)
+    full = _cols(features.build(jl, sl, rm, ops, AS_OF)[0]).localCheckpoint()
+    days = (full.where((F.col("score_date") > F.lit(START + timedelta(days=45))) & (F.col("score_date") < F.lit(EARLIER)))
+            .groupBy("score_date").count().orderBy(F.col("count").desc(), "score_date").limit(2).collect())
+    assert days, "no breaks to score"
+    for d in [r[0] for r in days]:
+        after = lambda col: F.col(col) > F.lit(d)  # noqa: E731
+        # altered: every row dated after D changes its amount, reference, dates and ids
+        sl_x = sl.withColumn("amount", F.when(after("settle_date"), F.col("amount") * 3 + 7).otherwise(F.col("amount")))
+        sl_x = sl_x.withColumn("ext_ref", F.when(after("settle_date"), F.reverse("ext_ref")).otherwise(F.col("ext_ref")))
+        sl_x = sl_x.withColumn("txn_date", F.when(after("settle_date"), F.date_sub("txn_date", 2)).otherwise(F.col("txn_date")))
+        jl_x = jl.withColumn("ext_ref", F.when(after("posting_date"), F.lit("X")).otherwise(F.col("ext_ref")))
+        ops_x = (ops.withColumn("journal_id", F.when(after("action_date"), F.concat(F.lit("X"), "journal_id"))
+                                .otherwise(F.col("journal_id")))
+                 .withColumn("stl_line_id", F.when(after("action_date"), F.lit(None)).otherwise(F.col("stl_line_id"))))
+        rm_x = rm.withColumn("stl_line_id", F.when(after("matched_on"), F.lit(None)).otherwise(F.col("stl_line_id")))
+        altered = _cols(features.build(jl_x, sl_x, rm_x, ops_x, AS_OF)[0])
+        # gone: the data as it stood on D
+        gone = _cols(features.build(jl.where(~after("posting_date")), sl.where(~after("settle_date")),
+                                    rm.where(~after("matched_on")), ops.where(~after("action_date")), d)[0])
+        base = full.where(F.col("score_date") == F.lit(d))
+        n = base.count()
+        assert n > 0
+        for name, other in (("altered", altered), ("gone", gone)):
+            o = other.where(F.col("score_date") == F.lit(d))
+            assert base.exceptAll(o).count() == 0 and o.exceptAll(base).count() == 0, (d, name)
+        # the alteration is real: later breaks do see it
+        later = full.where(F.col("score_date") > F.lit(d) + timedelta(days=3))
+        assert later.exceptAll(altered.where(F.col("score_date") > F.lit(d) + timedelta(days=3))).count() > 0
+
+
+@pytest.fixture(scope="module")
+def model_run(run_full):
+    frames, lines, _ = run_full
+    jl, sl, rm, ops = _model_inputs(frames, lines)
+    cands, brk = features.build(jl, sl, rm, ops, AS_OF)
+    pdf = labels.attach(cands, ops).toPandas()
+    return pdf, brk.toPandas()
+
+
+def test_labels_come_from_the_team_only(model_run, run_full):
+    pdf, _ = model_run
+    frames, _, _ = run_full
+    assert set(pdf["label"].dropna().unique()) <= {0, 1} and (pdf["label"] == 1).sum() > 0
+    conf = frames["ops_resolution"].where("action_type = 'CONFIRM_MATCH' AND journal_id IS NOT NULL").select(
+        F.concat_ws("#", "journal_id", F.col("line_no").cast("string")).alias("l_id"), "stl_line_id").toPandas()
+    pos = set(zip(pdf.loc[pdf["label"] == 1, "l_id"], pdf.loc[pdf["label"] == 1, "stl_line_id"]))
+    assert pos <= set(zip(conf["l_id"], conf["stl_line_id"]))
+    # a candidate of an item the team matched elsewhere is a negative
+    conf_l = set(conf["l_id"])
+    other = pdf[pdf["l_id"].isin(conf_l) & ~pd_pairs(pdf).isin(set(zip(conf["l_id"], conf["stl_line_id"])))]
+    assert (other["label"] == 0).all()
+
+
+def pd_pairs(df):
+    import pandas as pd
+    return pd.Series(list(zip(df["l_id"], df["stl_line_id"])), index=df.index)
+
+
+def test_model_gate_and_scorer(spark, world, run_full, model_run, tmp_path):
+    """The model trains on the team's labels, the gate scores it against the truth in spend.gate's
+    form, score_breaks' logic and the three scorer actions answer on the world (R24-R26, R29)."""
+    import pickle
+
+    import numpy as np
+    pdf, brk = model_run
+    frames, lines, _ = run_full
+    pdf["score_date"] = pdf["score_date"].astype("datetime64[ns]").dt.date
+    brk["score_date"] = brk["score_date"].astype("datetime64[ns]").dt.date
+    clf = match_model.train(pdf)
+    pdf["score"] = match_model.score(clf, pdf)
+    lab = pdf[pdf["label"].notna()]
+    thr = match_model.threshold(lab["score"].to_numpy(), lab["label"].to_numpy())
+    thr = min(thr, 0.5)
+    dec = match_model.decide(pdf, pdf["score"].to_numpy(), thr)
+    assert len(dec) and dec["l_id"].is_unique and dec["stl_line_id"].is_unique
+    tb = brk[brk["open_at_triage"].astype("boolean").fillna(False).astype(bool)].copy()
+    tb["triage_action"] = triage.classify_frame(tb, pdf.groupby(["break_side", "item_id"])["score"].max()).to_numpy()
+    assert set(tb["triage_action"]) <= set(triage.ACTIONS)
+
+    f = {"truth": frames["break_truth"], "journal_line": lines, "settlement_line": frames["settlement_line"],
+         "recon_match": frames["recon_match"], "recon_match_exact": frames["recon_match_exact"],
+         "break_queue": frames["break_queue"], "match_candidate": frames["match_candidate"],
+         "ops_resolution": frames["ops_resolution"]}
+    import unittest.mock as mock
+    with mock.patch.object(evaluation, "frames", lambda spark_, as_of: f):
+        k = evaluation.model_kpis(spark, AS_OF, (START, AS_OF), dec, pdf, brk, tb)
+    assert k["model_matches"] == len(dec) and 0 <= k["model_precision"] <= 1
+    assert k["model_precision_wilson_lb"] <= k["model_precision"]
+    assert k["manual_confirmations"] > 0 and k["triage_macro_f1"] is not None
+    assert set(k["recall_by_break_type"]) and 0 <= k["candidate_coverage"] <= 1
+    k.update(test_positives=int((pdf["label"] == 1).sum()), feature_hash=features.feature_hash())
+    passed, lines_ = gate.evaluate(k, config.settings()["gate"], features.feature_hash())
+    assert all(x.startswith(("PASS ", "FAIL ", "INFO ")) for x in lines_) and isinstance(passed, bool)
+
+    # the scorer on the world (a bundle stands in for the registry)
+    bundle = tmp_path / "model.pkl"
+    with open(bundle, "wb") as fh:
+        pickle.dump({"model": clf, "threshold": thr, "feature_hash": features.feature_hash()}, fh)
+    jl, sl, rm, ops = _model_inputs(frames, lines)
+    tables = {**frames, "journal_line": lines, "rule_matches": rm, "spend_event": world["spend_event"]}
+    ctx = scoring.load_context(spark, AS_OF, bundle)
+    ctx.frames = tables
+    clean = {f_: 0 for f_ in features.FEATURES} | {"same_ref_norm": 1, "ref_jaro_winkler": 1.0, "r3_suggested": 1,
+                                                   "candidate_rank": 1, "n_candidates": 1}
+    r = scoring.score({"action": "match", "pair": clean}, ctx)
+    assert {"score", "threshold", "decision"} <= set(r) and r["decision"] in ("MATCH", "NO_MATCH")
+    r = scoring.score({"action": "match", "pair": {**clean, "amount_diff": 12.5}}, ctx)
+    if r["decision"] == "MATCH_WITH_EXCEPTION":
+        assert r["proposed_gl"] == "5200" and r["proposed_amount"] == 12.5
+    item = frames["break_queue"].where("status = 'BREAK'").orderBy(F.col("age_days").desc(), "item_id").first()
+    r = scoring.score({"action": "match", "item_id": item["item_id"], "item_side": item["item_side"], "k": 3}, ctx)
+    assert "error" not in r and len(r["candidates"]) <= 3
+    assert all(c["decision"] in ("MATCH", "NO_MATCH", "MATCH_WITH_EXCEPTION") for c in r["candidates"])
+    r = scoring.score({"action": "classify_break", "item_id": item["item_id"], "item_side": item["item_side"]}, ctx)
+    assert r["triage_action"] in triage.ACTIONS and r["suggested_action"]
+    acct = lines.where("account_id IS NOT NULL AND event_type LIKE 'OPS_%'").orderBy("posting_date", "account_id").first() \
+        or lines.where("account_id IS NOT NULL").orderBy("posting_date", "account_id").first()
+    r = scoring.score({"action": "explain_balance", "account_id": acct["account_id"],
+                       "date": str(acct["posting_date"])}, ctx)
+    assert r["ties"] and len(r["journal_lines"]) + len(r["ops_adjustments"]) > 0
+    assert np.isclose(r["opening_balance"] + r["movement_cr_minus_dr"], r["closing_balance"], atol=0.01)
+    assert "error" in scoring.score({"action": "nope"}, ctx)

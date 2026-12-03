@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import argparse
 import logging
-import math
 import sys
 from datetime import date
 from pathlib import Path
@@ -33,11 +32,10 @@ ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import pandas as pd  # noqa: E402
 from pyspark.sql import DataFrame, SparkSession, Window  # noqa: E402
 from pyspark.sql import functions as F  # noqa: E402
 
-from subledger import config, recon, spark_io  # noqa: E402
+from subledger import config, features, recon, spark_io  # noqa: E402
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -53,15 +51,8 @@ def parse_args(argv=None) -> argparse.Namespace:
     return args
 
 
-@F.pandas_udf("double")
-def _jaro_winkler(a: pd.Series, b: pd.Series) -> pd.Series:
-    from subledger.recon import jaro_winkler
-    return pd.Series([jaro_winkler(x, y) for x, y in zip(a, b)], dtype="float64")
-
-
-def _bucket(amount: F.Column) -> F.Column:
-    base = math.log(float(config.settings()["recon"]["candidate_amount_base"]))
-    return F.floor(F.log(F.greatest(F.abs(amount), F.lit(0.01))) / base).cast("int")
+_jaro_winkler = features.jaro_winkler_udf
+_bucket = features.bucket
 
 
 def _clean_ref(col: str) -> F.Column:

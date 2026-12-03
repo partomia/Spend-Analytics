@@ -156,17 +156,22 @@ def clearing_check(tb: DataFrame, recon_match: DataFrame, break_queue: DataFrame
 
 
 def suspense_check(jl: DataFrame, tb: DataFrame, break_queue: DataFrame, as_of: date) -> tuple[dict, list[Spec]]:
-    """R21: the 2900 lines of the reconciliation team's journals = the SUSPENSE items of break_queue,
-    per suspense age bucket (days since the transfer), and the 2900 trial balance at as_of = their
+    """R21, R28: the 2900 lines of the reconciliation team's journals = the SUSPENSE items of
+    break_queue, per suspense age bucket (days since the transfer; a resolved item's lines net to
+    zero), and the 2900 trial balance at as_of = their
     total. The two sides come from generated_leg via journal_line and from ops_resolution via the
     recon."""
     tol = _tol()
     gl = recon.SUSPENSE_GL
     zero = F.lit(0).cast("decimal(18,2)")
     names = [b[0] for b in recon.buckets("suspense_buckets")]
-    lines = (jl.where((F.col("gl_code") == gl) & F.col("event_type").startswith(recon.OPS_PREFIX))
-             .groupBy(recon.bucket_of(F.datediff(F.lit(as_of), "posting_date"), "suspense_buckets").alias("bucket"))
-             .agg(F.sum(F.col("dr_amount") - F.col("cr_amount")).alias("gl")))
+    # a resolution (R28) clears its item's transfer: the lines of one item (ext_ref) age from its first
+    ops = jl.where((F.col("gl_code") == gl) & F.col("event_type").startswith(recon.OPS_PREFIX)
+                   & (F.col("posting_date") <= F.lit(as_of)))
+    per_item = ops.groupBy("ext_ref").agg(F.min("posting_date").alias("_first"),
+                                          F.sum(F.col("dr_amount") - F.col("cr_amount")).alias("_bal"))
+    lines = (per_item.groupBy(recon.bucket_of(F.datediff(F.lit(as_of), "_first"), "suspense_buckets").alias("bucket"))
+             .agg(F.sum("_bal").alias("gl")))
     items = (break_queue.where((F.col("as_of") == F.lit(as_of)) & (F.col("status") == "SUSPENSE"))
              .groupBy(F.col("ageing_bucket").alias("bucket")).agg(F.sum("suspense_amount").alias("items")))
     spark = jl.sparkSession

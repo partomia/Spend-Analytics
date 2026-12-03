@@ -12,7 +12,12 @@ expected settlement) after a lag of config ops.lag_days for its type:
   - single-sided (missing in settlement or ledger, the duplicate copy the rules leave open, deemed
     and timeout reversals): written off up to ops.writeoff_threshold (5300), else a chargeback
     request (card) or retrieval request;
-  - unresolved after ops.aged_transfer_days: an aged-item transfer per item, clearing GL to 2900.
+  - unresolved after ops.aged_transfer_days: an aged-item transfer per item, clearing GL to 2900;
+  - in 2900 (R28, Decision 43), from ops.suspense_review_days after the transfer: missing in
+    settlement → CLAIM_RAISED, then CLAIM_RECOVERED (1100) or CLAIM_WRITE_OFF (5300); a timed-out
+    reversal → RECOVERY (1100); a deemed reversal → CUSTOMER_CREDIT (the original event's deposit
+    account); any other item up to ops.writeoff_threshold → SUSPENSE_WRITE_OFF (5300); the rest
+    ESCALATE at ops.escalate_days, staying in 2900.
 ops.error_rate of the amount-mismatch and reference-noise confirmations pair the wrong line (the
 line of another break of the same GL and opened date). Timing breaks, chargebacks and
 two-sided reversals close by the later file and are not worked.
@@ -24,7 +29,7 @@ normal posting rules). It reads the answer key, so it is generator output like t
 and the keyed draws, and is dated on or after the break opened, so adding days changes no earlier
 row (prefix-stable on action_date).
 
-Reads:   <prefix>_subl_ref.break_truth, <prefix>_subl_silver.settlement_line
+Reads:   <prefix>_subl_ref.break_truth, <prefix>_subl_silver.settlement_line, the pinned spend_event
 Writes:  <prefix>_subl_gold.ops_resolution, <prefix>_subl_bronze.generated_leg (OPS_*)
 
 Usage:
@@ -204,29 +209,88 @@ def open_copy(truth: DataFrame, sl: DataFrame) -> DataFrame:
     return truth.where(F.col("break_type") != "DUPLICATE").unionByName(dup)
 
 
-def build(truth: DataFrame, sl: DataFrame, as_of: date, run_id: str) -> dict[str, DataFrame]:
-    truth = truth.where(F.col("known_on") <= F.lit(as_of))
-    sl = sl.where(F.col("settle_date") <= F.lit(as_of))
-    d = decisions(units(open_copy(truth, sl), sl)).where(F.col("action_date") <= F.lit(as_of))
+def _ids(d: DataFrame) -> DataFrame:
     group = F.sha2(F.concat_ws("|", F.lit("ops"), "unit"), 256).substr(1, 20)
     action_id = F.sha2(F.concat_ws("|", "unit", "action_type", F.coalesce("item_id", F.lit("-")),
                                    F.coalesce("stl_line_id", F.lit("-"))), 256).substr(1, 24)
-    d = (d.withColumn("action_id", action_id).withColumn("action_group_id", group)
-         .withColumn("leg_id", F.when(F.col("leg_type").isNotNull(), F.concat(F.lit("OPS|"), "action_id")))
-         .cache())
+    return (d.withColumn("action_id", action_id).withColumn("action_group_id", group)
+            .withColumn("leg_id", F.when(F.col("leg_type").isNotNull(), F.concat(F.lit("OPS|"), "action_id"))))
+
+
+def resolutions(d: DataFrame, events: DataFrame) -> DataFrame:
+    """R28: the items in 2900 (aged transfers, and the team's partial-settlement adjustment lines)
+    resolved by break type from suspense_review_days after the transfer, the rest escalated at
+    escalate_days. amount = the item's balance in 2900 (the transfer's)."""
+    ops = config.settings()["ops"]
+    threshold = float(ops["writeoff_threshold"])
+    review, lag, esc = int(ops["suspense_review_days"]), int(ops["suspense_review_lag_days"]), int(ops["escalate_days"])
+    lo, _, hi = str(ops["claim_outcome_days"]).partition("-")
+    lo, hi = int(lo), int(hi)
+    keep = ["unit", "opened_on", "gl_code", "amount", "reason", "ext", F.col("action_date").alias("transfer_date")]
+    sus = (d.where(F.col("action_type") == "AGED_TRANSFER").select(*keep, "item_id", "stl_line_id")
+           .unionByName(d.where((F.col("action_type") == "ADJUSTMENT") & (F.col("contra_gl") == recon.SUSPENSE_GL))
+                        .select(*keep, F.concat(F.lit("P|"), "leg_id", F.lit("#1")).alias("item_id"),
+                                F.lit(None).cast("string").alias("stl_line_id")))
+           .withColumn("ref", F.coalesce("item_id", "stl_line_id")))
+    sid = F.regexp_extract("unit", r"^REVERSAL\|(.*)$", 1)
+    sus = (sus.withColumn("_sid", sid)
+           .join(events.select(F.col("event_id").alias("_sid"), "account_id", "cif"), "_sid", "left").drop("_sid"))
+    reviewed = F.date_add("transfer_date", (F.lit(review) + F.floor(F.pow(_u("review", "ref"), 2) * (lag + 1)))
+                          .cast("int"))
+    sus = (sus.withColumn("review_date", reviewed)
+           .withColumn("outcome_date", F.date_add("review_date", (F.lit(lo) + F.floor(_u("outcome", "ref")
+                                                                                     * (hi - lo + 1))).cast("int")))
+           .withColumn("recovered", _u("claim", "ref") < float(ops["claim_recovered_share"])))
+    r = F.col("reason")
+    mis, timeout = r == "MISSING_IN_SETTLEMENT", r == "REVERSAL/timeout"
+    deemed = (r == "REVERSAL/deemed") & F.col("account_id").isNotNull()
+    small = ~mis & ~timeout & ~deemed & (F.abs("amount") <= F.lit(threshold))
+    rest = ~mis & ~timeout & ~deemed & ~small
+    null_s = F.lit(None).cast("string")
+
+    def rows(df, date_col, action_type, leg=None, contra=None, party=False):
+        return df.select("unit", "opened_on", F.col(date_col).alias("action_date"), F.lit(action_type)
+                         .alias("action_type"), "reason", "item_id", "stl_line_id", "gl_code",
+                         (F.col("amount") if leg else F.lit(None)).cast(DEC).alias("amount"),
+                         F.lit(contra).cast("string").alias("contra_gl"), F.lit(leg).cast("string").alias("leg_type"),
+                         (F.col("account_id") if party else null_s).alias("account_id"),
+                         (F.col("cif") if party else null_s).alias("cif"), "ext")
+
+    return reduce(DataFrame.unionByName, [
+        rows(sus.where(mis), "review_date", "CLAIM_RAISED"),
+        rows(sus.where(mis & F.col("recovered")), "outcome_date", "CLAIM_RECOVERED", "OPS_CLAIM_RECOVERED", "1100"),
+        rows(sus.where(mis & ~F.col("recovered")), "outcome_date", "CLAIM_WRITE_OFF", "OPS_CLAIM_WRITE_OFF", "5300"),
+        rows(sus.where(timeout), "review_date", "RECOVERY", "OPS_RECOVERY", "1100"),
+        rows(sus.where(deemed), "review_date", "CUSTOMER_CREDIT", "OPS_CUSTOMER_CREDIT", "DEPOSIT", party=True),
+        rows(sus.where(small), "review_date", "SUSPENSE_WRITE_OFF", "OPS_SUSPENSE_WRITE_OFF", "5300"),
+        rows(sus.where(rest).withColumn("esc_date", F.date_add("transfer_date", esc)), "esc_date", "ESCALATE"),
+    ])
+
+
+def build(truth: DataFrame, sl: DataFrame, as_of: date, run_id: str,
+          events: DataFrame | None = None) -> dict[str, DataFrame]:
+    """events: the pinned spend_event (event_id, account_id, cif): a deemed reversal's customer."""
+    truth = truth.where(F.col("known_on") <= F.lit(as_of))
+    sl = sl.where(F.col("settle_date") <= F.lit(as_of))
+    null_s = F.lit(None).cast("string")
+    d = _ids(decisions(units(open_copy(truth, sl), sl)).withColumn("account_id", null_s).withColumn("cif", null_s)
+             .withColumn("ext", F.coalesce("item_id", "stl_line_id")))
+    if events is None:
+        events = truth.sparkSession.createDataFrame([], "event_id string, account_id string, cif string")
+    d = d.unionByName(_ids(resolutions(d, events)))
+    d = d.where(F.col("action_date") <= F.lit(as_of)).cache()
     res = d.select(
         "action_id", "action_group_id", "action_date", "action_type", "reason",
         F.regexp_extract("item_id", r"^(.*)#\d+$", 1).alias("journal_id"),
         F.regexp_extract("item_id", r"#(\d+)$", 1).cast("int").alias("line_no"),
         "stl_line_id", "gl_code", "amount", "leg_id", "contra_gl", "opened_on", F.lit(run_id).alias("run_id"))
     res = res.withColumn("journal_id", F.when(F.col("journal_id") != "", F.col("journal_id")))
-    null_s = F.lit(None).cast("string")
     legs = d.where(F.col("leg_id").isNotNull()).select(
-        "leg_id", "leg_type", null_s.alias("account_id"), null_s.alias("card_account_id"), null_s.alias("cif"),
+        "leg_id", "leg_type", "account_id", null_s.alias("card_account_id"), "cif",
         F.col("action_date").alias("value_date"),
         (F.col("action_date").cast("timestamp") + F.expr("INTERVAL 18 HOURS")).alias("txn_ts"),
         F.col("amount").cast(DEC).alias("amount"), F.lit(None).cast(DEC).alias("gst"),
-        F.coalesce("item_id", "stl_line_id").alias("ext_ref"), null_s.alias("counterparty"), null_s.alias("atm_id"),
+        F.col("ext").alias("ext_ref"), null_s.alias("counterparty"), null_s.alias("atm_id"),
         null_s.alias("network"), null_s.alias("source_event_id"), null_s.alias("branch_code"),
         null_s.alias("orig_event_id"), F.col("gl_code").alias("clearing_gl"), F.lit(run_id).alias("run_id"))
     return {"ops_resolution": res, "generated_leg": legs}
@@ -235,7 +299,9 @@ def build(truth: DataFrame, sl: DataFrame, as_of: date, run_id: str) -> dict[str
 def run(spark: SparkSession, as_of: date | None, run_id: str | None) -> dict:
     as_of, run_id = spark_io.resolve_run(spark, as_of, run_id)
     t = config.table
-    frames = build(spark.table(t("break_truth")), spark.table(t("settlement_line")), as_of, run_id)
+    events = spark_io.read_sources(spark, spark_io.read_pins(spark, run_id))["spend_event"]
+    frames = build(spark.table(t("break_truth")), spark.table(t("settlement_line")), as_of, run_id,
+                   events.select("event_id", "account_id", "cif"))
     spark_io.write_table(spark, frames["generated_leg"], "generated_leg", delete_scope=recon.owned_legs("ops"))
     spark_io.write_table(spark, frames["ops_resolution"], "ops_resolution")
     res = spark.table(t("ops_resolution")).where(F.col("action_date") <= F.lit(as_of))

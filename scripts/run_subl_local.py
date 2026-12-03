@@ -9,6 +9,10 @@ written) and write only <prefix>_subl_*.
   python scripts/run_subl_local.py dq
   python scripts/run_subl_local.py verify --as-of 2026-09-25 --prefix-as-of 2026-06-29
 
+Phase 5 stages (the CAI jobs of cai/subledger/jobs, local Spark): features (feature_engineering),
+train (train_models), gate (evaluate_models: the gate against the answer key, MLflow and the
+registry, subl_model_run) and score (score_breaks: the champion on the as_of break queue).
+
 Stages, in DAG order: legs (generate_legs), settlement (generate_settlement), ops
 (generate_ops_actions: the simulated reconciliation team, R19), journal (build_journal), balances (build_balances), gl (gl_rollup), recon (reconcile_rules), candidates
 (match_candidates), dq (dq_check_subl: the hard checks, results in subl_ref.dq_results; `checks`
@@ -39,6 +43,10 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 from run_cde_local import local_spark  # noqa: E402
 
 JOBS = ROOT / "cde" / "jobs" / "subledger"
+CAI_JOBS = ROOT / "cai" / "subledger" / "jobs"
+# Phase 5 (R23-R27): the CAI jobs, run here on the local Spark; never deployed from this script
+CAI_STAGES = {"features": "feature_engineering.py", "train": "train_models.py", "gate": "evaluate_models.py",
+              "score": "score_breaks.py"}
 STAGE_JOBS = {"settlement": "generate_settlement.py", "ops": "generate_ops_actions.py", "journal": "build_journal.py", "balances": "build_balances.py",
               "gl": "gl_rollup.py", "recon": "reconcile_rules.py", "candidates": "match_candidates.py"}
 PIPELINE = ("settlement", "ops", "journal", "balances", "gl", "recon", "candidates")
@@ -46,9 +54,9 @@ PIPELINE = ("settlement", "ops", "journal", "balances", "gl", "recon", "candidat
 SNAPSHOT_TABLES = ("recon_match", "break_queue", "match_candidate", "match_features")
 
 
-def load_job(name: str):
-    """As run_cde_local.load_job, from cde/jobs/subledger."""
-    spec = importlib.util.spec_from_file_location(f"subl_{name[:-3]}", JOBS / name)
+def load_job(name: str, folder: Path = JOBS):
+    """As run_cde_local.load_job, from cde/jobs/subledger (or cai/subledger/jobs)."""
+    spec = importlib.util.spec_from_file_location(f"subl_{name[:-3]}", folder / name)
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     try:
@@ -72,8 +80,11 @@ def verify_tables() -> dict:
 def run_pipeline(spark, as_of: str | None) -> dict:
     """legs, then settlement .. candidates on the legs run."""
     out = {"legs": load_job("generate_legs.py").main(["--as-of", as_of] if as_of else [], spark=spark)}
+    # the jobs hand over through tables; one session runs verify's three pipelines, so free their caches
+    spark.catalog.clearCache()
     for stage in PIPELINE:
         out[stage] = load_job(STAGE_JOBS[stage]).main(["--run-id", out["legs"]["run_id"]], spark=spark)
+        spark.catalog.clearCache()
     return out
 
 
@@ -151,7 +162,7 @@ def verify(spark, as_of: str, prefix_as_of: str) -> bool:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("stages", nargs="+", choices=["legs", *STAGE_JOBS, "dq", "checks", "evaluate", "verify"])
+    p.add_argument("stages", nargs="+", choices=["legs", *STAGE_JOBS, *CAI_STAGES, "dq", "checks", "evaluate", "verify"])
     p.add_argument("--as-of", default=None)
     p.add_argument("--prefix-as-of", default=None, help="verify: the earlier as_of")
     p.add_argument("--run-id", default=None, help="settlement .. evaluate: the generate_legs run (default: latest)")
@@ -178,6 +189,10 @@ def main() -> None:
                 job_args = (["--run-id", run_id] if run_id else []) + (
                     ["--as-of", args.as_of] if args.as_of and not run_id else [])
                 load_job(STAGE_JOBS[stage]).main(job_args, spark=spark)
+            elif stage in CAI_STAGES:
+                job_args = (["--run-id", run_id] if run_id else []) + (
+                    ["--as-of", args.as_of] if args.as_of and not run_id else [])
+                ok &= load_job(CAI_STAGES[stage], CAI_JOBS).main(job_args, spark=spark).get("ok", True)
             elif stage in ("dq", "checks"):
                 ok &= run_dq(spark, args.as_of, run_id)
             elif stage == "evaluate":

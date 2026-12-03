@@ -274,3 +274,39 @@ rules:
     posting:
       - {side: CR, gl: CLEARING, amount: amount}
       - {side: DR, gl: "2900", amount: amount}
+
+  # Aged suspense (R28): amount = the item's balance in 2900, cleared to the contra
+  OPS_CLAIM_RECOVERED:              # missing in settlement: the network paid the claim
+    source: generated_leg
+    match: {leg_type: OPS_CLAIM_RECOVERED}
+    posting:
+      - {side: CR, gl: "2900", amount: amount}
+      - {side: DR, gl: "1100", amount: amount}
+
+  OPS_CLAIM_WRITE_OFF:              # missing in settlement: the claim failed
+    source: generated_leg
+    match: {leg_type: OPS_CLAIM_WRITE_OFF}
+    posting:
+      - {side: CR, gl: "2900", amount: amount}
+      - {side: DR, gl: "5300", amount: amount}
+
+  OPS_RECOVERY:                     # timed-out reversal: recovered from the network
+    source: generated_leg
+    match: {leg_type: OPS_RECOVERY}
+    posting:
+      - {side: CR, gl: "2900", amount: amount}
+      - {side: DR, gl: "1100", amount: amount}
+
+  OPS_CUSTOMER_CREDIT:              # deemed reversal: the customer is credited
+    source: generated_leg
+    match: {leg_type: OPS_CUSTOMER_CREDIT}
+    posting:
+      - {side: CR, gl: "2900", amount: amount}
+      - {side: DR, gl: DEPOSIT, party: customer, amount: amount}
+
+  OPS_SUSPENSE_WRITE_OFF:           # a small item left in suspense
+    source: generated_leg
+    match: {leg_type: OPS_SUSPENSE_WRITE_OFF}
+    posting:
+      - {side: CR, gl: "2900", amount: amount}
+      - {side: DR, gl: "5300", amount: amount}

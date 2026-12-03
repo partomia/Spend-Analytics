@@ -20,18 +20,25 @@ Report (R1 pairs come from recon_match_exact, the rest from the as_of snapshot, 
      break_queue by ageing
   4  coverage of the candidate set: open true pairs whose counterpart is in the top-k
 plus the close-rate guard (R12-R17 review) on the rules-only rate.
+
+model_kpis scores the match model's test window for its gate (R24, evaluate_models): precision of
+its matches with the Wilson lower bound, rules + model precision, the automation value against the
+team's confirmations, candidate coverage, recall per break type and file, and triage macro F1 (R26).
 """
 
 from __future__ import annotations
 
 import json
+import math
 from datetime import date
 from pathlib import Path
 
-from pyspark.sql import DataFrame, SparkSession
+import pandas as pd
+from pyspark.sql import DataFrame, SparkSession, Window
 from pyspark.sql import functions as F
 
 from subledger import config, recon
+from subledger.triage import ACTIONS
 
 TRUTH = "break_truth"
 RULE_TIERS = recon.TIERS
@@ -50,7 +57,49 @@ def frames(spark: SparkSession, as_of: date) -> dict[str, DataFrame]:
             "journal_line": spark.table(t("journal_line")), "settlement_line": spark.table(t("settlement_line")),
             "recon_match": snap("recon_match"), "break_queue": snap("break_queue"),
             "recon_match_exact": spark.table(t("recon_match_exact")).where(F.col("matched_on") <= F.lit(as_of)),
-            "match_candidate": snap("match_candidate")}
+            "match_candidate": snap("match_candidate"), "ops_resolution": spark.table(t("ops_resolution"))}
+
+
+def suspense_profile(f: dict[str, DataFrame]) -> dict:
+    """The SUSPENSE items of break_queue by break type (from the answer key) and suspense age
+    bucket, escalated or not (R28). A team adjustment line maps through its action to the item;
+    a duplicate's other copy through its identical twin."""
+    bq = f["break_queue"].where(F.col("status") == "SUSPENSE")
+    esc = F.col("escalated_on").isNotNull() if "escalated_on" in bq.columns else F.lit(False)
+    sus = bq.select("item_id", "ageing_bucket", esc.alias("escalated"), "suspense_amount")
+    truth = f["truth"]
+    kind = F.when(F.col("break_type") == "REVERSAL", F.concat_ws("/", "break_type", F.split("detail", " ")[0])
+                  ).when(F.col("break_type") == "AMOUNT_MISMATCH", F.concat_ws("/", "break_type", "detail")
+                         ).otherwise(F.col("break_type"))
+    by_id = (truth.where(F.col("item_id").isNotNull()).select(F.col("item_id").alias("_id"), kind.alias("kind"))
+             .unionByName(truth.where(F.col("stl_line_id").isNotNull()).select(F.col("stl_line_id").alias("_id"),
+                                                                                kind.alias("kind"))))
+    ops = f.get("ops_resolution")
+    if ops is not None:
+        adj = ops.where(F.col("leg_id").isNotNull() & F.col("journal_id").isNotNull()).select(
+            F.concat(F.lit("P|"), "leg_id", F.lit("#1")).alias("_id"),
+            F.concat_ws("#", "journal_id", F.col("line_no").cast("string")).alias("_item"))
+        by_id = by_id.unionByName(adj.join(by_id.withColumnRenamed("_id", "_item"), "_item").drop("_item"))
+    key = ["gl_code", "ext_ref", "amount", "txn_date"]
+    sl = f["settlement_line"].select("stl_line_id", *key)
+    dup = (truth.where(F.col("break_type") == "DUPLICATE").select(F.col("stl_line_id").alias("_d"))
+           .join(sl.withColumnRenamed("stl_line_id", "_d"), "_d").join(sl, key)
+           .select(F.col("stl_line_id").alias("_id"), F.lit("DUPLICATE").alias("kind")))
+    by_id = by_id.unionByName(dup).groupBy("_id").agg(F.min("kind").alias("kind"))
+    x = sus.join(by_id, F.col("item_id") == F.col("_id"), "left").withColumn("kind", F.coalesce("kind", F.lit("?")))
+    out: dict = {}
+    for r in x.groupBy("kind", "ageing_bucket", "escalated").agg(
+            F.count("*").alias("n"), F.sum("suspense_amount").alias("a")).collect():
+        cell = out.setdefault(r["kind"], {}).setdefault(r["ageing_bucket"], {"items": 0, "escalated": 0})
+        cell["items"] += r["n"]
+        cell["escalated"] += r["n"] if r["escalated"] else 0
+    tot = {}
+    for r in x.groupBy("ageing_bucket", "escalated").count().collect():
+        cell = tot.setdefault(r["ageing_bucket"], {"items": 0, "escalated": 0})
+        cell["items"] += r["count"]
+        cell["escalated"] += r["count"] if r["escalated"] else 0
+    return {"by_bucket": dict(sorted(tot.items())),
+            "by_break_type": {k: dict(sorted(v.items())) for k, v in sorted(out.items())}}
 
 
 def evaluate(f: dict[str, DataFrame], as_of: date) -> dict:
@@ -211,8 +260,161 @@ def evaluate(f: dict[str, DataFrame], as_of: date) -> dict:
     rate = overall.get("close_rate_count")
     guard = {"close_rate": rate, "range": list(GUARD),
              "triggered": rate is None or not (GUARD[0] <= rate <= GUARD[1])}
+    section3["suspense_by_break_type_and_age"] = suspense_profile(f)
     return {"as_of": str(as_of), "1_close_rate": section1, "2_precision": section2, "3_recall": section3,
             "4_candidate_coverage": section4, "close_rate_guard": guard}
+
+
+def wilson_lower(ok: int, n: int, z: float = 1.959964) -> float | None:
+    """The Wilson score interval's lower bound of ok / n (95% by default)."""
+    if not n:
+        return None
+    p = ok / n
+    centre = p + z * z / (2 * n)
+    margin = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))
+    return round((centre - margin) / (1 + z * z / n), 6)
+
+
+def triage_truth(break_type, detail, amount: float) -> str:
+    """The R26 / R28 resolution a break truly calls for (None: a clean item, it settles: MATCH)."""
+    exception = break_type in EXCEPTIONS or (break_type == "REVERSAL" and not str(detail).startswith("two_sided"))
+    if break_type is None or not exception:
+        return "MATCH"
+    if abs(amount) <= float(config.settings()["ops"]["writeoff_threshold"]):
+        return "WRITE_OFF"
+    if break_type == "MISSING_IN_SETTLEMENT" or (break_type == "REVERSAL" and str(detail).startswith("timeout")):
+        return "CLAIM"
+    if break_type == "REVERSAL":
+        return "CUSTOMER_CREDIT"
+    return "ESCALATE"
+
+
+def model_kpis(spark: SparkSession, as_of: date, window: tuple[date, date], decisions: pd.DataFrame,
+               pairs: pd.DataFrame, breaks: pd.DataFrame, triage: pd.DataFrame) -> dict:
+    """The match model's test-window KPIs against the answer key (R24): precision of its matches
+    (Wilson lower bound, false count), rules + model precision, automation value against the team's
+    confirmations, candidate coverage, recall per break type and file, and triage macro F1 (R26).
+    window: (first, last) break date of the test window; decisions, pairs, breaks and triage are
+    that window's rows from train_models."""
+    from sklearn.metrics import f1_score
+
+    f = frames(spark, as_of)
+    lo, hi = window
+    led = recon.ledger_items(f["journal_line"], as_of).select("item_id", "journal_id", F.col("ext_ref").alias("l_ref"))
+    stl = f["settlement_line"].where(F.col("settle_date") <= F.lit(as_of)).select(
+        "stl_line_id", F.col("ext_ref").alias("s_ref"))
+    truth = (f["truth"].join(led.select("journal_id", F.col("item_id").alias("l_item")), "journal_id", "left")
+             .withColumn("amount", F.abs(F.coalesce("ledger_amount", "settled_amount")).cast("double")).cache())
+    links = truth.where(F.col("l_item").isNotNull() & F.col("stl_line_id").isNotNull()).select(
+        F.col("l_item").alias("l_id"), "stl_line_id", "break_type", "stl_file").distinct().cache()
+    truth_stl = truth.where(F.col("stl_line_id").isNotNull()).select(F.col("stl_line_id").alias("_ts")).distinct()
+
+    def correct(df: DataFrame) -> DataFrame:
+        tp = links.select("l_id", "stl_line_id", F.lit(1).alias("_t")).distinct()
+        return (df.join(tp, ["l_id", "stl_line_id"], "left")
+                .join(truth_stl, F.col("stl_line_id") == F.col("_ts"), "left")
+                .join(led.select(F.col("item_id").alias("l_id"), "l_ref"), "l_id", "left")
+                .join(stl, "stl_line_id", "left")
+                .withColumn("correct", F.col("_t").isNotNull() | (F.col("_ts").isNull() & (F.col("l_ref") == F.col("s_ref"))))
+                .drop("_t", "_ts", "l_ref", "s_ref"))
+
+    dec_cols = ["break_side", "item_id", "l_id", "stl_line_id", "score_date", "score"]
+    dec = spark.createDataFrame(decisions[dec_cols]) if len(decisions) else None
+    if dec is not None:
+        lab = correct(dec).cache()
+        n, ok = lab.count(), lab.where("correct").count()
+    else:
+        lab, n, ok = None, 0, 0
+    # rules matches made in the window (R1-R4 match dates), with the model's
+    both = f["recon_match"].drop("as_of").unionByName(f["recon_match_exact"])
+    rules = (both.where(F.col("rule_tier").isin(*RULE_TIERS) & F.col("stl_line_id").isNotNull()
+                        & (F.col("matched_on") >= F.lit(lo)) & (F.col("matched_on") <= F.lit(hi)))
+             .select(F.concat_ws("#", "journal_id", F.col("line_no").cast("string")).alias("l_id"), "stl_line_id"))
+    rl = correct(rules)
+    rn, rok = rl.count(), rl.where("correct").count()
+
+    # automation value: the team's confirmations in the window the model made first
+    item = F.concat_ws("#", "journal_id", F.col("line_no").cast("string"))
+    manual = (f["ops_resolution"].where((F.col("action_type") == "CONFIRM_MATCH") & F.col("journal_id").isNotNull()
+                                        & F.col("stl_line_id").isNotNull()
+                                        & (F.col("action_date") >= F.lit(lo)) & (F.col("action_date") <= F.lit(hi))
+                                        & (F.col("action_date") <= F.lit(as_of)))
+              .groupBy(item.alias("l_id"), "stl_line_id").agg(F.min("action_date").alias("action_date")))
+    n_manual = manual.count()
+    if dec is not None:
+        first = (manual.join(dec.select("l_id", "stl_line_id", "score_date"), ["l_id", "stl_line_id"])
+                 .where(F.col("score_date") < F.col("action_date"))
+                 .select(F.datediff("action_date", "score_date").alias("saved")).toPandas())
+    else:
+        first = pd.DataFrame({"saved": []})
+
+    # coverage and recall: the true pairs of the window's breaks
+    brk = spark.createDataFrame(breaks[["break_side", "item_id"]])
+    tl = (links.join(brk.where(F.col("break_side") == "LEDGER").select(F.col("item_id").alias("l_id")), "l_id")
+          .unionByName(links.join(brk.where(F.col("break_side") == "SETTLEMENT")
+                                  .select(F.col("item_id").alias("stl_line_id")), "stl_line_id"))
+          .distinct())
+    cand = spark.createDataFrame(pairs[["l_id", "stl_line_id"]].drop_duplicates()).withColumn("_c", F.lit(1))
+    got = (dec.select("l_id", "stl_line_id").distinct().withColumn("_m", F.lit(1)) if dec is not None
+           else spark.createDataFrame([], "l_id string, stl_line_id string, _m int"))
+    tl = (tl.join(cand, ["l_id", "stl_line_id"], "left").join(got, ["l_id", "stl_line_id"], "left")
+          .withColumn("_c", F.coalesce("_c", F.lit(0))).withColumn("_m", F.coalesce("_m", F.lit(0))).cache())
+    cov = tl.agg(F.count("*").alias("n"), F.sum("_c").alias("c"), F.sum("_m").alias("m")).first()
+
+    def recall(by: str) -> dict:
+        return {r[by]: {"true_pairs": r["n"], "in_candidates": r["c"], "model_matched": r["m"],
+                        "recall": _rate(r["m"], r["n"]), "coverage": _rate(r["c"], r["n"])}
+                for r in sorted(tl.groupBy(by).agg(F.count("*").alias("n"), F.sum("_c").alias("c"),
+                                                   F.sum("_m").alias("m")).collect(), key=lambda r: str(r[by]))}
+
+    false_by_type = {}
+    if lab is not None:
+        bt = truth.select(F.col("l_item").alias("l_id"), F.col("break_type").alias("_bt")).where(
+            F.col("l_id").isNotNull()).dropDuplicates(["l_id"])
+        for r in lab.where(~F.col("correct")).join(bt, "l_id", "left").groupBy("_bt").count().collect():
+            false_by_type[str(r["_bt"] or "clean item")] = r["count"]
+
+    # triage against the truth (R26)
+    f1, f1_detail = None, {}
+    if len(triage):
+        tri = spark.createDataFrame(triage[["break_side", "item_id", "triage_action", "amount"]])
+        tr_l = truth.where(F.col("l_item").isNotNull()).select(F.col("l_item").alias("item_id"), "break_type",
+                                                                 "detail", F.lit("LEDGER").alias("break_side"),
+                                                                 F.col("stl_line_id").isNull().alias("_single"))
+        tr_s = truth.where(F.col("stl_line_id").isNotNull()).select(F.col("stl_line_id").alias("item_id"), "break_type",
+                                                                      "detail", F.lit("SETTLEMENT").alias("break_side"),
+                                                                      F.lit(True).alias("_single"))
+        # a ledger item with a true counterpart (a duplicate's item, a one-to-many part) pairs: linkable first
+        tr = (tr_l.unionByName(tr_s)
+              .withColumn("_rank", F.row_number().over(
+                  Window.partitionBy("break_side", "item_id").orderBy(F.col("_single").asc(), "break_type"))))
+        tr = tr.where("_rank = 1").drop("_rank")
+        rows = tri.join(tr, ["break_side", "item_id"], "left").toPandas()
+        dup_item = (rows["break_type"] == "DUPLICATE") & (rows["break_side"] == "LEDGER")
+        rows["truth_action"] = [
+            "MATCH" if d else triage_truth(b if isinstance(b, str) else None, dt, a)
+            for b, dt, a, d in zip(rows["break_type"], rows["detail"], rows["amount"], dup_item)]
+        labels = [a for a in ACTIONS if a in set(rows["truth_action"]) | set(rows["triage_action"])]
+        f1 = round(float(f1_score(rows["truth_action"], rows["triage_action"], labels=labels, average="macro")), 4)
+        per = f1_score(rows["truth_action"], rows["triage_action"], labels=labels, average=None)
+        f1_detail = {"breaks": len(rows), "per_label_f1": {lb: round(float(v), 4) for lb, v in zip(labels, per)},
+                     "truth": rows["truth_action"].value_counts().to_dict(),
+                     "predicted": rows["triage_action"].value_counts().to_dict()}
+
+    return {
+        "test_window": [str(lo), str(hi)], "model_matches": n, "model_false_matches": n - ok,
+        "model_precision": round(ok / n, 6) if n else None, "model_precision_wilson_lb": wilson_lower(ok, n),
+        "model_false_by_break_type": false_by_type,
+        "rules_matches": rn, "rules_false_matches": rn - rok,
+        "combined_precision": round((ok + rok) / (n + rn), 6) if n + rn else None,
+        "manual_confirmations": n_manual, "automated_confirmations": len(first),
+        "automation_share": round(len(first) / n_manual, 6) if n_manual else None,
+        "median_days_saved": float(first["saved"].median()) if len(first) else None,
+        "candidate_coverage": _rate(cov["c"] or 0, cov["n"]), "test_true_pairs": cov["n"],
+        "model_recall": _rate(cov["m"] or 0, cov["n"]),
+        "recall_by_break_type": recall("break_type"), "recall_by_file": recall("stl_file"),
+        "triage_macro_f1": f1, "triage": f1_detail,
+    }
 
 
 def run(spark: SparkSession, as_of: date) -> dict:

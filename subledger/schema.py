@@ -194,7 +194,11 @@ TABLES = {
         ("txn_date", "DATE"), ("opened_on", "DATE"), ("as_of", "DATE"), ("age_days", "INT"),
         ("ageing_bucket", "STRING"), ("predicted_type", "STRING"), ("status", "STRING"),
         # status SUSPENSE: moved to 2900 on transferred_on; suspense_amount = its DR-positive balance there (R21)
-        ("transferred_on", "DATE"), ("suspense_amount", MONEY), ("run_id", "STRING"),
+        ("transferred_on", "DATE"), ("suspense_amount", MONEY),
+        # R28: escalated items stay in 2900; R25: a model match with an amount difference awaits approval
+        ("escalated_on", "DATE"), ("model_counterpart", "STRING"), ("model_score", "DOUBLE"),
+        ("proposed_gl", "STRING"), ("proposed_amount", MONEY), ("triage_action", "STRING"),
+        ("run_id", "STRING"),
     ],
     # the simulated reconciliation team's decisions (R19), generator output; never a break_id
     "ops_resolution": [
@@ -234,6 +238,12 @@ TABLES = {
         ("triage_macro_f1", "DOUBLE"), ("anomaly_precision_at_k", "DOUBLE"), ("wape_model", "DOUBLE"),
         ("wape_naive", "DOUBLE"), ("wape_ratio", "DOUBLE"), ("gate_passed", "BOOLEAN"), ("gate_detail", "STRING"),
         ("outputs_published", "BOOLEAN"), ("mlflow_run_id", "STRING"), ("duration_s", "DOUBLE"),
+        # the match model's gate detail (R24, R27): registry versions, test-window KPIs vs the truth
+        ("model_version", "INT"), ("champion_version", "INT"), ("model_precision_wilson_lb", "DOUBLE"),
+        ("model_false_matches", "BIGINT"), ("model_matches", "BIGINT"), ("combined_precision", "DOUBLE"),
+        ("automation_share", "DOUBLE"), ("median_days_saved", "DOUBLE"), ("candidate_coverage", "DOUBLE"),
+        ("ops_precision_validate", "DOUBLE"), ("ops_precision_test", "DOUBLE"), ("test_positives", "BIGINT"),
+        ("test_window_from", "DATE"), ("test_window_to", "DATE"), ("kpis_json", "STRING"),
     ],
 }
 
