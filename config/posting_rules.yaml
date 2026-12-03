@@ -310,3 +310,39 @@ rules:
     posting:
       - {side: CR, gl: "2900", amount: amount}
       - {side: DR, gl: "5300", amount: amount}
+
+  # Aged suspense, second set (R33)
+  OPS_CUSTOMER_POSTING:             # missing in ledger: the entry posted to the customer's deposit account
+    source: generated_leg           # (a positive amount debits the customer: an outward debit)
+    match: {leg_type: OPS_CUSTOMER_POSTING}
+    posting:
+      - {side: CR, gl: "2900", amount: amount}
+      - {side: DR, gl: DEPOSIT, party: customer, amount: amount}
+
+  OPS_CARD_POSTING:                 # missing in ledger, a credit-card purchase: posted to the card account
+    source: generated_leg
+    match: {leg_type: OPS_CARD_POSTING}
+    posting:
+      - {side: CR, gl: "2900", amount: amount}
+      - {side: DR, gl: "1200", party: card, amount: amount}
+
+  OPS_OPERATIONAL_LOSS:             # missing in ledger, an outward debit the customer cannot be debited for
+    source: generated_leg
+    match: {leg_type: OPS_OPERATIONAL_LOSS}
+    posting:
+      - {side: CR, gl: "2900", amount: amount}
+      - {side: DR, gl: "5400", amount: amount}
+
+  OPS_SUSPENSE_CHARGES:             # partial settlement: the explained part, a network fee (R19's sign rule)
+    source: generated_leg
+    match: {leg_type: OPS_SUSPENSE_CHARGES}
+    posting:
+      - {side: CR, gl: "2900", amount: amount}
+      - {side: DR, gl: "5200", amount: amount}
+
+  OPS_SUSPENSE_INCOME:
+    source: generated_leg
+    match: {leg_type: OPS_SUSPENSE_INCOME}
+    posting:
+      - {side: CR, gl: "2900", amount: amount}
+      - {side: DR, gl: "4400", amount: amount}

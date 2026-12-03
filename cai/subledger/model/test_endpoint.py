@@ -46,7 +46,9 @@ def requests(ctx) -> dict:
     from subledger import config
     spark, t = ctx.spark, config.table
     bq = spark.table(t("break_queue")).where(F.col("as_of") == F.lit(ctx.as_of))
-    appr = bq.where(F.col("status") == "APPROVAL").orderBy("item_id").limit(1).collect()
+    appr = (spark.table(t("model_match")).where((F.col("as_of") == F.lit(ctx.as_of)) & (F.col("status") == "APPROVAL"))
+            .select(F.col("break_item_id").alias("item_id"), F.col("break_side").alias("item_side"))
+            .orderBy("item_id").limit(1).collect())
     brk = appr or bq.where(F.col("status") == "BREAK").orderBy(F.col("age_days").desc(), "item_id").limit(1).collect()
     aged = bq.where((F.col("status") == "BREAK") & (F.col("age_days") >= 3)).orderBy("item_id").limit(1).collect()
     jl = spark.table(t("journal_line")).where(F.col("account_id").isNotNull())

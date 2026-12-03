@@ -530,3 +530,64 @@ only, misses included, and the generator is never tuned to make a model pass.
     tables). Local contract: cai/subledger/model/test_endpoint.py --local, and a pytest over
     the synthetic world (test_jobs.py::test_model_gate_and_scorer). Local stages:
     scripts/run_subl_local.py features train gate score (after recon, before dq).
+50. **Operating point: two bands (R30, supersedes Decision 44's threshold rule).** train_models
+    fits and scores; it no longer picks a threshold (no answer key there). evaluate_models picks
+    the operating point in `subledger/evaluation.operating_point` on the validation window:
+    - for a grid of thresholds (`model.operating_point.grid` ranks of the matches at the lowest
+      score, linear and geometric towards the top, about 210 points), the one-to-one matches
+      (`match_model.decide`) and their precision against the ops labels (labelled matches only)
+      and against the truth (all matches, with the Wilson 95% lower bound), and recall against the
+      window's true pairs: the precision-recall curves, in `pr_curve.json` and `pr_curve.svg` of the
+      model folder (an SVG drawn by `evaluation.pr_curve_svg`: matplotlib is not installed);
+    - the noise gap = truth precision − ops precision of the same labelled matches, at the SUGGEST
+      floor (the widest band, so the most pairs);
+    - AUTO_MATCH = the lowest threshold whose ops precision ≥
+      `model.operating_point.auto_precision` (0.995) − gap, truth precision ≥ 0.995 and Wilson LB ≥
+      0.995; none qualifies: no AUTO band (reported, not relaxed);
+    - SUGGEST = the lowest threshold whose truth precision ≥ `suggest_truth_precision` (0.97),
+      below AUTO_MATCH: the curve's (cumulative) precision; the band's own precision (the pairs
+      `match_model.decide_bands` puts between the two thresholds) is reported beside it.
+    The two thresholds are the model's metadata: model.pkl, the MLflow run's params, the registered
+    version's tags (the champion's thresholds come from them), subl_model_run (`suggest_threshold`, `noise_gap`; `match_threshold` is AUTO_MATCH);
+    score_breaks reads them from the champion. `model.ops_precision_min` is gone.
+51. **Gate per band (R31).** On the test window, at the validation's thresholds: AUTO_MATCH
+    precision vs truth ≥ `gate.auto_match_precision_min` (0.995) and its Wilson LB ≥
+    `gate.auto_match_wilson_lb_min` (0.995); fewer AUTO matches than a zero-error Wilson LB of 0.995
+    needs (~765) FAIL with "too few", the window is not widened; rules + AUTO precision ≥ 0.995; the
+    AUTO automation share and median days saved > 0. Reported (INFO): the SUGGEST band's precision,
+    one-click share and days saved, recall per break type and file, coverage, triage macro F1, and
+    the Phase 5 operating point (ops precision ≥ 0.997 on validation) on the same model and window
+    next to 5.1's.
+52. **Score stage determinism (R32).** score_breaks writes its own as_of snapshots, overwritten in
+    full: `subl_gold.model_match` (one row per model pair: band AUTO_MATCH or SUGGEST, status
+    MATCHED for a clean AUTO match, APPROVAL for an AUTO match with an amount difference (R25),
+    SUGGESTED for the SUGGEST band; score, proposed_gl, proposed_amount) and
+    `subl_gold.break_triage` (one row per BREAK at least triage.after_days old). It reads only
+    reconcile_rules' as_of snapshot, the silver lines and the champion; recon_match and break_queue
+    are reconcile_rules' alone again (no MODEL tier, no APPROVAL status; the Phase 5 model columns
+    leave break_queue: `spark_io.write_table` now drops a column schema.py no longer has, so no
+    row keeps its old values), and reconcile_rules reads neither model table. verify's same-as_of check
+    includes both tables (verify runs score after candidates), and
+    test_jobs.py::test_score_is_deterministic scores, rescores and compares row for row. The 28
+    Phase 5 approvals came from score reading its own earlier output: see the PROJECT_LOG.
+53. **Aged-suspense resolutions, second set (R33).** generate_ops_actions, keyed per item as R28,
+    from the review date (parameters in config `ops`):
+    - DUPLICATE: CLAIM_RAISED, then after `duplicate_recovery_days` CLAIM_RECOVERED (1100), or
+      CLAIM_WRITE_OFF (5300) for `duplicate_rejected_share`;
+    - MISSING_IN_LEDGER: CUSTOMER_POSTING, the missing entry on the customer's account (the cloned
+      event's: its deposit account, a net-banking event's primary deposit account on the txn date,
+      a credit card's card account via OPS_CARD_POSTING / 1200, or an inflow leg's own account),
+      booked on the action date with the event's original value date
+      (generated_leg.effective_date → journal_line.value_date); an
+      outward debit (the customer is debited) is unrecoverable for `mil_unrecoverable_share` and
+      goes to OPERATIONAL_LOSS (new GL 5400) instead;
+    - AMOUNT_MISMATCH partial (the team's adjustment line in 2900): FEE_ADJUSTMENT books the
+      explained part, the network fee `settlement.mismatch_fee_pct` of the ledger amount capped at
+      the difference, to 5200 / 4400 by R19's sign rule; the rest is claimed (CLAIM_RAISED, then
+      CLAIM_RECOVERED or CLAIM_WRITE_OFF as for missing in settlement), both on the claim's
+      outcome day (the suspense DQ check nets an item's 2900 lines per day).
+    ESCALATE is left for the unresolved amount-mismatch pairs (ops.unresolved_share, never worked
+    by construction) and items without a customer account. Triage (R26) and its truth mapping
+    follow: a duplicate copy (a settlement line with an identical twin) → CLAIM, any other
+    non-reversal settlement line → CUSTOMER_CREDIT (post to the customer).
+

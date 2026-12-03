@@ -105,7 +105,9 @@ TABLES = {
         # the posted spend_event a reversal or chargeback leg undoes (R15)
         ("orig_event_id", "STRING"),
         # the clearing GL a reconciliation team journal books on (gl: CLEARING, R19)
-        ("clearing_gl", "STRING"), ("run_id", "STRING"),
+        ("clearing_gl", "STRING"),
+        # a late-posted entry's original value date (R33: missing in ledger); NULL = value_date
+        ("effective_date", "DATE"), ("run_id", "STRING"),
     ],
     "stl_npci_upi": [
         ("file_id", "STRING"), ("line_no", "INT"), ("settle_date", "DATE"), ("cycle", "INT"), ("rrn", "STRING"),
@@ -195,10 +197,21 @@ TABLES = {
         ("ageing_bucket", "STRING"), ("predicted_type", "STRING"), ("status", "STRING"),
         # status SUSPENSE: moved to 2900 on transferred_on; suspense_amount = its DR-positive balance there (R21)
         ("transferred_on", "DATE"), ("suspense_amount", MONEY),
-        # R28: escalated items stay in 2900; R25: a model match with an amount difference awaits approval
-        ("escalated_on", "DATE"), ("model_counterpart", "STRING"), ("model_score", "DOUBLE"),
-        ("proposed_gl", "STRING"), ("proposed_amount", MONEY), ("triage_action", "STRING"),
+        # R28: escalated items stay in 2900
+        ("escalated_on", "DATE"),
         ("run_id", "STRING"),
+    ],
+    # score_breaks' as_of snapshots (R32): the champion's pairs on reconcile_rules' queue, and the triage
+    "model_match": [
+        ("as_of", "DATE"), ("match_id", "STRING"), ("journal_id", "STRING"), ("line_no", "INT"),
+        ("stl_line_id", "STRING"), ("gl_code", "STRING"), ("break_side", "STRING"), ("break_item_id", "STRING"),
+        # band AUTO_MATCH | SUGGEST (R30); status MATCHED | APPROVAL (R25) | SUGGESTED
+        ("band", "STRING"), ("status", "STRING"), ("score", "DOUBLE"), ("amount_diff", MONEY), ("day_diff", "INT"),
+        ("proposed_gl", "STRING"), ("proposed_amount", MONEY), ("model_version", "INT"), ("run_id", "STRING"),
+    ],
+    "break_triage": [
+        ("as_of", "DATE"), ("item_id", "STRING"), ("item_side", "STRING"), ("age_days", "INT"),
+        ("best_score", "DOUBLE"), ("triage_action", "STRING"), ("model_version", "INT"), ("run_id", "STRING"),
     ],
     # the simulated reconciliation team's decisions (R19), generator output; never a break_id
     "ops_resolution": [
@@ -244,6 +257,9 @@ TABLES = {
         ("automation_share", "DOUBLE"), ("median_days_saved", "DOUBLE"), ("candidate_coverage", "DOUBLE"),
         ("ops_precision_validate", "DOUBLE"), ("ops_precision_test", "DOUBLE"), ("test_positives", "BIGINT"),
         ("test_window_from", "DATE"), ("test_window_to", "DATE"), ("kpis_json", "STRING"),
+        # the two bands (R30, R31); match_threshold is AUTO_MATCH's
+        ("suggest_threshold", "DOUBLE"), ("noise_gap", "DOUBLE"), ("suggest_matches", "BIGINT"),
+        ("suggest_precision", "DOUBLE"), ("suggest_share", "DOUBLE"),
     ],
 }
 
@@ -256,8 +272,8 @@ LAYER = {
     **{t: "silver" for t in ("journal_line", "account_balance_daily", "card_account_balance_daily",
                              "settlement_line")},
     **{t: "gold" for t in ("trial_balance_daily", "recon_match", "recon_match_exact", "ops_resolution",
-                           "break_queue", "match_candidate",
-                           "match_features", "posting_anomaly_score", "cash_forecast", "subl_model_run")},
+                           "break_queue", "match_candidate", "match_features", "model_match", "break_triage",
+                           "posting_anomaly_score", "cash_forecast", "subl_model_run")},
 }
 
 # Iceberg partition transform per table: (transform, column); None = unpartitioned
@@ -277,6 +293,7 @@ PARTITION = {
     "recon_match_exact": ("month", "matched_on"), "ops_resolution": ("month", "action_date"),
     "break_queue": ("identity", "as_of"), "match_candidate": ("identity", "as_of"),
     "match_features": ("identity", "as_of"),
+    "model_match": ("identity", "as_of"), "break_triage": ("identity", "as_of"),
     "posting_anomaly_score": ("identity", "run_date"), "cash_forecast": ("identity", "run_date"),
     "subl_model_run": ("identity", "run_date"),
 }
@@ -309,6 +326,8 @@ MERGE_KEYS = {
     "break_queue": ["as_of", "item_id"],
     "match_candidate": ["as_of", "candidate_id"],
     "match_features": ["as_of", "candidate_id"],
+    "model_match": ["as_of", "match_id"],
+    "break_triage": ["as_of", "item_id"],
     "posting_anomaly_score": ["run_date", "journal_id"],
     "cash_forecast": ["run_date", "series_id", "forecast_date"],
     "subl_model_run": ["run_date", "run_id"],

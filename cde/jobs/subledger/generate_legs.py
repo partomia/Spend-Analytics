@@ -53,7 +53,7 @@ logger = logging.getLogger(__name__)
 
 LEG_SHAPE = ["leg_id", "leg_type", "account_id", "card_account_id", "value_date", "txn_ts", "amount", "gst",
              "ext_ref", "counterparty", "atm_id", "network", "source_event_id", "branch_code", "orig_event_id",
-             "clearing_gl"]
+             "clearing_gl", "effective_date"]
 
 
 def parse_args(argv=None) -> argparse.Namespace:
@@ -70,7 +70,8 @@ def _rupees(v: float) -> Decimal:
 
 def _leg_frame(df: DataFrame, **cols) -> DataFrame:
     """Select LEG_SHAPE from df, with constants or Columns for the missing ones."""
-    null = {"amount": "decimal(18,2)", "gst": "decimal(18,2)", "value_date": "date", "txn_ts": "timestamp"}
+    null = {"amount": "decimal(18,2)", "gst": "decimal(18,2)", "value_date": "date", "txn_ts": "timestamp",
+            "effective_date": "date"}
     out = []
     for c in LEG_SHAPE:
         v = cols.get(c, F.col(c) if c in df.columns else F.lit(None))

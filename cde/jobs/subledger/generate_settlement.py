@@ -317,6 +317,7 @@ def _legs(rev: DataFrame, cb: DataFrame, as_of: date, run_id: str) -> DataFrame:
             ts.alias("txn_ts"), F.col("amount").cast(DEC).alias("amount"), F.lit(None).cast(DEC).alias("gst"),
             "ext_ref", "counterparty", null_s.alias("atm_id"), "network", null_s.alias("source_event_id"),
             null_s.alias("branch_code"), F.col("source_id").alias("orig_event_id"), null_s.alias("clearing_gl"),
+            F.lit(None).cast("date").alias("effective_date"),
             F.lit(run_id).alias("run_id"))
 
     credit = F.coalesce(F.col("card_type") == "CREDIT", F.lit(False))     # the rule that posted the original

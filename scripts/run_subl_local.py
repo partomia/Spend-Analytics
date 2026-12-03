@@ -17,10 +17,10 @@ Stages, in DAG order: legs (generate_legs), settlement (generate_settlement), op
 (generate_ops_actions: the simulated reconciliation team, R19), journal (build_journal), balances (build_balances), gl (gl_rollup), recon (reconcile_rules), candidates
 (match_candidates), dq (dq_check_subl: the hard checks, results in subl_ref.dq_results; `checks`
 is an alias), evaluate (subledger/evaluation.py against the answer key, with the close-rate
-guard); and verify, which runs legs .. candidates as of --prefix-as-of, then as of --as-of twice,
-and checks with Iceberg time travel that
+guard); and verify, which runs legs .. candidates and score as of --prefix-as-of, then as of
+--as-of twice, and checks with Iceberg time travel that
   - the second --as-of run reproduces every row of the first (run ids aside), including the
-    as_of partition of the recon snapshots (same as_of, same output), and
+    as_of partition of the recon and score snapshots (same as_of, same output, R32), and
   - every row dated <= --prefix-as-of of the prefix-stable tables is the same in the --as-of run
     (adding days changes no earlier row).
 verify leaves the tables as of --as-of. Spend's data must exist (run_cde_local.py); it is never
@@ -50,8 +50,8 @@ CAI_STAGES = {"features": "feature_engineering.py", "train": "train_models.py", 
 STAGE_JOBS = {"settlement": "generate_settlement.py", "ops": "generate_ops_actions.py", "journal": "build_journal.py", "balances": "build_balances.py",
               "gl": "gl_rollup.py", "recon": "reconcile_rules.py", "candidates": "match_candidates.py"}
 PIPELINE = ("settlement", "ops", "journal", "balances", "gl", "recon", "candidates")
-# recon snapshots (R17): compared on the as_of partition, rerun only
-SNAPSHOT_TABLES = ("recon_match", "break_queue", "match_candidate", "match_features")
+# recon and score snapshots (R17, R32): compared on the as_of partition, rerun only
+SNAPSHOT_TABLES = ("recon_match", "break_queue", "match_candidate", "match_features", "model_match", "break_triage")
 
 
 def load_job(name: str, folder: Path = JOBS):
@@ -85,6 +85,9 @@ def run_pipeline(spark, as_of: str | None) -> dict:
     for stage in PIPELINE:
         out[stage] = load_job(STAGE_JOBS[stage]).main(["--run-id", out["legs"]["run_id"]], spark=spark)
         spark.catalog.clearCache()
+    # R32: the champion on the as_of queue, part of the same-as_of check
+    out["score"] = load_job(CAI_STAGES["score"], CAI_JOBS).main(["--run-id", out["legs"]["run_id"]], spark=spark)
+    spark.catalog.clearCache()
     return out
 
 

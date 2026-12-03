@@ -3,10 +3,12 @@ candidate features (subledger/features.py), trained on the team's labels (subled
 
   split      consecutive break-date windows train / validate / test by labelled-pair share
              (model.split); the test window is widened until it holds gate.min_test_positives
-  threshold  the lowest score whose validation precision against the ops labels is at least
-             model.ops_precision_min
+  threshold  the lowest score whose precision is at least a floor (the operating point, R30, is
+             chosen in subledger/evaluation.operating_point: it needs the answer key)
   decide     one-to-one matches day by day: each day's breaks in score order, a pair kept when the
              break, its ledger item and its line are all still free and it clears the threshold
+  bands      AUTO_MATCH = decide at the AUTO threshold; SUGGEST = decide at the SUGGEST threshold
+             on the pairs whose items AUTO left free, below the AUTO threshold
 
 pandas and sklearn only: the frames are the breaks' candidates, small enough for the driver.
 """
@@ -67,9 +69,9 @@ def score(clf, df: pd.DataFrame) -> np.ndarray:
     return clf.predict_proba(df[FEATURES].astype(float))[:, 1]
 
 
-def threshold(scores: np.ndarray, labels: np.ndarray, min_precision: float | None = None) -> float:
+def threshold(scores: np.ndarray, labels: np.ndarray, min_precision: float) -> float:
     """The lowest score s with precision(score >= s) >= min_precision; inf when none qualifies."""
-    p = float(config.settings()["model"]["ops_precision_min"]) if min_precision is None else min_precision
+    p = min_precision
     order = np.argsort(-scores, kind="stable")
     s, y = scores[order], labels[order].astype(float)
     prec = np.cumsum(y) / np.arange(1, len(y) + 1)
@@ -96,3 +98,17 @@ def decide(df: pd.DataFrame, scores: np.ndarray, thr: float) -> pd.DataFrame:
         used_b.add(b), used_l.add(l_id), used_s.add(s_id)
         keep.append(i)
     return d.loc[keep]
+
+
+def decide_bands(df: pd.DataFrame, scores: np.ndarray, auto: float, suggest: float | None) -> pd.DataFrame:
+    """decide's rows with a band column: AUTO_MATCH at the auto threshold, then SUGGEST among the
+    pairs below it whose break, ledger item and line AUTO left free (suggest None or >= auto: none)."""
+    a = decide(df, scores, auto).assign(band="AUTO_MATCH")
+    if suggest is None or not suggest < auto:
+        return a
+    d = df.assign(score=scores)
+    free = (d["score"] < auto) & ~pd.Series(list(zip(d["break_side"], d["item_id"])), index=d.index).isin(
+        set(zip(a["break_side"], a["item_id"]))) & ~d["l_id"].isin(set(a["l_id"])) & ~d["stl_line_id"].isin(
+        set(a["stl_line_id"]))
+    s = decide(d[free].drop(columns="score"), d.loc[free, "score"].to_numpy(), suggest).assign(band="SUGGEST")
+    return pd.concat([a, s])

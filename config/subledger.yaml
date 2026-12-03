@@ -58,6 +58,8 @@ tables:
   match_features: "{gold}.match_features"
   recon_match_exact: "{gold}.recon_match_exact"
   ops_resolution: "{gold}.ops_resolution"
+  model_match: "{gold}.model_match"
+  break_triage: "{gold}.break_triage"
   posting_anomaly_score: "{gold}.posting_anomaly_score"
   cash_forecast: "{gold}.cash_forecast"
   subl_model_run: "{gold}.subl_model_run"
@@ -199,6 +201,10 @@ ops:
   suspense_review_lag_days: 10      # plus a keyed lag up to this (skewed short)
   claim_outcome_days: "5-15"        # a claim's outcome this long after it is raised
   claim_recovered_share: 0.7        # claims the network pays; the rest are written off (5300)
+  # R33 (Decision 53), from the same review date
+  duplicate_recovery_days: "3-10"   # a duplicate's claim is recovered (1100) this long after it is raised ...
+  duplicate_rejected_share: 0.05    # ... except this share, rejected and written off (5300)
+  mil_unrecoverable_share: 0.2      # missing in ledger, outward debits the customer cannot be debited for: 5400
   escalate_days: 90                 # what is left is escalated here and stays in 2900
 
 dq:
@@ -209,7 +215,8 @@ dq:
   max_unresolved_share: 0.0         # NB events without an eligible account (R4)
 
 gate:
-  auto_match_precision_min: 0.995   # at the chosen threshold, vs break_truth
+  auto_match_precision_min: 0.995   # AUTO_MATCH band on the test window, vs break_truth
+  auto_match_wilson_lb_min: 0.995   # and its Wilson 95% lower bound (R31); too few matches for it: FAIL
   must_beat_rules_baseline: true    # share of breaks closed, model vs rules only
   triage_macro_f1_min: 0.85         # below it, a separate triage classifier is trained
   anomaly_k: 100
@@ -221,7 +228,12 @@ gate:
 model:
   # match model (R23, Decision 44): point-in-time breaks, labels from ops_resolution
   split: [0.6, 0.2, 0.2]            # train / validate / test: consecutive break-date windows, by labelled pairs
-  ops_precision_min: 0.997          # the threshold: lowest score with validation precision vs ops labels >= this
+  # the operating point (R30, Decision 50), chosen on the validation window by evaluate_models
+  operating_point:
+    auto_precision: 0.995           # AUTO_MATCH: ops-label precision >= this - the noise gap, truth precision
+                                    # and its Wilson 95% lower bound >= this
+    suggest_truth_precision: 0.97   # SUGGEST: down to the threshold with truth precision >= this
+    grid: 120                       # thresholds on the curve (score quantiles of the validation candidates)
   pool_horizon_days: 30             # an open item is a candidate up to this many days after its txn date
   max_iter: 300                     # HistGradientBoostingClassifier
   learning_rate: 0.1

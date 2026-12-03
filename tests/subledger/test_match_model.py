@@ -1,6 +1,7 @@
-"""Phase 5 units (R23-R27): the threshold on the ops labels, the time split and its widening,
-one-to-one decisions, the gate's PASS / FAIL lines, the Wilson bound, triage rules and their truth
-mapping, and the local MLflow registry (champion = highest registered version)."""
+"""Phase 5 / 5.1 units (R23-R27, R30-R33): the threshold on a precision floor, the time split and
+its widening, one-to-one decisions and the two bands, the operating point on the curves, the gate's
+PASS / FAIL lines, the Wilson bound, triage rules and their truth mapping, and the local MLflow
+registry (champion = highest registered version, its operating point from the version's tags)."""
 
 from datetime import date, timedelta
 
@@ -57,19 +58,70 @@ def test_decide_is_one_to_one_day_by_day():
     assert list(out["pair_id"]) == ["e", "b"]
 
 
+def test_decide_bands_suggest_only_what_auto_left_free():
+    df = pd.DataFrame({
+        "pair_id": list("abcd"), "break_side": ["LEDGER"] * 4, "item_id": ["L1", "L1", "L2", "L3"],
+        "l_id": ["L1", "L1", "L2", "L3"], "stl_line_id": ["S1", "S2", "S1", "S3"],
+        "score_date": [date(2026, 1, 1)] * 4})
+    out = match_model.decide_bands(df, np.array([0.99, 0.8, 0.85, 0.7]), 0.9, 0.6)
+    # AUTO takes L1-S1; L1 and S1 are no longer free, so SUGGEST is L3-S3 only
+    assert list(zip(out["pair_id"], out["band"])) == [("a", "AUTO_MATCH"), ("d", "SUGGEST")]
+    assert list(match_model.decide_bands(df, np.array([0.99, 0.8, 0.85, 0.7]), 0.9, None)["pair_id"]) == ["a"]
+
+
+def _curve_world(n: int = 3000, noise: float = 0.01) -> tuple[pd.DataFrame, pd.Series]:
+    """n breaks, one true candidate each scoring high and one false scoring low; the team's label of
+    a true pair is wrong for a noise share (it confirmed another line)."""
+    rng = np.random.default_rng(0)
+    rows = []
+    for i in range(n):
+        for true in (True, False):
+            rows.append({"pair_id": f"{i}{true}", "break_side": "LEDGER", "item_id": f"L{i}", "l_id": f"L{i}",
+                         "stl_line_id": f"S{i}" if true else f"X{i}", "score_date": date(2026, 1, 1 + i % 28),
+                         "score": rng.uniform(0.9, 1.0) if true else rng.uniform(0.0, 0.95), "truth": true})
+    df = pd.DataFrame(rows)
+    flip = rng.random(len(df)) < noise
+    df["label"] = np.where(flip, ~df["truth"], df["truth"]).astype(float)
+    return df.drop(columns="truth"), df["truth"]
+
+
+def test_operating_point_bands_and_noise_gap():
+    val, truth = _curve_world()
+    op = evaluation.operating_point(val, truth)
+    target = config.settings()["model"]["operating_point"]["auto_precision"]
+    a = op["auto_point"]
+    assert a and a["truth_precision"] >= target and a["truth_wilson_lb"] >= target
+    assert a["ops_precision"] >= op["ops_target"] and op["ops_target"] == pytest.approx(target - op["noise_gap"])
+    assert op["noise_gap"] > 0                      # the labels understate the truth
+    assert op["suggest_threshold"] is None or op["suggest_threshold"] < op["auto_threshold"]
+    assert op["phase5"]["threshold"] >= op["auto_threshold"]
+    # too few matches for the Wilson bound: no AUTO point, and the reason says so
+    small, st = _curve_world(200)
+    op2 = evaluation.operating_point(small, st)
+    assert op2["auto_threshold"] is None and "need >=" in op2["reason"]
+    assert evaluation._lb_n(0.995) == 765
+
+
 def test_gate_lines_and_failures():
     cfg = config.settings()["gate"]
-    good = {"model_precision": 0.999, "model_precision_wilson_lb": 0.997, "model_matches": 4000,
+    good = {"auto_threshold": 0.98, "noise_gap": 0.007, "model_precision": 0.999,
+            "model_precision_wilson_lb": 0.997, "model_matches": 4000, "min_auto_matches_for_lb": 765,
             "model_false_matches": 4, "combined_precision": 0.9999, "automation_share": 0.1,
             "automated_confirmations": 400, "manual_confirmations": 4000, "median_days_saved": 2.0,
-            "test_positives": 1200, "feature_hash": "h", "triage_macro_f1": 0.9}
+            "test_positives": 1200, "feature_hash": "h", "triage_macro_f1": 0.9,
+            "bands": {"SUGGEST": {"matches": 100, "false_matches": 20, "precision": 0.8}}}
     passed, lines = gate.evaluate(good, cfg, "h")
     assert passed and all(x.startswith(("PASS", "INFO")) for x in lines)
-    assert any("Wilson 95% lower bound 0.997, 4 false of 4000" in x for x in lines)
-    for k, v in {"model_precision": 0.99, "combined_precision": 0.98, "automation_share": 0.0,
-                 "median_days_saved": None, "test_positives": 999, "feature_hash": "other"}.items():
+    assert any("Wilson 95% lower bound 0.997 >= 0.995" in x for x in lines)
+    assert any(x.startswith("INFO SUGGEST") and "precision 0.8" in x for x in lines)
+    assert any(x.startswith("INFO Phase 5 operating point") for x in lines)
+    for k, v in {"auto_threshold": None, "model_precision": 0.99, "model_precision_wilson_lb": 0.99,
+                 "combined_precision": 0.98, "automation_share": 0.0, "median_days_saved": None,
+                 "test_positives": 999, "feature_hash": "other"}.items():
         passed, lines = gate.evaluate({**good, k: v}, cfg, "h")
         assert not passed and sum(x.startswith("FAIL") for x in lines) == 1, k
+    passed, lines = gate.evaluate({**good, "model_matches": 362, "model_precision_wilson_lb": 0.9895}, cfg, "h")
+    assert not passed and any("too few matches (362 < 765" in x for x in lines)
     # triage below its floor is reported, not failed (R26)
     passed, lines = gate.evaluate({**good, "triage_macro_f1": 0.5}, cfg, "h")
     assert passed and any("a classifier on ops_resolution is due" in x for x in lines)
@@ -88,13 +140,16 @@ def test_triage_rules_and_their_truth():
     assert triage.classify(None, thr, True, None) == "WRITE_OFF"
     assert triage.classify(0.0, 5000, True, None) == "CLAIM"
     assert triage.classify(0.0, -5000, False, "REVERSAL") == "CUSTOMER_CREDIT"
-    assert triage.classify(float("nan"), 5000, False, "CREDIT") == "ESCALATE"
+    assert triage.classify(float("nan"), 5000, False, "CREDIT") == "CUSTOMER_CREDIT"   # missing in ledger
+    assert triage.classify(0.0, 5000, False, None, has_twin=True) == "CLAIM"            # a duplicate copy
+    assert triage.classify(0.0, 5000, False, None) == "ESCALATE"
     t = evaluation.triage_truth
     assert t(None, None, 5000) == t("TIMING", None, 5000) == t("REVERSAL", "two_sided x", 5000) == "MATCH"
     assert t("MISSING_IN_SETTLEMENT", None, thr) == "WRITE_OFF"
     assert t("MISSING_IN_SETTLEMENT", None, 5000) == t("REVERSAL", "timeout x", 5000) == "CLAIM"
     assert t("REVERSAL", "deemed x", 5000) == "CUSTOMER_CREDIT"
-    assert t("MISSING_IN_LEDGER", None, 5000) == t("DUPLICATE", None, 5000) == "ESCALATE"
+    assert t("DUPLICATE", None, 5000) == "CLAIM" and t("MISSING_IN_LEDGER", None, 5000) == "CUSTOMER_CREDIT"
+    assert t("AMOUNT_MISMATCH", None, 5000) == "MATCH"
     assert set(triage.SUGGESTION) == set(triage.ACTIONS)
 
 
@@ -115,11 +170,14 @@ def test_registry_champion_is_the_highest_version(tmp_path, monkeypatch):
     clf = DummyClassifier(strategy="prior").fit([[0], [1]], [0, 1])
     f = tmp_path / "f.json"
     f.write_text("{}")
-    runs = [tracking.log_training({"as_of": f"2026-01-0{i}", "threshold": 0.9 + i / 100, "feature_hash": "h"},
-                                  {"m": 1.0}, clf, [f]) for i in (1, 2)]
+    runs = [tracking.log_training({"as_of": f"2026-01-0{i}", "feature_hash": "h"}, {"m": 1.0}, clf, [f])
+            for i in (1, 2)]
     tracking.log_gate(runs[0], {"model_precision": 1.0}, True, ["PASS x"])
     assert tracking.register(runs[0]) == 1
-    assert tracking.champion()["version"] == 1
-    assert tracking.register(runs[1]) == 2          # a later PASS becomes the champion
+    assert tracking.champion()["version"] == 1 and tracking.champion()["threshold"] is None
+    point = {"auto_threshold": 0.92, "suggest_threshold": 0.5, "noise_gap": 0.007}
+    tracking.log_operating_point(runs[1], point, [f])
+    assert tracking.register(runs[1], point) == 2          # a later PASS becomes the champion
     model, champ = tracking.load_champion()
-    assert champ["version"] == 2 and champ["threshold"] == pytest.approx(0.92) and model.predict([[0]]) is not None
+    assert champ["version"] == 2 and model.predict([[0]]) is not None
+    assert (champ["threshold"], champ["suggest_threshold"], champ["noise_gap"]) == pytest.approx((0.92, 0.5, 0.007))

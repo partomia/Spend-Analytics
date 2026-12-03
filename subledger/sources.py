@@ -149,11 +149,12 @@ def posting_events(src: dict[str, DataFrame], as_of: date, card_account: DataFra
 def leg_events(legs: DataFrame) -> DataFrame:
     """generated_leg rows in the same shape as posting_events()."""
     null_s, null_b = F.lit(None).cast("string"), F.lit(None).cast("boolean")
+    value_date = F.coalesce("effective_date", "value_date") if "effective_date" in legs.columns else F.col("value_date")
     return legs.select(
         F.lit("generated_leg").alias("source_kind"), F.col("leg_id").alias("source_id"),
         null_s.alias("source"), null_s.alias("channel"), null_s.alias("card_type"), null_b.alias("onus"),
         null_b.alias("atm_offus"), "leg_type", "cif", "txn_ts", F.col("value_date").alias("posting_date"),
-        "value_date", money("amount").alias("amount"), F.lit(0).cast("decimal(18,2)").alias("interchange"),
+        value_date.alias("value_date"), money("amount").alias("amount"), F.lit(0).cast("decimal(18,2)").alias("interchange"),
         F.coalesce(money("gst"), F.lit(0).cast("decimal(18,2)")).alias("gst"),
         F.col("account_id").alias("customer_account_id"), null_s.alias("payee_account_id"), "card_account_id",
         "network", "atm_id", "ext_ref", F.col("counterparty").alias("narration"), "branch_code", "counterparty",

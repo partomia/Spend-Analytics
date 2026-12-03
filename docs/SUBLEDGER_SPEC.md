@@ -505,6 +505,57 @@ R7 and is closed. Posting anomaly and cash forecast stay in Phase 7.
   predict.py answers all three actions locally; the full suite is green; verify passes. Then a
   PROJECT_LOG entry and a commit on feature/subledger. Stop.
 
+### Rulings R30–R33 (Phase 5 review, 2026-12-03). Recorded as Decisions 50–53 in SUBLEDGER_PLAN.md
+
+Phase 5 is committed as it stands; its gate is recorded as "PASS on point estimate, Wilson LB
+0.990 < 0.995; automation 0.8%: under review in 5.1". Phase 5.1 is a fix-up with the same rules:
+local only, no push, stop at the commit.
+
+- **R30 Operating point** (supersedes R23's 99.7% threshold rule). Label noise (about 0.56% wrong
+  confirmations) makes precision against ops labels understate the true precision, so a 99.7%
+  target against ops labels forces the threshold far too high.
+  - The evaluation report plots the precision-recall curve on the validation window against both
+    ops_resolution and break_truth, and reports the measured gap between the two.
+  - Two bands:
+    - AUTO_MATCH: the threshold where precision against ops labels is at least (0.995 − the
+      measured noise gap), as long as validation precision against truth is ≥ 0.995 and its
+      Wilson LB ≥ 0.995.
+    - SUGGEST: below AUTO_MATCH, down to the threshold where precision against truth is at least
+      0.97. Shown for one-click approval, with maker-checker; never posted automatically.
+  - Choosing the threshold reads break_truth, so it lives in evaluation code. The chosen
+    thresholds go to config / model metadata. Training code still never reads break_truth.
+- **R31 Gate** (test window):
+  - AUTO_MATCH precision against truth ≥ 0.995, with Wilson LB ≥ 0.995 (too few matches for that:
+    report it; the window is not widened to pass);
+  - combined precision of rules plus model ≥ 0.995;
+  - automation value per band: the share of manual ops confirmations auto-matched, the share
+    that become one-click, and the median days saved for each;
+  - recall per break type and file; candidate coverage.
+  - The Phase 5 and 5.1 operating points are reported side by side. No threshold is loosened.
+- **R32 Score stage determinism.** The score output for an as_of depends only on the inputs as of
+  that date, never on earlier score runs. Approvals and model matches are partitioned by as_of and
+  overwritten in full. The recon for an as_of never reads model matches from a run for the same or
+  a later as_of. verify's same-as_of check covers the score stage tables, and a test scores,
+  rescores and compares row for row. The origin of Phase 5's 28 stale approvals is explained and
+  their removal confirmed.
+- **R33 Resolutions for aged suspense**, in generate_ops_actions with parameters in config:
+  - DUPLICATE: a claim with the network or NPCI, then recovered (lag in config); a small share is
+    rejected and written off.
+  - MISSING_IN_LEDGER: the missing entry is posted with its original value date to the customer
+    account. An outward debit the bank cannot recover from the customer is written off as an
+    operational loss (new GL 5400).
+  - AMOUNT_MISMATCH partial: the explained difference is booked as a fee or charge adjustment; the
+    unexplained difference is claimed from the network.
+  - Every resolution posts through the posting rules; ESCALATE is only for what is left. Suspense
+    ageing is reported before and after; the target is a 90+ bucket shrunk to a small escalated
+    tail. Break rates and difficulty stay unchanged.
+- Also reported: triage macro F1 against truth and why 323 of the 1,998 open breaks got no triage
+  label; why ESCALATE was 49% of triage (after R33 it should mostly move to CLAIM or
+  CUSTOMER_CREDIT).
+- **Phase 5.1 done-when:** R30–R33 applied and reported with real numbers; verify passes,
+  including the score stage; all checks and tests are green; then a PROJECT_LOG entry and a
+  commit. Stop.
+
 ### Volume notes
 
 About 31.5M events give roughly 70–100M journal lines and about 120M account-day balances.

@@ -37,8 +37,13 @@ OPS_PREFIX = "OPS_"
 # ops actions the recon applies: matched as an OPS group, or moved to suspense
 OPS_MATCH_ACTIONS = ("CONFIRM_MATCH", "ADJUSTMENT", "WRITE_OFF")
 OPS_TRANSFER = "AGED_TRANSFER"
-# aged suspense (R28): a resolution clears the item from 2900; an escalation keeps it there
-OPS_RESOLVE = ("CLAIM_RECOVERED", "CLAIM_WRITE_OFF", "RECOVERY", "CUSTOMER_CREDIT", "SUSPENSE_WRITE_OFF")
+# aged suspense (R28, R33): a resolution clears the item from 2900; an escalation keeps it there
+OPS_RESOLVE = ("CLAIM_RECOVERED", "CLAIM_WRITE_OFF", "RECOVERY", "CUSTOMER_CREDIT", "SUSPENSE_WRITE_OFF",
+               "CUSTOMER_POSTING", "OPERATIONAL_LOSS", "FEE_ADJUSTMENT")
+# their legs: each posts CR 2900 on line 1
+OPS_RESOLVE_LEGS = ("OPS_CLAIM_RECOVERED", "OPS_CLAIM_WRITE_OFF", "OPS_RECOVERY", "OPS_CUSTOMER_CREDIT",
+                    "OPS_SUSPENSE_WRITE_OFF", "OPS_CUSTOMER_POSTING", "OPS_CARD_POSTING", "OPS_OPERATIONAL_LOSS",
+                    "OPS_SUSPENSE_CHARGES", "OPS_SUSPENSE_INCOME")
 OPS_ESCALATE = "ESCALATE"
 SUSPENSE_GL = "2900"
 
@@ -495,11 +500,7 @@ def break_queue(led: DataFrame, stl: DataFrame, result: dict, as_of: date, run_i
         bucket.alias("ageing_bucket"), F.lit(None).cast("string").alias("predicted_type"), status.alias("status"),
         "transferred_on",
         F.when(in_suspense, suspense_amount((F.col("item_side") == "LEDGER") & ~F.col("is_line"), "amount"))
-        .alias("suspense_amount"), "escalated_on",
-        F.lit(None).cast("string").alias("model_counterpart"), F.lit(None).cast("double").alias("model_score"),
-        F.lit(None).cast("string").alias("proposed_gl"), F.lit(None).cast(DEC).alias("proposed_amount"),
-        F.lit(None).cast("string").alias("triage_action"),
-        F.lit(run_id).alias("run_id"))
+        .alias("suspense_amount"), "escalated_on", F.lit(run_id).alias("run_id"))
 
 
 # ------------------------------------------------------------------ settlement journals (R12)

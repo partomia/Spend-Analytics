@@ -14,6 +14,8 @@ from pathlib import Path
 
 from subledger import config
 
+OPERATING_POINT = ("auto_threshold", "suggest_threshold", "noise_gap")
+
 
 def _env() -> None:
     os.environ.setdefault("MLFLOW_ALLOW_FILE_STORE", "true")
@@ -64,14 +66,32 @@ def log_gate(run_id: str, kpis: dict, passed: bool, lines: list[str]) -> None:
         mlflow.set_tags({"gate_passed": str(passed), "gate_detail": "\n".join(lines)[:4000]})
 
 
-def register(run_id: str) -> int:
+def log_operating_point(run_id: str, point: dict, files: list) -> None:
+    """The operating point evaluate_models chose (R30): params auto_threshold, suggest_threshold and
+    noise_gap on the training run, with the curve files."""
     mlflow = _mlflow()
-    mv = mlflow.register_model(f"runs:/{run_id}/model", config.settings()["registry"]["model_name"])
+    with mlflow.start_run(run_id=run_id):
+        mlflow.log_params({k: str(point[k]) for k in OPERATING_POINT})
+        for f in files:
+            mlflow.log_artifact(str(f))
+
+
+def register(run_id: str, tags: dict | None = None) -> int:
+    """A new version of the run's model, tagged with the operating point."""
+    mlflow = _mlflow()
+    mv = mlflow.register_model(f"runs:/{run_id}/model", config.settings()["registry"]["model_name"],
+                               tags={k: str(v) for k, v in (tags or {}).items()})
     return int(mv.version)
 
 
+def _num(v) -> float | None:
+    return None if v in (None, "", "None") else float(v)
+
+
 def champion() -> dict | None:
-    """{version, run_id, threshold, as_of} of the highest registered version, else None."""
+    """{version, run_id, threshold (the AUTO_MATCH threshold), suggest_threshold, noise_gap, as_of,
+    feature_hash} of the highest registered version, else None. The thresholds come from the
+    version's tags, else the run's params (a Phase 5 version has only its param threshold)."""
     mlflow = _mlflow()
     client = mlflow.MlflowClient()
     name = config.settings()["registry"]["model_name"]
@@ -83,7 +103,10 @@ def champion() -> dict | None:
         return None
     mv = max(versions, key=lambda v: int(v.version))
     params = client.get_run(mv.run_id).data.params
-    return {"version": int(mv.version), "run_id": mv.run_id, "threshold": float(params["threshold"]),
+    meta = {**params, **(mv.tags or {})}
+    auto = _num(meta.get("auto_threshold", meta.get("threshold")))
+    return {"version": int(mv.version), "run_id": mv.run_id, "threshold": auto,
+            "suggest_threshold": _num(meta.get("suggest_threshold")), "noise_gap": _num(meta.get("noise_gap")),
             "as_of": params.get("as_of"), "feature_hash": params.get("feature_hash")}
 
 

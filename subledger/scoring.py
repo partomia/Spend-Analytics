@@ -34,10 +34,11 @@ ADJUST_GL = {"charges": "5200", "income": "4400"}     # the team's ADJUST_CHARGE
 class Context:
     spark: SparkSession
     model: object
-    threshold: float
+    threshold: float                  # AUTO_MATCH (R30)
     as_of: date
     version: int | None = None
     feature_hash: str | None = None
+    suggest_threshold: float | None = None
     # frames by table name instead of the catalog (tests); rule_matches and spend_event included
     frames: dict | None = field(default=None, repr=False)
     _items: tuple | None = field(default=None, repr=False)
@@ -51,7 +52,8 @@ class Context:
             led, stl = features.items(f["journal_line"], f["settlement_line"], f["rule_matches"],
                                       f["ops_resolution"].where(F.col("action_date") <= F.lit(self.as_of)),
                                       self.as_of)
-            self._items = (led.localCheckpoint(), stl.localCheckpoint())
+            # cached, not checkpointed: spark.catalog.clearCache() frees them once a job is done
+            self._items = (led.cache(), stl.cache())
         return self._items
 
 
@@ -60,15 +62,21 @@ def load_context(spark: SparkSession, as_of: date | None = None, bundle: Path | 
     if bundle is not None:
         with open(bundle, "rb") as fh:
             b = pickle.load(fh)
-        model, thr, version, fh_ = b["model"], float(b["threshold"]), None, b.get("feature_hash")
+        if b.get("auto_threshold") is None:
+            raise RuntimeError(f"{bundle} has no operating point: run evaluate_models (gate)")
+        model, thr, version, fh_ = b["model"], float(b["auto_threshold"]), None, b.get("feature_hash")
+        sug = b.get("suggest_threshold")
     else:
         model, champ = tracking.load_champion() if tracking.enabled() else (None, None)
         if model is None:
             raise RuntimeError("no champion in the registry: run the gate (scripts/run_subl_local.py gate)")
-        thr, version, fh_ = champ["threshold"], champ["version"], champ.get("feature_hash")
+        if champ["threshold"] is None:
+            raise RuntimeError(f"champion v{champ['version']} has no AUTO_MATCH threshold")
+        thr, version, fh_, sug = champ["threshold"], champ["version"], champ.get("feature_hash"), \
+            champ.get("suggest_threshold")
     if as_of is None:
         as_of = spark.table(config.table("break_queue")).agg(F.max("as_of")).first()[0]
-    return Context(spark, model, thr, as_of, version, fh_)
+    return Context(spark, model, thr, as_of, version, fh_, None if sug is None else float(sug))
 
 
 def proposed(diff: float) -> dict:
@@ -78,11 +86,17 @@ def proposed(diff: float) -> dict:
             "proposed_amount": round(float(diff), 2)}
 
 
-def decision(score: float, diff: float, thr: float) -> str:
+def decision(score: float, diff: float, thr: float, suggest: float | None = None) -> str:
+    """AUTO_MATCH band: MATCH, or MATCH_WITH_EXCEPTION with an amount difference (waits for
+    approval); SUGGEST band: SUGGEST (one-click approval, maker-checker; never posted, R30)."""
     if score < thr:
-        return "NO_MATCH"
+        return "SUGGEST" if suggest is not None and score >= suggest else "NO_MATCH"
     tol = float(config.settings()["recon"]["amount_tolerance"])
     return "MATCH" if abs(diff) <= tol else "MATCH_WITH_EXCEPTION"
+
+
+def _tol() -> float:
+    return float(config.settings()["recon"]["amount_tolerance"])
 
 
 def candidates_for(ctx: Context, items: pd.DataFrame) -> pd.DataFrame:
@@ -102,8 +116,9 @@ def _match(req: dict, ctx: Context) -> dict:
         row = pd.DataFrame([{f: float(req["pair"].get(f, 0) or 0) for f in features.FEATURES}])
         s = float(match_model.score(ctx.model, row)[0])
         diff = float(req["pair"].get("amount_diff", 0) or 0)
-        out = {"score": round(s, 6), "threshold": ctx.threshold, "decision": decision(s, diff, ctx.threshold)}
-        if out["decision"] == "MATCH_WITH_EXCEPTION":
+        out = {"score": round(s, 6), "threshold": ctx.threshold, "suggest_threshold": ctx.suggest_threshold,
+               "decision": decision(s, diff, ctx.threshold, ctx.suggest_threshold)}
+        if out["decision"] in ("MATCH_WITH_EXCEPTION", "SUGGEST") and abs(diff) > _tol():
             out.update(proposed(diff))
         return out
     k = int(req.get("k", config.settings()["recon"]["top_k"]))
@@ -111,16 +126,17 @@ def _match(req: dict, ctx: Context) -> dict:
     cands = cands.sort_values(["score", "pair_id"], ascending=[False, True]).head(k)
     rows = []
     for r in cands.itertuples():
-        d = decision(r.score, r.amount_diff, ctx.threshold)
+        d = decision(r.score, r.amount_diff, ctx.threshold, ctx.suggest_threshold)
         row = {"l_id": r.l_id, "stl_line_id": r.stl_line_id, "score": round(float(r.score), 6),
                "amount_diff": round(float(r.amount_diff), 2), "day_diff": int(r.day_diff),
                "r3_suggested": int(r.r3_suggested), "decision": d}
-        if d == "MATCH_WITH_EXCEPTION":
+        if d in ("MATCH_WITH_EXCEPTION", "SUGGEST") and abs(r.amount_diff) > _tol():
             row.update(proposed(r.amount_diff))
         rows.append(row)
     best = rows[0]["decision"] if rows else "NO_CANDIDATES"
     return {"item_id": req["item_id"], "item_side": req["item_side"], "as_of": str(ctx.as_of),
-            "threshold": ctx.threshold, "model_version": ctx.version, "decision": best, "candidates": rows}
+            "threshold": ctx.threshold, "suggest_threshold": ctx.suggest_threshold, "model_version": ctx.version,
+            "decision": best, "candidates": rows}
 
 
 def _break_row(ctx: Context, item_id: str) -> dict | None:
@@ -134,14 +150,15 @@ def _classify(req: dict, ctx: Context) -> dict:
     if row is None:
         return {"error": f"{req['item_id']} is not in break_queue as of {ctx.as_of}"}
     side = row["item_side"]
-    record_type = None
+    record_type, twin = None, False
     if side == "SETTLEMENT":
-        rt = (ctx.table("settlement_line").where(F.col("stl_line_id") == req["item_id"])
-              .select("record_type").collect())
-        record_type = rt[0][0] if rt else None
+        _, stl = ctx.items()
+        line = stl.where(F.col("id") == req["item_id"])
+        rt = features.with_twin(line, stl, F.lit(ctx.as_of)).select("record_type", "has_twin").collect()
+        record_type, twin = (rt[0][0], bool(rt[0][1])) if rt else (None, False)
     m = _match({"item_id": req["item_id"], "item_side": side, "k": 1}, ctx)
     best = m["candidates"][0]["score"] if m["candidates"] else None
-    label = triage.classify(best, float(row["amount"]), side == "LEDGER", record_type)
+    label = triage.classify(best, float(row["amount"]), side == "LEDGER", record_type, twin)
     return {"item_id": req["item_id"], "item_side": side, "as_of": str(ctx.as_of), "status": row["status"],
             "age_days": row["age_days"], "amount": float(row["amount"]), "best_score": best,
             "triage_action": label, "suggested_action": triage.SUGGESTION[label],

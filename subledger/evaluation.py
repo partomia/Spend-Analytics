@@ -21,9 +21,11 @@ Report (R1 pairs come from recon_match_exact, the rest from the as_of snapshot, 
   4  coverage of the candidate set: open true pairs whose counterpart is in the top-k
 plus the close-rate guard (R12-R17 review) on the rules-only rate.
 
-model_kpis scores the match model's test window for its gate (R24, evaluate_models): precision of
-its matches with the Wilson lower bound, rules + model precision, the automation value against the
-team's confirmations, candidate coverage, recall per break type and file, and triage macro F1 (R26).
+operating_point chooses the match model's two bands on the validation window (R30, evaluate_models;
+choosing reads the answer key, so it lives here and training never does), pr_curve_svg plots its
+curves, and model_kpis scores the test window for the gate per band (R24, R31): precision with
+the Wilson lower bound, rules + model precision, the automation value against the team's
+confirmations, candidate coverage, recall per break type and file, and triage macro F1 (R26).
 """
 
 from __future__ import annotations
@@ -33,6 +35,7 @@ import math
 from datetime import date
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from pyspark.sql import DataFrame, SparkSession, Window
 from pyspark.sql import functions as F
@@ -276,64 +279,221 @@ def wilson_lower(ok: int, n: int, z: float = 1.959964) -> float | None:
 
 
 def triage_truth(break_type, detail, amount: float) -> str:
-    """The R26 / R28 resolution a break truly calls for (None: a clean item, it settles: MATCH)."""
+    """The R26 / R28 / R33 resolution a break truly calls for (None: a clean item, it settles: MATCH)."""
     exception = break_type in EXCEPTIONS or (break_type == "REVERSAL" and not str(detail).startswith("two_sided"))
     if break_type is None or not exception:
         return "MATCH"
     if abs(amount) <= float(config.settings()["ops"]["writeoff_threshold"]):
         return "WRITE_OFF"
-    if break_type == "MISSING_IN_SETTLEMENT" or (break_type == "REVERSAL" and str(detail).startswith("timeout")):
+    if break_type in ("MISSING_IN_SETTLEMENT", "DUPLICATE") or (
+            break_type == "REVERSAL" and str(detail).startswith("timeout")):
         return "CLAIM"
-    if break_type == "REVERSAL":
+    if break_type in ("REVERSAL", "MISSING_IN_LEDGER"):
         return "CUSTOMER_CREDIT"
     return "ESCALATE"
 
 
-def model_kpis(spark: SparkSession, as_of: date, window: tuple[date, date], decisions: pd.DataFrame,
-               pairs: pd.DataFrame, breaks: pd.DataFrame, triage: pd.DataFrame) -> dict:
-    """The match model's test-window KPIs against the answer key (R24): precision of its matches
-    (Wilson lower bound, false count), rules + model precision, automation value against the team's
-    confirmations, candidate coverage, recall per break type and file, and triage macro F1 (R26).
-    window: (first, last) break date of the test window; decisions, pairs, breaks and triage are
-    that window's rows from train_models."""
-    from sklearn.metrics import f1_score
+class TruthLabels:
+    """The answer key as of as_of in the shape the model's pairs need: label(df) adds `correct` to
+    a frame of (l_id, stl_line_id): a true pair, or both sides clean (the line has no truth row and
+    carries the item's exact reference)."""
 
-    f = frames(spark, as_of)
-    lo, hi = window
-    led = recon.ledger_items(f["journal_line"], as_of).select("item_id", "journal_id", F.col("ext_ref").alias("l_ref"))
-    stl = f["settlement_line"].where(F.col("settle_date") <= F.lit(as_of)).select(
-        "stl_line_id", F.col("ext_ref").alias("s_ref"))
-    truth = (f["truth"].join(led.select("journal_id", F.col("item_id").alias("l_item")), "journal_id", "left")
-             .withColumn("amount", F.abs(F.coalesce("ledger_amount", "settled_amount")).cast("double")).cache())
-    links = truth.where(F.col("l_item").isNotNull() & F.col("stl_line_id").isNotNull()).select(
-        F.col("l_item").alias("l_id"), "stl_line_id", "break_type", "stl_file").distinct().cache()
-    truth_stl = truth.where(F.col("stl_line_id").isNotNull()).select(F.col("stl_line_id").alias("_ts")).distinct()
+    def __init__(self, spark: SparkSession, as_of: date, f: dict[str, DataFrame] | None = None):
+        self.spark, self.f = spark, f or frames(spark, as_of)
+        f = self.f
+        self.led = recon.ledger_items(f["journal_line"], as_of).select(
+            "item_id", "journal_id", F.col("ext_ref").alias("l_ref"))
+        self.stl = f["settlement_line"].where(F.col("settle_date") <= F.lit(as_of)).select(
+            "stl_line_id", F.col("ext_ref").alias("s_ref"))
+        self.truth = (f["truth"].join(self.led.select("journal_id", F.col("item_id").alias("l_item")), "journal_id",
+                                      "left")
+                      .withColumn("amount", F.abs(F.coalesce("ledger_amount", "settled_amount")).cast("double"))
+                      .cache())
+        self.links = self.truth.where(F.col("l_item").isNotNull() & F.col("stl_line_id").isNotNull()).select(
+            F.col("l_item").alias("l_id"), "stl_line_id", "break_type", "stl_file").distinct().cache()
+        self.truth_stl = self.truth.where(F.col("stl_line_id").isNotNull()).select(
+            F.col("stl_line_id").alias("_ts")).distinct()
 
-    def correct(df: DataFrame) -> DataFrame:
-        tp = links.select("l_id", "stl_line_id", F.lit(1).alias("_t")).distinct()
+    def label(self, df: DataFrame) -> DataFrame:
+        tp = self.links.select("l_id", "stl_line_id", F.lit(1).alias("_t")).distinct()
         return (df.join(tp, ["l_id", "stl_line_id"], "left")
-                .join(truth_stl, F.col("stl_line_id") == F.col("_ts"), "left")
-                .join(led.select(F.col("item_id").alias("l_id"), "l_ref"), "l_id", "left")
-                .join(stl, "stl_line_id", "left")
-                .withColumn("correct", F.col("_t").isNotNull() | (F.col("_ts").isNull() & (F.col("l_ref") == F.col("s_ref"))))
+                .join(self.truth_stl, F.col("stl_line_id") == F.col("_ts"), "left")
+                .join(self.led.select(F.col("item_id").alias("l_id"), "l_ref"), "l_id", "left")
+                .join(self.stl, "stl_line_id", "left")
+                .withColumn("correct", F.col("_t").isNotNull()
+                            | (F.col("_ts").isNull() & (F.col("l_ref") == F.col("s_ref"))))
                 .drop("_t", "_ts", "l_ref", "s_ref"))
 
-    dec_cols = ["break_side", "item_id", "l_id", "stl_line_id", "score_date", "score"]
-    dec = spark.createDataFrame(decisions[dec_cols]) if len(decisions) else None
-    if dec is not None:
-        lab = correct(dec).cache()
-        n, ok = lab.count(), lab.where("correct").count()
-    else:
-        lab, n, ok = None, 0, 0
-    # rules matches made in the window (R1-R4 match dates), with the model's
+    def label_pandas(self, pairs: pd.DataFrame) -> pd.Series:
+        """`correct` of each (l_id, stl_line_id) row of pairs, aligned to its index."""
+        keys = pairs[["l_id", "stl_line_id"]].drop_duplicates()
+        if not len(keys):
+            return pd.Series(False, index=pairs.index)
+        got = self.label(self.spark.createDataFrame(keys.astype(str))).select(
+            "l_id", "stl_line_id", "correct").toPandas()
+        m = pairs[["l_id", "stl_line_id"]].merge(got, on=["l_id", "stl_line_id"], how="left")
+        return pd.Series(m["correct"].fillna(False).astype(bool).to_numpy(), index=pairs.index)
+
+
+def _curve_point(dec: pd.DataFrame, n_true: int, n_ops_pos: int) -> dict:
+    n, ok = len(dec), int(dec["truth"].sum())
+    lab = dec[dec["label"].notna()]
+    on, ook = len(lab), int((lab["label"] == 1).sum())
+    ltok = int(lab["truth"].sum())
+    return {"matches": n, "truth_correct": ok, "truth_precision": round(ok / n, 6) if n else None,
+            "truth_wilson_lb": wilson_lower(ok, n), "truth_recall": round(ok / n_true, 6) if n_true else None,
+            "ops_labelled": on, "ops_precision": round(ook / on, 6) if on else None,
+            "ops_recall": round(ook / n_ops_pos, 6) if n_ops_pos else None,
+            "labelled_truth_precision": round(ltok / on, 6) if on else None}
+
+
+def operating_point(val: pd.DataFrame, truth: pd.Series, ops5_precision: float = 0.997) -> dict:
+    """R30 (Decision 50): the two bands on the validation window from its scored candidate pairs
+    (val: score, label from ops_resolution, the pair columns decide needs) and their truth labels.
+
+    The curve is decide's one-to-one matches at a grid of thresholds (model.operating_point.grid
+    ranks of the matches at the lowest score, geometric towards the top), with precision and recall
+    against the team's labels (on the labelled matches) and against the answer key. The noise gap is
+    the answer key's precision minus the labels' precision on the same labelled matches, at the
+    lowest threshold whose matches are >= suggest_truth_precision correct (the SUGGEST floor: the
+    widest set of matches the bands use, enough labelled ones to measure it). AUTO_MATCH is the lowest threshold whose ops-label precision is at least
+    auto_precision - gap, while its truth precision and Wilson 95% lower bound are both at least
+    auto_precision; SUGGEST is the lowest threshold below it whose matches are at least
+    suggest_truth_precision correct (the curve's precision; the band's own precision, the pairs
+    decide_bands puts between the two, is reported as suggest_band). Also the Phase 5 rule (ops-label precision >= ops5_precision
+    by match_model.threshold) on the same model, for the side by side."""
+    from subledger import match_model
+    op = config.settings()["model"]["operating_point"]
+    target, s_floor, k = float(op["auto_precision"]), float(op["suggest_truth_precision"]), int(op["grid"])
+    v = val.assign(truth=truth.to_numpy())
+    scores = v["score"].to_numpy()
+    n_true = int(v.loc[v["truth"], ["l_id", "stl_line_id"]].drop_duplicates().shape[0])
+    n_ops_pos = int((v["label"] == 1).sum())
+    base = match_model.decide(v, scores, float(scores.min()) if len(v) else 0.0)
+    desc = np.sort(base["score"].to_numpy())[::-1]
+    if not len(desc):
+        return {"auto_threshold": None, "suggest_threshold": None, "noise_gap": None, "curve": [],
+                "reason": "no validation candidates"}
+    ranks = np.unique(np.r_[np.linspace(1, len(desc), k), np.geomspace(1, len(desc), k)].round().astype(int))
+    grid = np.unique(desc[ranks - 1])[::-1]
+    curve = []
+    for t in grid:
+        dec = match_model.decide(v, scores, float(t))
+        curve.append({"threshold": float(t), **_curve_point(dec, n_true, n_ops_pos)})
+    ok_floor = [c for c in curve if c["truth_precision"] is not None and c["truth_precision"] >= s_floor]
+    gap_at = ok_floor[-1] if ok_floor else curve[0]
+    gap = (round(gap_at["labelled_truth_precision"] - gap_at["ops_precision"], 6)
+           if gap_at["ops_precision"] is not None else None)
+    ops_target = target - (gap or 0.0)
+    auto = [c for c in curve if c["ops_precision"] is not None and c["ops_precision"] >= ops_target
+            and (c["truth_precision"] or 0) >= target and (c["truth_wilson_lb"] or 0) >= target]
+    auto_pt = auto[-1] if auto else None
+    # the most validation matches any threshold reaches with truth precision >= target: the LB's ceiling
+    best = max((c for c in curve if (c["truth_precision"] or 0) >= target), key=lambda c: c["matches"],
+               default=None)
+    out = {"grid_points": len(curve), "validation_candidates": len(v), "validation_true_pairs": n_true,
+           "noise_gap": gap, "noise_gap_at": gap_at, "ops_target": round(ops_target, 6),
+           "auto_threshold": auto_pt["threshold"] if auto_pt else None, "auto_point": auto_pt,
+           "widest_truth_precise_point": best, "curve": curve}
+    if auto_pt is None:
+        out["reason"] = (f"no threshold has ops precision >= {ops_target:.4f} with truth precision and Wilson LB "
+                         f">= {target}: at most {best['matches'] if best else 0} matches reach truth precision "
+                         f"{target} (zero false matches need >= {_lb_n(target)} for the LB)")
+    sug_pt = None
+    if auto_pt is not None and ok_floor and ok_floor[-1]["threshold"] < auto_pt["threshold"]:
+        sug_pt = ok_floor[-1]
+        band = match_model.decide_bands(v, scores, auto_pt["threshold"], sug_pt["threshold"])
+        out["suggest_band"] = _curve_point(band[band["band"] == "SUGGEST"], n_true, n_ops_pos)
+    out["suggest_threshold"] = sug_pt["threshold"] if sug_pt else None
+    out["suggest_point"] = sug_pt
+    lab = v[v["label"].notna()]
+    t5 = match_model.threshold(lab["score"].to_numpy(), lab["label"].to_numpy(), ops5_precision)
+    out["phase5"] = {"rule": f"ops-label precision >= {ops5_precision}", "threshold": t5,
+                     **_curve_point(match_model.decide(v, scores, t5), n_true, n_ops_pos)}
+    return out
+
+
+def _lb_n(target: float) -> int:
+    """The fewest matches, all correct, whose Wilson 95% lower bound reaches target."""
+    n = 1
+    while (wilson_lower(n, n) or 0) < target:
+        n += 1
+    return n
+
+
+def pr_curve_svg(op: dict, path: Path) -> None:
+    """The validation precision-recall curves, ops labels and answer key, as an SVG (no plotting
+    library in the environment)."""
+    w, h, m = 640, 420, 50
+    pts = [c for c in op["curve"] if c["truth_precision"] is not None]
+    y0 = 0.9                                       # the bands live near 1; lower points sit on the axis
+    x = lambda r: m + (w - 2 * m) * (r or 0)  # noqa: E731
+    y = lambda p: h - m - (h - 2 * m) * ((max(p, y0) - y0) / (1 - y0))  # noqa: E731
+
+    def line(xk, yk, colour):
+        xy = " ".join(f"{x(c[xk]):.1f},{y(c[yk]):.1f}" for c in pts if c[yk] is not None and c[xk] is not None)
+        return f'<polyline fill="none" stroke="{colour}" stroke-width="2" points="{xy}"/>'
+
+    marks = []
+    for key, colour in (("auto_point", "#2a7"), ("suggest_point", "#d80"), ("phase5", "#888")):
+        c = op.get(key)
+        if c and c.get("truth_recall") is not None:
+            marks.append(f'<circle cx="{x(c["truth_recall"]):.1f}" cy="{y(c["truth_precision"]):.1f}" r="5" '
+                         f'fill="{colour}"/><text x="{x(c["truth_recall"]) + 8:.1f}" '
+                         f'y="{y(c["truth_precision"]) - 6:.1f}" font-size="11">{key} {c["threshold"]:.5f}</text>')
+    ticks = "".join(f'<text x="{m - 8}" y="{y(p) + 4:.1f}" font-size="10" text-anchor="end">{p:.3f}</text>'
+                    for p in np.linspace(y0, 1, 6))
+    xt = "".join(f'<text x="{x(r):.1f}" y="{h - m + 16}" font-size="10" text-anchor="middle">{r:.1f}</text>'
+                 for r in np.linspace(0, 1, 6))
+    target = float(config.settings()["model"]["operating_point"]["auto_precision"])
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" font-family="sans-serif">'
+           f'<rect width="{w}" height="{h}" fill="white"/>'
+           f'<line x1="{m}" y1="{h - m}" x2="{w - m}" y2="{h - m}" stroke="black"/>'
+           f'<line x1="{m}" y1="{m}" x2="{m}" y2="{h - m}" stroke="black"/>{ticks}{xt}'
+           f'<line x1="{m}" y1="{y(target):.1f}" x2="{w - m}" y2="{y(target):.1f}" stroke="#c33" '
+           f'stroke-dasharray="4"/>'
+           + line("truth_recall", "truth_precision", "#1f5fbf") + line("ops_recall", "ops_precision", "#bf1f5f")
+           + "".join(marks)
+           + f'<text x="{w / 2}" y="20" font-size="13" text-anchor="middle">Validation precision-recall: answer key '
+             f'(blue) vs ops labels (red); noise gap {op.get("noise_gap")}</text>'
+           f'<text x="{w / 2}" y="{h - 10}" font-size="11" text-anchor="middle">recall</text></svg>')
+    path.write_text(svg)
+
+
+def model_kpis(spark: SparkSession, as_of: date, window: tuple[date, date], decisions: pd.DataFrame,
+               pairs: pd.DataFrame, breaks: pd.DataFrame, triage: pd.DataFrame,
+               labels: TruthLabels | None = None) -> dict:
+    """The match model's test-window KPIs against the answer key (R24, R31) per band of decisions
+    (band AUTO_MATCH, SUGGEST, and any other band reported apart, e.g. PHASE5): precision with the
+    Wilson lower bound and false count, the automation value against the team's confirmations (the
+    share the band matched, or proposed for one click, before the team; median days saved); rules +
+    AUTO_MATCH precision; candidate coverage; recall per band, break type and file; triage macro F1
+    (R26). The top-level model_* keys are the AUTO_MATCH band's. window: (first, last) break date of
+    the test window; decisions, pairs, breaks and triage are that window's rows."""
+    from sklearn.metrics import f1_score
+
+    tl_ = labels or TruthLabels(spark, as_of)
+    f, truth, links = tl_.f, tl_.truth, tl_.links
+    lo, hi = window
+    if "band" not in decisions.columns:
+        decisions = decisions.assign(band="AUTO_MATCH")
+    dec_cols = ["break_side", "item_id", "l_id", "stl_line_id", "score_date", "score", "band"]
+    dec = spark.createDataFrame(decisions[dec_cols]) if len(decisions) else spark.createDataFrame(
+        [], "break_side string, item_id string, l_id string, stl_line_id string, score_date date, score double, "
+            "band string")
+    lab = tl_.label(dec).cache()
+    by_band = {r["band"]: (r["n"], r["ok"]) for r in lab.groupBy("band").agg(
+        F.count("*").alias("n"), F.sum(F.col("correct").cast("int")).alias("ok")).collect()}
+
+    # rules matches made in the window (R1-R4 match dates)
     both = f["recon_match"].drop("as_of").unionByName(f["recon_match_exact"])
     rules = (both.where(F.col("rule_tier").isin(*RULE_TIERS) & F.col("stl_line_id").isNotNull()
                         & (F.col("matched_on") >= F.lit(lo)) & (F.col("matched_on") <= F.lit(hi)))
              .select(F.concat_ws("#", "journal_id", F.col("line_no").cast("string")).alias("l_id"), "stl_line_id"))
-    rl = correct(rules)
+    rl = tl_.label(rules)
     rn, rok = rl.count(), rl.where("correct").count()
 
-    # automation value: the team's confirmations in the window the model made first
+    # automation value: the team's confirmations in the window a band matched or proposed first
     item = F.concat_ws("#", "journal_id", F.col("line_no").cast("string"))
     manual = (f["ops_resolution"].where((F.col("action_type") == "CONFIRM_MATCH") & F.col("journal_id").isNotNull()
                                         & F.col("stl_line_id").isNotNull()
@@ -341,12 +501,9 @@ def model_kpis(spark: SparkSession, as_of: date, window: tuple[date, date], deci
                                         & (F.col("action_date") <= F.lit(as_of)))
               .groupBy(item.alias("l_id"), "stl_line_id").agg(F.min("action_date").alias("action_date")))
     n_manual = manual.count()
-    if dec is not None:
-        first = (manual.join(dec.select("l_id", "stl_line_id", "score_date"), ["l_id", "stl_line_id"])
-                 .where(F.col("score_date") < F.col("action_date"))
-                 .select(F.datediff("action_date", "score_date").alias("saved")).toPandas())
-    else:
-        first = pd.DataFrame({"saved": []})
+    first = (manual.join(dec.select("l_id", "stl_line_id", "score_date", "band"), ["l_id", "stl_line_id"])
+             .where(F.col("score_date") < F.col("action_date"))
+             .select("band", F.datediff("action_date", "score_date").alias("saved")).toPandas())
 
     # coverage and recall: the true pairs of the window's breaks
     brk = spark.createDataFrame(breaks[["break_side", "item_id"]])
@@ -355,24 +512,38 @@ def model_kpis(spark: SparkSession, as_of: date, window: tuple[date, date], deci
                                   .select(F.col("item_id").alias("stl_line_id")), "stl_line_id"))
           .distinct())
     cand = spark.createDataFrame(pairs[["l_id", "stl_line_id"]].drop_duplicates()).withColumn("_c", F.lit(1))
-    got = (dec.select("l_id", "stl_line_id").distinct().withColumn("_m", F.lit(1)) if dec is not None
-           else spark.createDataFrame([], "l_id string, stl_line_id string, _m int"))
-    tl = (tl.join(cand, ["l_id", "stl_line_id"], "left").join(got, ["l_id", "stl_line_id"], "left")
-          .withColumn("_c", F.coalesce("_c", F.lit(0))).withColumn("_m", F.coalesce("_m", F.lit(0))).cache())
-    cov = tl.agg(F.count("*").alias("n"), F.sum("_c").alias("c"), F.sum("_m").alias("m")).first()
+    flags = (dec.groupBy("l_id", "stl_line_id").agg(
+        F.max((F.col("band") == "AUTO_MATCH").cast("int")).alias("_m"),
+        F.max((F.col("band") == "SUGGEST").cast("int")).alias("_s")))
+    tl = (tl.join(cand, ["l_id", "stl_line_id"], "left").join(flags, ["l_id", "stl_line_id"], "left")
+          .fillna(0, ["_c", "_m", "_s"]).cache())
+    agg = [F.count("*").alias("n"), F.sum("_c").alias("c"), F.sum("_m").alias("m"), F.sum("_s").alias("s")]
+    cov = tl.agg(*agg).first()
 
     def recall(by: str) -> dict:
-        return {r[by]: {"true_pairs": r["n"], "in_candidates": r["c"], "model_matched": r["m"],
-                        "recall": _rate(r["m"], r["n"]), "coverage": _rate(r["c"], r["n"])}
-                for r in sorted(tl.groupBy(by).agg(F.count("*").alias("n"), F.sum("_c").alias("c"),
-                                                   F.sum("_m").alias("m")).collect(), key=lambda r: str(r[by]))}
+        return {r[by]: {"true_pairs": r["n"], "in_candidates": r["c"], "auto_matched": r["m"], "suggested": r["s"],
+                        "recall": _rate(r["m"], r["n"]), "recall_with_suggest": _rate(r["m"] + r["s"], r["n"]),
+                        "coverage": _rate(r["c"], r["n"])}
+                for r in sorted(tl.groupBy(by).agg(*agg).collect(), key=lambda r: str(r[by]))}
 
-    false_by_type = {}
-    if lab is not None:
-        bt = truth.select(F.col("l_item").alias("l_id"), F.col("break_type").alias("_bt")).where(
-            F.col("l_id").isNotNull()).dropDuplicates(["l_id"])
-        for r in lab.where(~F.col("correct")).join(bt, "l_id", "left").groupBy("_bt").count().collect():
-            false_by_type[str(r["_bt"] or "clean item")] = r["count"]
+    bt = truth.select(F.col("l_item").alias("l_id"), F.col("break_type").alias("_bt")).where(
+        F.col("l_id").isNotNull()).dropDuplicates(["l_id"])
+    false_by = {}
+    for r in lab.where(~F.col("correct")).join(bt, "l_id", "left").groupBy("band", "_bt").count().collect():
+        false_by.setdefault(r["band"], {})[str(r["_bt"] or "clean item")] = r["count"]
+
+    def band(name: str) -> dict:
+        n, ok = by_band.get(name, (0, 0))
+        ok = ok or 0
+        saved = first.loc[first["band"] == name, "saved"]
+        return {"matches": n, "false_matches": n - ok, "precision": round(ok / n, 6) if n else None,
+                "wilson_lb": wilson_lower(ok, n), "false_by_break_type": false_by.get(name, {}),
+                "confirmations_first": len(saved), "share_of_manual": round(len(saved) / n_manual, 6)
+                if n_manual else None, "median_days_saved": float(saved.median()) if len(saved) else None}
+
+    bands = {b: band(b) for b in sorted(set(decisions["band"]) | {"AUTO_MATCH", "SUGGEST"})}
+    auto = bands["AUTO_MATCH"]
+    n_a, ok_a = auto["matches"], auto["matches"] - auto["false_matches"]
 
     # triage against the truth (R26)
     f1, f1_detail = None, {}
@@ -394,24 +565,29 @@ def model_kpis(spark: SparkSession, as_of: date, window: tuple[date, date], deci
         rows["truth_action"] = [
             "MATCH" if d else triage_truth(b if isinstance(b, str) else None, dt, a)
             for b, dt, a, d in zip(rows["break_type"], rows["detail"], rows["amount"], dup_item)]
-        labels = [a for a in ACTIONS if a in set(rows["truth_action"]) | set(rows["triage_action"])]
-        f1 = round(float(f1_score(rows["truth_action"], rows["triage_action"], labels=labels, average="macro")), 4)
-        per = f1_score(rows["truth_action"], rows["triage_action"], labels=labels, average=None)
-        f1_detail = {"breaks": len(rows), "per_label_f1": {lb: round(float(v), 4) for lb, v in zip(labels, per)},
+        labels_ = [a for a in ACTIONS if a in set(rows["truth_action"]) | set(rows["triage_action"])]
+        f1 = round(float(f1_score(rows["truth_action"], rows["triage_action"], labels=labels_, average="macro")), 4)
+        per = f1_score(rows["truth_action"], rows["triage_action"], labels=labels_, average=None)
+        f1_detail = {"breaks": len(rows), "per_label_f1": {lb: round(float(v), 4) for lb, v in zip(labels_, per)},
                      "truth": rows["truth_action"].value_counts().to_dict(),
-                     "predicted": rows["triage_action"].value_counts().to_dict()}
+                     "predicted": rows["triage_action"].value_counts().to_dict(),
+                     "confusion": rows.groupby(["truth_action", "triage_action"]).size().rename("n").reset_index()
+                     .to_dict("records")}
 
     return {
-        "test_window": [str(lo), str(hi)], "model_matches": n, "model_false_matches": n - ok,
-        "model_precision": round(ok / n, 6) if n else None, "model_precision_wilson_lb": wilson_lower(ok, n),
-        "model_false_by_break_type": false_by_type,
+        "test_window": [str(lo), str(hi)], "bands": bands,
+        "model_matches": n_a, "model_false_matches": n_a - ok_a, "model_precision": auto["precision"],
+        "model_precision_wilson_lb": auto["wilson_lb"], "model_false_by_break_type": auto["false_by_break_type"],
         "rules_matches": rn, "rules_false_matches": rn - rok,
-        "combined_precision": round((ok + rok) / (n + rn), 6) if n + rn else None,
-        "manual_confirmations": n_manual, "automated_confirmations": len(first),
-        "automation_share": round(len(first) / n_manual, 6) if n_manual else None,
-        "median_days_saved": float(first["saved"].median()) if len(first) else None,
+        "combined_precision": round((ok_a + rok) / (n_a + rn), 6) if n_a + rn else None,
+        "manual_confirmations": n_manual, "automated_confirmations": auto["confirmations_first"],
+        "automation_share": auto["share_of_manual"], "median_days_saved": auto["median_days_saved"],
+        "one_click_confirmations": bands["SUGGEST"]["confirmations_first"],
+        "one_click_share": bands["SUGGEST"]["share_of_manual"],
+        "one_click_median_days_saved": bands["SUGGEST"]["median_days_saved"],
         "candidate_coverage": _rate(cov["c"] or 0, cov["n"]), "test_true_pairs": cov["n"],
         "model_recall": _rate(cov["m"] or 0, cov["n"]),
+        "recall_with_suggest": _rate((cov["m"] or 0) + (cov["s"] or 0), cov["n"]),
         "recall_by_break_type": recall("break_type"), "recall_by_file": recall("stl_file"),
         "triage_macro_f1": f1, "triage": f1_detail,
     }

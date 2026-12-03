@@ -230,19 +230,34 @@ def inputs(spark, as_of: date) -> dict[str, DataFrame]:
             "ops_resolution": spark.table(t("ops_resolution")).where(F.col("action_date") <= F.lit(as_of))}
 
 
+TWIN_KEY = ["gl_code", "ref", "amount", "txn_date"]
+
+
+def with_twin(b: DataFrame, stl: DataFrame, day: F.Column) -> DataFrame:
+    """b (settlement items: id and TWIN_KEY) with has_twin: another line of the same GL, cleaned
+    reference, amount and txn date arrived by day (a duplicate copy, R33)."""
+    tw = stl.select(*TWIN_KEY, F.col("id").alias("_tid"), F.col("avail").alias("_tav"))
+    hit = (b.select("id", *TWIN_KEY, day.alias("_day")).join(tw, TWIN_KEY)
+           .where((F.col("_tid") != F.col("id")) & (F.col("_tav") <= F.col("_day")))
+           .select("id").distinct().withColumn("has_twin", F.lit(True)))
+    return b.join(hit, "id", "left").withColumn("has_twin", F.coalesce("has_twin", F.lit(False)))
+
+
 def break_frame(led: DataFrame, stl: DataFrame, as_of: date) -> DataFrame:
-    """One row per break, candidates or not, for triage (R26): its side, amount, record type and
-    whether it is still open, untouched by the team, triage.after_days after its break date (known
-    on that day; NULL while that day is after as_of)."""
+    """One row per break, candidates or not, for triage (R26): its side, amount, record type,
+    whether a settlement line has a twin by the triage date, and whether it is still open, untouched
+    by the team, triage.after_days after its break date (known on that day; NULL while that day is
+    after as_of)."""
     after = int(config.settings()["triage"]["after_days"])
 
     def side(x, name):
-        b = breaks(x, as_of)
         tri = F.date_add("score_date", after)
+        b = breaks(x, as_of)
+        b = with_twin(b, x, tri) if name == "SETTLEMENT" else b.withColumn("has_twin", F.lit(False))
         still = (F.col("closed_on").isNull() | (F.col("closed_on") > tri)) & (
             F.col("taken_on").isNull() | (F.col("taken_on") > tri))
         return b.select(F.lit(name).alias("break_side"), F.col("id").alias("item_id"), "score_date", "gl_code",
-                        F.col("amount").cast("double").alias("amount"), "record_type",
+                        F.col("amount").cast("double").alias("amount"), "record_type", "has_twin",
                         F.when(tri <= F.lit(as_of), still).alias("open_at_triage"))
     return side(led, "LEDGER").unionByName(side(stl, "SETTLEMENT"))
 

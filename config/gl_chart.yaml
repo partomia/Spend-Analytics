@@ -37,3 +37,4 @@ accounts:
   - {code: "5100", name: Interest expense on deposits, type: EXPENSE, normal: DR}
   - {code: "5200", name: Network charges and settlement differences, type: EXPENSE, normal: DR}
   - {code: "5300", name: Reconciliation write-offs, type: EXPENSE, normal: DR}
+  - {code: "5400", name: Operational losses, type: EXPENSE, normal: DR}

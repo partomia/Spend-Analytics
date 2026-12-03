@@ -143,8 +143,10 @@ def _run(spark, jobs, world, as_of):
                                                              frames["generated_leg"]).items()}
     frames["generated_leg"] = frames["generated_leg"].unionByName(settled.pop("generated_leg")).localCheckpoint()
     frames.update(settled)
-    worked = {k: v.localCheckpoint() for k, v in ops.build(frames["break_truth"], frames["settlement_line"], as_of,
-                                                            run_id, world["spend_event"]).items()}
+    worked = {k: v.localCheckpoint() for k, v in ops.build(
+        frames["break_truth"], frames["settlement_line"], as_of, run_id, world["spend_event"],
+        sources.deposit_accounts(world["account"], as_of),
+        ops.cloned_legs(frames["break_truth"], frames["generated_leg"]).localCheckpoint()).items()}
     frames["generated_leg"] = frames["generated_leg"].unionByName(worked.pop("generated_leg")).localCheckpoint()
     frames.update(worked)
     lines = journal.build(spark, world, as_of, run_id, frames["card_account"], frames["onus_vpa_account"],
@@ -399,7 +401,7 @@ def test_reconciliation_team(run_full):
     booked = lines.where("event_type LIKE 'OPS_%'").select("journal_id").distinct()
     assert journals.count() and journals.exceptAll(booked).count() == 0
     assert legs.where("leg_type LIKE 'OPS_%' AND clearing_gl IS NULL").count() == 0
-    resolve = [f"OPS_{a}" for a in recon.OPS_RESOLVE]
+    resolve = recon.OPS_RESOLVE_LEGS
     ops_lines = lines.where("event_type LIKE 'OPS_%' AND line_no = 1")
     assert ops_lines.where(~F.col("event_type").isin(*resolve) & ~F.col("gl_code").isin(*recon.CLEARING)).count() == 0
     # an R28 resolution clears 2900 on its first line
@@ -412,9 +414,20 @@ def test_reconciliation_team(run_full):
     # R28: aged suspense is resolved through the posting rules (CR 2900), or escalated with a date
     res = ops.where(F.col("action_type").isin(*recon.OPS_RESOLVE))
     assert res.count() and res.where("leg_id IS NULL").count() == 0
-    res_lines = lines.where(F.col("event_type").isin(*[f"OPS_{a}" for a in recon.OPS_RESOLVE]))
+    res_lines = lines.where(F.col("event_type").isin(*recon.OPS_RESOLVE_LEGS))
     assert res_lines.where("gl_code = '2900'").count() == res.count()
     assert ops.where("action_type = 'ESCALATE' AND leg_id IS NOT NULL").count() == 0
+    # R33: a missing-in-ledger posting reaches the customer with the event's original value date
+    post = legs.where(F.col("leg_type").isin("OPS_CUSTOMER_POSTING", "OPS_CARD_POSTING"))
+    assert post.where("effective_date IS NULL OR effective_date > value_date").count() == 0
+    assert post.where("account_id IS NULL AND card_account_id IS NULL").count() == 0
+    booked_post = lines.where(F.col("event_type").isin("OPS_CUSTOMER_POSTING", "OPS_CARD_POSTING")
+                              & (F.col("line_no") == 2))
+    assert booked_post.count() and booked_post.where("value_date > posting_date").count() == 0
+    # every item in 2900 has at most one resolution day (the suspense DQ check groups by ext_ref)
+    day = res.join(legs.select("leg_id", "ext_ref"), "leg_id").groupBy("ext_ref").agg(
+        F.countDistinct("action_date").alias("n"))
+    assert day.where("n > 1").count() == 0
     assert bq.where("escalated_on IS NOT NULL AND escalated_on > as_of").count() == 0
 
 
@@ -537,10 +550,10 @@ def test_model_gate_and_scorer(spark, world, run_full, model_run, tmp_path):
     clf = match_model.train(pdf)
     pdf["score"] = match_model.score(clf, pdf)
     lab = pdf[pdf["label"].notna()]
-    thr = match_model.threshold(lab["score"].to_numpy(), lab["label"].to_numpy())
-    thr = min(thr, 0.5)
-    dec = match_model.decide(pdf, pdf["score"].to_numpy(), thr)
+    thr = min(match_model.threshold(lab["score"].to_numpy(), lab["label"].to_numpy(), 0.995), 0.5)
+    dec = match_model.decide_bands(pdf, pdf["score"].to_numpy(), thr, thr / 10)
     assert len(dec) and dec["l_id"].is_unique and dec["stl_line_id"].is_unique
+    assert set(dec["band"]) <= {"AUTO_MATCH", "SUGGEST"}
     tb = brk[brk["open_at_triage"].astype("boolean").fillna(False).astype(bool)].copy()
     tb["triage_action"] = triage.classify_frame(tb, pdf.groupby(["break_side", "item_id"])["score"].max()).to_numpy()
     assert set(tb["triage_action"]) <= set(triage.ACTIONS)
@@ -552,18 +565,21 @@ def test_model_gate_and_scorer(spark, world, run_full, model_run, tmp_path):
     import unittest.mock as mock
     with mock.patch.object(evaluation, "frames", lambda spark_, as_of: f):
         k = evaluation.model_kpis(spark, AS_OF, (START, AS_OF), dec, pdf, brk, tb)
-    assert k["model_matches"] == len(dec) and 0 <= k["model_precision"] <= 1
+    assert k["model_matches"] == (dec["band"] == "AUTO_MATCH").sum() and 0 <= k["model_precision"] <= 1
+    assert k["bands"]["SUGGEST"]["matches"] == (dec["band"] == "SUGGEST").sum()
     assert k["model_precision_wilson_lb"] <= k["model_precision"]
     assert k["manual_confirmations"] > 0 and k["triage_macro_f1"] is not None
     assert set(k["recall_by_break_type"]) and 0 <= k["candidate_coverage"] <= 1
-    k.update(test_positives=int((pdf["label"] == 1).sum()), feature_hash=features.feature_hash())
+    k.update(test_positives=int((pdf["label"] == 1).sum()), feature_hash=features.feature_hash(),
+             auto_threshold=thr, suggest_threshold=thr / 10, min_auto_matches_for_lb=765)
     passed, lines_ = gate.evaluate(k, config.settings()["gate"], features.feature_hash())
     assert all(x.startswith(("PASS ", "FAIL ", "INFO ")) for x in lines_) and isinstance(passed, bool)
 
     # the scorer on the world (a bundle stands in for the registry)
     bundle = tmp_path / "model.pkl"
     with open(bundle, "wb") as fh:
-        pickle.dump({"model": clf, "threshold": thr, "feature_hash": features.feature_hash()}, fh)
+        pickle.dump({"model": clf, "auto_threshold": thr, "suggest_threshold": thr / 10,
+                     "feature_hash": features.feature_hash()}, fh)
     jl, sl, rm, ops = _model_inputs(frames, lines)
     tables = {**frames, "journal_line": lines, "rule_matches": rm, "spend_event": world["spend_event"]}
     ctx = scoring.load_context(spark, AS_OF, bundle)
@@ -578,7 +594,7 @@ def test_model_gate_and_scorer(spark, world, run_full, model_run, tmp_path):
     item = frames["break_queue"].where("status = 'BREAK'").orderBy(F.col("age_days").desc(), "item_id").first()
     r = scoring.score({"action": "match", "item_id": item["item_id"], "item_side": item["item_side"], "k": 3}, ctx)
     assert "error" not in r and len(r["candidates"]) <= 3
-    assert all(c["decision"] in ("MATCH", "NO_MATCH", "MATCH_WITH_EXCEPTION") for c in r["candidates"])
+    assert all(c["decision"] in ("MATCH", "NO_MATCH", "MATCH_WITH_EXCEPTION", "SUGGEST") for c in r["candidates"])
     r = scoring.score({"action": "classify_break", "item_id": item["item_id"], "item_side": item["item_side"]}, ctx)
     assert r["triage_action"] in triage.ACTIONS and r["suggested_action"]
     acct = lines.where("account_id IS NOT NULL AND event_type LIKE 'OPS_%'").orderBy("posting_date", "account_id").first() \
@@ -588,3 +604,39 @@ def test_model_gate_and_scorer(spark, world, run_full, model_run, tmp_path):
     assert r["ties"] and len(r["journal_lines"]) + len(r["ops_adjustments"]) > 0
     assert np.isclose(r["opening_balance"] + r["movement_cr_minus_dr"], r["closing_balance"], atol=0.01)
     assert "error" in scoring.score({"action": "nope"}, ctx)
+
+
+def test_score_is_deterministic(spark, world, run_full, model_run, tmp_path):
+    """R32: score_breaks' output for an as_of depends only on that as_of's inputs: score, rescore on
+    a fresh context, compare row for row; it never writes reconcile_rules' tables."""
+    import pickle
+    pdf, _ = model_run
+    frames, lines, _ = run_full
+    clf = match_model.train(pdf.assign(score_date=pdf["score_date"].astype("datetime64[ns]").dt.date))
+    bundle = tmp_path / "model.pkl"
+    with open(bundle, "wb") as fh:
+        pickle.dump({"model": clf, "auto_threshold": 0.9, "suggest_threshold": 0.3,
+                     "feature_hash": features.feature_hash()}, fh)
+    _, _, rm, _ = _model_inputs(frames, lines)
+    tables = {**frames, "journal_line": lines, "rule_matches": rm, "spend_event": world["spend_event"]}
+    job = _load(ROOT / "cai" / "subledger" / "jobs" / "score_breaks.py")
+
+    def score(run_id):
+        ctx = scoring.load_context(spark, AS_OF, bundle)
+        ctx.frames = tables
+        out, counts = job.build(ctx, frames["break_queue"], run_id)
+        return {k: v.localCheckpoint() for k, v in out.items()}, counts
+    first, c1 = score("t-score-1")
+    again, c2 = score("t-score-2")
+    assert set(first) == {"model_match", "break_triage"} and c1 == c2
+    for t in first:
+        a, b = first[t].drop("run_id"), again[t].drop("run_id")
+        assert a.count() and a.exceptAll(b).count() == 0 and b.exceptAll(a).count() == 0, t
+    mm = first["model_match"]
+    assert mm.groupBy("match_id").count().where("count > 1").count() == 0
+    assert {r[0] for r in mm.select("status").distinct().collect()} <= {"MATCHED", "APPROVAL", "SUGGESTED"}
+    assert mm.where("band = 'SUGGEST' AND status != 'SUGGESTED'").count() == 0
+    assert mm.where("status = 'MATCHED' AND proposed_gl IS NOT NULL").count() == 0
+    tri = first["break_triage"]
+    assert tri.where(F.col("age_days") < int(config.settings()["triage"]["after_days"])).count() == 0
+    assert c1["untriaged_younger_than_after_days"] == c1["breaks_scored"] - c1["triaged"]

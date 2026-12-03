@@ -1202,3 +1202,62 @@ Ideas taken from the CXR Triage CAI build guide and adapted (PLAN decisions 21-2
 - DQ: 30 checks PASS. verify 38/38 PASS (as of 2026-09-25, prefix 2026-06-29; the score stage
   is not in verify yet: R32).
 - pytest: 355 passed.
+
+## 2026-12-03: Sub-ledger Phase 5.1 (two-band operating point, gate per band, score determinism, aged suspense II), branch `feature/subledger`
+
+- Rulings R30-R33 are in `docs/SUBLEDGER_SPEC.md` and recorded as Decisions 50-53 in
+  `docs/SUBLEDGER_PLAN.md`. Local only: nothing touches CAI. Same model and features as Phase 5
+  (feature_hash eadc0e59339980a7); only the operating point, the gate and the scorer changed.
+- R30 operating point (validation window 2026-02-24 .. 2026-06-08, 210 grid points, curves in
+  `pr_curve.json` / `pr_curve.svg`): noise gap 0.0068 (truth 0.9811 vs ops labels 0.9743 on the
+  1,909 labelled matches at the SUGGEST floor), so the AUTO ops target is 0.9882. **AUTO_MATCH
+  threshold 0.97876**: 1,899 validation matches, truth precision 0.9995, Wilson LB 0.9970, ops
+  precision 0.9920, truth recall 0.640. **SUGGEST threshold 0.81264**: cumulative truth precision
+  0.9770 (2,084 matches); the band's own 185 pairs are only 0.746 correct.
+- R31 gate (test window 2026-06-09 .. 2026-09-25, 5,352 test positives, not widened): **PASS**,
+  registered as `subledger-match` version 3, the champion. AUTO_MATCH 1,999 matches, 1 false
+  (a TIMING item), precision 0.9995, Wilson LB 0.9972 (765 needed for an LB of 0.995 at zero
+  errors: 1,999 >= 765); rules + AUTO 0.999998 (651,536 rule pairs, 0 false); automation 1,800 of
+  40,278 manual confirmations made first (4.5%, Phase 5: 0.83%), median 2 days saved; recall
+  15.1% (Phase 5: 2.7%; amount mismatch 97.3%, reference noise 17.6%, one-to-many 11.0%,
+  duplicate 0.9%); candidate coverage 0.225 unchanged. Side by side, the Phase 5 rule (ops
+  precision >= 0.997, threshold 0.99983) on the same model and window: 362 matches, 0 false,
+  Wilson LB 0.9895, 0.83% automation. Version 2 is the same model and numbers, registered by an
+  earlier gate run on the same data.
+- Miss: the SUGGEST band. Test: 168 matches, 40 false (TIMING 30, missing in settlement 5,
+  one-to-many 4, reference noise 1), precision 0.762, Wilson LB 0.692; one-click share 0.3% of
+  the manual confirmations, median 3 days saved; recall with SUGGEST 16.1% (+1.0 point). The
+  0.97 floor holds only for the cumulative curve, which the AUTO band dominates. Reported, not
+  tuned: its pairs are shown for maker-checker and never posted.
+- R32 score determinism. Origin of Phase 5's 28 approvals: score_breaks wrote APPROVAL into
+  break_queue, and a rerun scored only status BREAK, so those items were never rescored and the
+  MERGE kept their old values (0 new matches). score now writes its own as_of snapshots
+  `subl_gold.model_match` and `subl_gold.break_triage`, overwritten in full, and reads only
+  reconcile_rules' snapshot, the silver lines and the champion. `spark_io.write_table` drops the
+  model columns schema.py no longer has. Confirmed on the local tables: break_queue has no
+  model columns and no APPROVAL status, recon_match has no MODEL tier. Score as of 2026-09-25
+  (v3): 2,026 breaks, 8,695 candidates; AUTO 79 APPROVAL + 3 MATCHED, SUGGEST 3; identical in
+  verify's two runs and in the score stage. test_score_is_deterministic passes.
+- Triage (R26 with R33's mapping), test window: macro F1 0.889 (Phase 5: 0.901; MATCH 0.79,
+  WRITE_OFF 0.93, CLAIM 0.86, CUSTOMER_CREDIT 0.975); rules suffice. As of 2026-09-25: 1,697
+  triaged (CLAIM 1,069, CUSTOMER_CREDIT 500, MATCH 121, WRITE_OFF 7, ESCALATE 0, was 823 = 49%:
+  duplicate copies now go to CLAIM and missing-in-ledger lines to CUSTOMER_CREDIT); 329 breaks
+  got no label because they are younger than triage.after_days (Phase 5: 323 of 1,998).
+- R33 aged suspense, as of 2026-09-25: the 90+ bucket holds 1,080 items (Phase 5: 12,223 after R28,
+  22,581 before), all escalated and all unresolved amount-mismatch pairs (rounding 396, fee
+  netted 320, partial 364, never worked by construction, ops.unresolved_share). Buckets 0-30
+  1,752, 31-90 2,060. Actions: CLAIM_RAISED 14,307, CLAIM_RECOVERED 11,116, CLAIM_WRITE_OFF
+  2,992, CUSTOMER_POSTING 4,321, OPERATIONAL_LOSS 733 (new GL 5400), FEE_ADJUSTMENT 1,832,
+  RECOVERY 1,496, CUSTOMER_CREDIT 1,424, SUSPENSE_WRITE_OFF 694, ESCALATE 1,082. Break rates and
+  difficulty are unchanged: generate_settlement only gained a NULL effective_date column. The
+  suspense check passes.
+- Fix: `test_an_earlier_as_of_gives_the_same_earlier_rows` hung in full GC (4 GB heap held by
+  query plans, not data): the R33 resolutions union 16 branches, each carrying the whole decisions
+  plan. `resolutions()` now checkpoints its suspense frame before it branches, and
+  `generate_ops_actions.cloned_legs` (shared by the job and the test) keeps only the legs a
+  missing-in-ledger line clones. Output unchanged; the test takes 39 s.
+- DQ: 30 checks PASS. verify 40/40 PASS in 24 min (as of 2026-09-25, prefix 2026-06-29; score
+  stage included: model_match and break_triage reproduce on the same as_of).
+- pytest: 363 passed (sub-ledger 109: two bands, operating point and noise gap, gate per band
+  with "too few", champion thresholds from the version's tags, R33 resolutions through the
+  posting rules, score determinism).

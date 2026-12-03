@@ -6,15 +6,14 @@ From artifacts/subledger/model/<as_of>/pairs.parquet (feature_engineering):
   - split the labelled pairs into consecutive break-date windows (model.split), the test window
     widened to gate.min_test_positives ops-confirmed pairs;
   - fit a HistGradientBoostingClassifier on the train window;
-  - pick the threshold on the validation window: the lowest score with precision against the ops
-    labels >= model.ops_precision_min;
-  - the model's one-to-one matches on the validation and test windows (labelled or not);
+  - score every candidate pair of every window;
   - the rule triage (R26) of the test window's breaks still open triage.after_days later.
+No threshold here: the operating point (R30) is chosen against the answer key, so evaluate_models
+picks it on the validation window and writes it to the model's metadata.
 Logs the run to MLflow (subledger/tracking.py; not registered: evaluate_models gates first).
 No answer key here: the labels are the team's.
 
-Writes:  artifacts/subledger/model/<as_of>/{model.pkl, scored.parquet, decisions.parquet,
-         triage.parquet, train.json}
+Writes:  artifacts/subledger/model/<as_of>/{model.pkl, scored.parquet, triage.parquet, train.json}
 
 Local only for now (scripts/run_subl_local.py train); not deployed to CAI.
 """
@@ -80,19 +79,6 @@ def run(folder: Path) -> dict:
     pairs["score"] = match_model.score(clf, pairs)
     pairs["window"] = "train"
     pairs.loc[va.index, "window"], pairs.loc[te.index, "window"] = "validate", "test"
-    vl = pairs.loc[va.index][pairs.loc[va.index, "label"].notna()]
-    thr = match_model.threshold(vl["score"].to_numpy(), vl["label"].to_numpy())
-
-    def ops_precision(df):
-        lab = df[df["label"].notna()]
-        n, ok = match_model.precision(lab["score"].to_numpy(), lab["label"].to_numpy(), thr)
-        return n, ok, (round(ok / n, 6) if n else None)
-    nv, okv, pv = ops_precision(pairs.loc[va.index])
-    nt, okt, pt = ops_precision(pairs.loc[te.index])
-    dec_v = match_model.decide(pairs.loc[va.index], pairs.loc[va.index, "score"].to_numpy(), thr)
-    dec_t = match_model.decide(pairs.loc[te.index], pairs.loc[te.index, "score"].to_numpy(), thr)
-    dec_v, dec_t = dec_v.assign(window="validate"), dec_t.assign(window="test")
-
     # triage of the test window's breaks still open triage.after_days after their break date
     still = breaks["open_at_triage"].astype("boolean").fillna(False).astype(bool)
     tb = breaks[(breaks["score_date"] > s["val_end"]) & still].copy()
@@ -100,9 +86,9 @@ def run(folder: Path) -> dict:
     tb["triage_action"] = triage.classify_frame(tb, best).to_numpy()
 
     with open(folder / "model.pkl", "wb") as fh:
-        pickle.dump({"model": clf, "threshold": thr, "features": FEATURES, "feature_hash": meta["feature_hash"]}, fh)
+        pickle.dump({"model": clf, "features": FEATURES, "feature_hash": meta["feature_hash"]}, fh)
     pairs.drop(columns=FEATURES).to_parquet(folder / "scored.parquet", index=False)
-    pd.concat([dec_v, dec_t]).drop(columns=FEATURES).to_parquet(folder / "decisions.parquet", index=False)
+    (folder / "decisions.parquet").unlink(missing_ok=True)
     tb.to_parquet(folder / "triage.parquet", index=False)
     test_dates = te["score_date"]
     out = {
@@ -111,18 +97,16 @@ def run(folder: Path) -> dict:
         "test_window": [str(test_dates.min()), str(test_dates.max())] if len(te) else None,
         "window_widened": s["widened"], "test_positives": s["test_positives"],
         "train_pairs": int(tr["label"].notna().sum()), "train_positives": int((tr["label"] == 1).sum()),
-        "threshold": thr, "ops_precision_validate": pv, "ops_pairs_validate": nv,
-        "ops_precision_test": pt, "ops_pairs_test": nt,
-        "model_matches_validate": len(dec_v), "model_matches_test": len(dec_t),
+        "validate_pairs": len(va), "validate_labelled": int(va["label"].notna().sum()),
+        "test_pairs": len(te), "test_labelled": int(te["label"].notna().sum()),
         "test_breaks": int(breaks[breaks["score_date"] > s["val_end"]].shape[0]), "triaged_breaks": len(tb),
         "triage_counts": tb["triage_action"].value_counts().to_dict(),
     }
     if tracking.enabled():
-        params = {k: out[k] for k in ("as_of", "run_id", "feature_hash", "train_end", "val_end", "threshold")}
+        params = {k: out[k] for k in ("as_of", "run_id", "feature_hash", "train_end", "val_end")}
         params.update({f"model_{k}": v for k, v in config.settings()["model"].items() if k in
-                       ("split", "ops_precision_min", "pool_horizon_days", "max_iter", "learning_rate")})
-        metrics = {k: out[k] for k in ("ops_precision_validate", "ops_precision_test", "test_positives",
-                                       "model_matches_test", "train_positives")}
+                       ("split", "pool_horizon_days", "max_iter", "learning_rate")})
+        metrics = {k: out[k] for k in ("test_positives", "train_positives", "validate_labelled", "test_labelled")}
         out["mlflow_run_id"] = tracking.log_training(params, metrics, clf, [folder / "features.json"])
     (folder / "train.json").write_text(json.dumps(out, indent=2, default=str))
     logger.info("trained %s: %s", folder.name, out)

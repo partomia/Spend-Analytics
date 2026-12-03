@@ -54,6 +54,10 @@ def write_table(spark: SparkSession, df: DataFrame, table: str, delete_missing: 
             spark.sql(f"ALTER TABLE {target} ADD COLUMNS ("
                       + ", ".join(f"{c} {schema.SPARK_TYPE[t]}" for c, t in added) + ")")
             logger.info("added columns %s to %s", [c for c, _ in added], target)
+        gone = sorted(have - {c for c, _ in schema.TABLES[table]})
+        if gone:    # a column schema.py no longer has: dropped, so no row keeps its old values
+            spark.sql(f"ALTER TABLE {target} DROP COLUMNS ({', '.join(gone)})")
+            logger.info("dropped columns %s from %s", gone, target)
         every = [c for c, _ in schema.TABLES[table]]
         cols = [c for c in every if c not in keys and c not in RUN_COLUMNS]
         on = " AND ".join(f"t.{c} <=> s.{c}" for c in keys)   # trial_balance_daily keys can be NULL
@@ -102,12 +106,20 @@ def partition_sizes(spark: SparkSession, table: str) -> list[dict]:
     return [{"as_of": str(r["as_of"]), "rows": int(r["n"]), "bytes": int(r["bytes"])} for r in rows]
 
 
+_SHIPPED: set[str] = set()
+
+
 def ship_package(spark: SparkSession) -> None:
-    """Executors import subledger inside pandas UDFs and applyInPandas: send them the package."""
+    """Executors import subledger inside pandas UDFs and applyInPandas: send them the package, once
+    per session (Spark refuses a second subledger.zip whose bytes differ)."""
     import shutil
     import tempfile
     from pathlib import Path
 
+    sc = spark.sparkContext
+    if sc.applicationId in _SHIPPED:
+        return
+    _SHIPPED.add(sc.applicationId)
     tmp = Path(tempfile.mkdtemp())
     shutil.copytree(config.ROOT / "subledger", tmp / "subledger", ignore=shutil.ignore_patterns("__pycache__"))
     spark.sparkContext.addPyFile(shutil.make_archive(str(tmp / "subledger"), "zip", tmp, "subledger"))
