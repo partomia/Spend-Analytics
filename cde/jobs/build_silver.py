@@ -29,6 +29,9 @@ the gold join agree on the key. NULL for ATM and UPI P2P (no merchant).
 
 week_end is the Friday closing the Saturday-Friday week of the event.
 
+payee_vpa (UPI), card_hash and card_type (CARD) are NULL for the other sources;
+the sub-ledger's source contract (tests/subledger/test_contract.py) pins them.
+
 Reads:
   <prefix>_bronze.{crm_customer, cbs_accounts, card_master, card_txn, vpa_registry,
                    upi_txn, nb_txn, atm_txn}
@@ -55,7 +58,8 @@ DEFAULT_DB_PREFIX = "rsingh_spend_anl"
 TABLES = ["customer", "account", "spend_event"]
 EVENT_COLUMNS = ["event_id", "source", "cif", "account_id", "txn_ts", "txn_date", "week_end", "amount", "channel",
                  "merchant_text", "merchant_key", "mcc", "event_city_code", "event_city", "event_state",
-                 "event_city_tier", "location_source", "home_city_code", "is_home"]
+                 "event_city_tier", "location_source", "home_city_code", "is_home", "payee_vpa", "card_hash",
+                 "card_type"]
 
 
 def parse_args(argv=None) -> argparse.Namespace:
@@ -112,7 +116,7 @@ def conform_customer(crm: DataFrame, geo: DataFrame) -> DataFrame:
 def spend_events(bronze: dict[str, DataFrame], account: DataFrame, customer: DataFrame, geo: DataFrame,
                  atms: DataFrame) -> DataFrame:
     acct_cif = account.select("account_id", "cif")
-    card_cif = dedupe(bronze["card_master"], "card_hash").select("card_hash", "account_id").join(
+    card_cif = dedupe(bronze["card_master"], "card_hash").select("card_hash", "account_id", "card_type").join(
         acct_cif, "account_id", "left")
     vpa_cif = dedupe(bronze["vpa_registry"], "vpa").select(F.col("vpa").alias("payer_vpa"), "account_id").join(
         acct_cif, "account_id", "left")
@@ -129,7 +133,8 @@ def spend_events(bronze: dict[str, DataFrame], account: DataFrame, customer: Dat
                     F.when(F.col("entry_mode") == "ECOM", "CARD_ECOM").otherwise("CARD_POS").alias("channel"),
                     F.col("merchant_name").alias("merchant_text"), F.col("mcc").cast("int").alias("mcc"),
                     F.when(F.col("entry_mode") != "ECOM", F.col("m_code")).alias("loc_code"),
-                    F.when(F.col("entry_mode") != "ECOM", F.lit("card_city")).alias("loc_source")))
+                    F.when(F.col("entry_mode") != "ECOM", F.lit("card_city")).alias("loc_source"),
+                    null_s.alias("payee_vpa"), "card_hash", "card_type"))
     p2m = F.col("txn_type") == "P2M"
     upi = (dedupe(bronze["upi_txn"], "txn_id").join(vpa_cif, "payer_vpa", "left")
            .join(city_by_pin, "payee_pincode", "left")
@@ -137,17 +142,20 @@ def spend_events(bronze: dict[str, DataFrame], account: DataFrame, customer: Dat
                    "txn_ts", "amount", F.when(p2m, "UPI_P2M").otherwise("UPI_P2P").alias("channel"),
                    F.when(p2m, F.col("payee_name")).alias("merchant_text"), null_i.alias("mcc"),
                    F.when(p2m, F.col("p_code")).alias("loc_code"),
-                   F.when(p2m & F.col("p_code").isNotNull(), F.lit("upi_pincode")).alias("loc_source")))
+                   F.when(p2m & F.col("p_code").isNotNull(), F.lit("upi_pincode")).alias("loc_source"),
+                   "payee_vpa", null_s.alias("card_hash"), null_s.alias("card_type")))
     known = customer.select("cif", F.lit(1).alias("_known"))
     nb = (dedupe(bronze["nb_txn"], "txn_id").join(known, "cif", "left")
           .select(F.col("txn_id").alias("event_id"), F.lit("NB").alias("source"),
                   F.when(F.col("_known") == 1, F.col("cif")).alias("cif"), null_s.alias("account_id"), "txn_ts",
                   "amount", F.lit("NETBANKING").alias("channel"), F.col("biller_name").alias("merchant_text"),
-                  null_i.alias("mcc"), null_s.alias("loc_code"), null_s.alias("loc_source")))
+                  null_i.alias("mcc"), null_s.alias("loc_code"), null_s.alias("loc_source"),
+                  null_s.alias("payee_vpa"), null_s.alias("card_hash"), null_s.alias("card_type")))
     atm = (dedupe(bronze["atm_txn"], "txn_id").join(card_cif, "card_hash", "left").join(atm_city, "atm_id", "left")
            .select(F.col("txn_id").alias("event_id"), F.lit("ATM").alias("source"), "cif", "account_id", "txn_ts",
                    "amount", F.lit("ATM_CASH").alias("channel"), null_s.alias("merchant_text"), null_i.alias("mcc"),
-                   F.col("a_code").alias("loc_code"), F.lit("atm").alias("loc_source")))
+                   F.col("a_code").alias("loc_code"), F.lit("atm").alias("loc_source"),
+                   null_s.alias("payee_vpa"), null_s.alias("card_hash"), null_s.alias("card_type")))
 
     home = customer.select("cif", "home_city_code")
     places = geo.groupBy("city_code").agg(F.first("city").alias("event_city"), F.first("state").alias("event_state"),
