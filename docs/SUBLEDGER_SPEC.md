@@ -571,6 +571,26 @@ Phase 5.1 is accepted (verify 40/40, gate PASS).
   hash). verify splits into `verify --smoke` (the sample, a few minutes, run after each fix) and
   `verify --full` (once before a commit, and from now on mostly on the cluster).
 
+### Rulings R36–R39 (Phase 4a, cluster readiness, 2026-12-04). Recorded as Decisions 56–60 in SUBLEDGER_PLAN.md
+
+- **R36 Snapshot retention.** Spend has never expired a snapshot (47 per table, 65 days). That is
+  good for pinning but unbounded. The sub-ledger assumes a pinned Spend snapshot survives at least
+  7 days. If Spend ever adds expire_snapshots, its retention must be at least 7 days. The
+  sub-ledger DAG gets a pre-flight check that fails fast, with a clear message, when a pinned
+  snapshot no longer exists. Spend's tables are not changed.
+- **R37 Keys.** Spend's Model API key and API v2 key are the same value. Not blocking. The
+  rsingh-subledger CAI project gets its own keys in 5b, so either project can rotate alone.
+- **R38 R1 size.** R1 is small: a resync of about 6.8 GB, a 3.8 min push and a 4.4 min Databricks
+  full refresh. The runbook carries these figures and checks the Databricks Volume's free space
+  before the resync (Free Edition).
+- **R39 Schedule.** The sub-ledger DAG waits on a snapshot sensor (Spend silver for run_date
+  exists and its DQ passed) and does not start before 01:00 UTC (06:30 IST): after Collections
+  (00:30 UTC, about 21 min) and well before CASA (06:00 UTC on the 1st). Size the jobs to finish
+  within 01:00–04:00 UTC, with headroom (at most 50% of the window at 10.1x). If they cannot fit
+  in 90 minutes, report the bottleneck stage rather than propose another slot.
+- **Write modes (B3).** Test both Iceberg MERGE modes on the cluster (MERGE from CDE, read from
+  Impala, maintenance, read again) and pick the default per table with evidence.
+
 ### Volume notes
 
 About 31.5M events give roughly 70–100M journal lines and about 120M account-day balances.

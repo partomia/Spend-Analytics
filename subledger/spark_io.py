@@ -23,6 +23,8 @@ RUN_COLUMNS = {"run_id", "created_run_id", "assigned_run_id", "pinned_at"}
 # key in config tables -> what the sub-ledger reads (schema.SOURCE_CONTRACT names the columns)
 SOURCES = ("src_spend_event", "src_account", "src_customer", "src_card_master", "src_atm_txn",
            "src_atm_location", "src_pincode_geo", "src_calendar_weekly")
+# how long a pinned Spend snapshot must survive (R36): a rerun or replay of a run up to a week old
+PIN_RETENTION_DAYS = 7
 
 
 def conform(df: DataFrame, table: str) -> DataFrame:
@@ -36,6 +38,12 @@ def _partition_sql(table: str) -> str:
         return ""
     transform, col = part
     return f"PARTITIONED BY ({col if transform == 'identity' else f'{transform}s({col})'})"
+
+
+def _tblproperties(table: str) -> str:
+    mode = schema.write_mode(table)
+    return ("TBLPROPERTIES ('format-version'='2', "
+            + ", ".join(f"'write.{op}.mode'='{mode}'" for op in ("merge", "update", "delete")) + ")")
 
 
 def write_table(spark: SparkSession, df: DataFrame, table: str, delete_missing: bool = True,
@@ -77,7 +85,7 @@ def write_table(spark: SparkSession, df: DataFrame, table: str, delete_missing: 
             CREATE TABLE {target}
             USING iceberg
             {_partition_sql(table)}
-            TBLPROPERTIES ('format-version'='2')
+            {_tblproperties(table)}
             AS SELECT * FROM {view}
         """)
         logger.info("created %s", target)
@@ -178,9 +186,26 @@ def resolve_run(spark: SparkSession, as_of: date | None, run_id: str | None) -> 
     return as_of, run_id
 
 
+def expired_pins(pins: dict[str, int], existing: dict[str, set[int]]) -> list[str]:
+    """The pinned sources whose snapshot is no longer in the table's metadata, as "key@snapshot_id"."""
+    return sorted(f"{key}@{sid}" for key, sid in pins.items() if sid not in existing.get(key, set()))
+
+
+def check_pins(spark: SparkSession, pins: dict[str, int]) -> None:
+    """R36 pre-flight: fail fast, before any read, if Spend expired a snapshot this run pinned."""
+    existing = {key: {int(r[0]) for r in spark.sql(f"SELECT snapshot_id FROM {config.table(key)}.snapshots")
+                      .collect()} for key in pins}
+    gone = expired_pins(pins, existing)
+    if gone:
+        raise SystemExit(f"pinned Spend snapshots no longer exist: {', '.join(gone)}. Spend expired them; its "
+                         f"retention must keep at least {PIN_RETENTION_DAYS} days (R36). Rerun generate_legs "
+                         "for this as_of to pin the current snapshots.")
+
+
 def read_sources(spark: SparkSession, pins: dict[str, int]) -> dict[str, DataFrame]:
     """The Spend sources at their pinned snapshots, keyed without the src_ prefix (a smoke run's
     keyed sample of customers, R35)."""
+    check_pins(spark, pins)
     src = {key.removeprefix("src_"): spark.sql(f"SELECT * FROM {config.table(key)} VERSION AS OF {sid}")
            for key, sid in pins.items()}
     return sample(src, config.sample_fraction())

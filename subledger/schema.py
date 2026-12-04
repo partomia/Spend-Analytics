@@ -298,6 +298,19 @@ PARTITION = {
     "subl_model_run": ("identity", "run_date"),
 }
 
+# Iceberg write.{merge,update,delete}.mode (Phase 4a, B3 scratch test on the cluster): merge-on-read for
+# the high-volume tables whose daily MERGE touches a small share of rows; copy-on-write (Iceberg's
+# default) for the rest, so the small gold tables Impala and the app read carry no delete files.
+# Merge-on-read tables need rewrite_data_files / rewrite_position_delete_files in maintenance.
+MERGE_ON_READ = frozenset({"generated_leg", "stl_npci_upi", "stl_card_network", "stl_atm_switch", "stl_bbps",
+                           "stl_neft_inward", "journal_line", "account_balance_daily",
+                           "card_account_balance_daily", "settlement_line"})
+
+
+def write_mode(table: str) -> str:
+    return "merge-on-read" if table in MERGE_ON_READ else "copy-on-write"
+
+
 # Natural keys: every write is an idempotent MERGE on these (ground rule 5). dq_results is append-only.
 MERGE_KEYS = {
     "gl_chart": ["gl_code"],

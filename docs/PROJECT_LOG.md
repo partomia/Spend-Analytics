@@ -1286,3 +1286,72 @@ Ideas taken from the CXR Triage CAI build guide and adapted (PLAN decisions 21-2
   0 FAIL, in 1692 s (28 min): 23 rerun-reproduces checks and 17 prefix-unchanged checks.
 - pytest: 366 passed (REVIEW_RANKED decision and release switch, smoke names, whole-customer
   sample).
+
+## 2026-12-04: Sub-ledger Phase 4a (cluster readiness, R1 runbook), branch `feature/subledger`
+
+- Rulings R36-R39 are in `docs/SUBLEDGER_SPEC.md` and recorded as Decisions 56-60 in
+  `docs/SUBLEDGER_PLAN.md`. Cluster work ran 04:07-05:21 UTC (window 04:00-13:00), scope
+  project only.
+- **A, read-only checks.**
+  - Workloads: app running (2 vCPU / 8 GB), spend-scorer (build d10cff3e) and
+    spend-persona-registry (b593a66c) deployed, schedule `rsingh-spend-anl-orchestration`
+    (21:00 UTC) active, last run #1434 succeeded 21:00-21:37.
+  - CDE: Spark 3.5.4, Iceberg 1.5.2 (`1.5.2.1.26.732.1000`, driver log of run 1437), runtime
+    7.3.2.0-957, vcluster quota 100 CPU / 300 GiB (107 / 323 GiB requested at the time). Last 5
+    nights per task: generate-bronze 5.8-7.9 min, dq-check ~3.0-3.5 min (x3), build-silver
+    2.0-2.7, gold 3.2-3.7, export 2.5-2.7, push 3.6-4.3; DAG 37-39 min (28-29 Nov failed on the
+    CAI quota, fixed 1 Dec). Silver is final at ~21:17 UTC.
+  - Iceberg on silver.spend_event, account, customer and bronze.upi_txn, card_master, atm_txn:
+    47 snapshots each back to 2026-09-29 (65.4 days), one current ancestor (nightly
+    createOrReplace), no `history.expire.*` property, merge-on-read write modes, no job of the
+    92 on the vcluster runs maintenance. `FOR SYSTEM_VERSION AS OF` the oldest spend_event
+    snapshot read 28,170,594 rows and a full `sum(amount)` (2.2 s).
+  - Scale (Impala counts vs the local book): spend_event 31,861,818 / 2,801,881 = 11.37x;
+    upi_txn and atm_txn 11.38x; account, customer, card_master 10.1x; ref tables 1x. Customers
+    196,513 vs 19,400 and days 611 vs 543: 11.4x = 10.1x customers x 1.125x days.
+  - Export: spend_event at batch 22 (incremental, to snapshot 5344091594154111214, 77,022 rows,
+    13.9 MB); push 3.8 min; Databricks incremental updates 1.0-1.3 min, the one full refresh
+    (24 Nov) 4.4 min. Resync with the three columns: ~31.9M rows, ~6.8 GB.
+  - CAI: API v2 GETs work (project gq4g-0gpd-etm4-0j7n); 130 runtimes listed (Spend uses
+    pbj-jupyterlab-python3.11 2026.08.1-b5); `SPEND_ENDPOINT_API_KEY` equals the API v2 key
+    (hash compared, R37); both models auth-enabled. No POST made.
+  - Git: `ci.yml` triggers on push to main only (plus PRs, manual); the only workflow; no
+    webhooks or rulesets.
+- **B, sub-ledger-only writes** (dry run before each).
+  - B1: `feature/subledger` pushed at cf4c372; no workflow run started.
+  - B2: `rsingh_spend_anl_subl_{bronze,silver,gold,ref}` created (Impala), in the external
+    tablespace beside Spend's databases.
+  - B3, scratch test in subl_ref (`scripts/subl_iceberg_scratch.py` via `cde spark submit`, runs
+    1443-1446, max 4 executors of 2 cores; `scripts/subl_iceberg_scratch_impala.py`): two 10M-row
+    tables, merge-on-read and copy-on-write, one MERGE (2% updates, 0.5% deletes, 1% inserts over
+    30 day partitions). Impala equals Spark in both modes after the MERGE and after maintenance
+    (10,050,000 rows, sum 5,025,121,000.00, 200,000 updated): Impala reads Iceberg delete files.
+    MERGE warm: MOR 6.5 s (4 data + 6 delete files), COW 8.4 s (all 30 files rewritten); cold
+    13.4 / 9.8 s. Impala scan 1.4-2.9 s in both modes (noise). rewrite_data_files,
+    rewrite_position_delete_files and expire_snapshots all work on 1.5.2 (MOR 28.5 s, COW 10.6 s;
+    each back to 30 files, 0 delete files, 1 snapshot). Both tables dropped with PURGE; subl_ref
+    empty; no CDE job or resource left. Default: copy-on-write; merge-on-read for journal_line,
+    both balance tables, settlement_line, generated_leg and the stl_* files (Decision 60,
+    `schema.MERGE_ON_READ`, set by `spark_io.write_table` at create).
+  - B4: CDE repository `rsingh-spend-anl-subl-pipeline` on `feature/subledger` (ready; it has
+    `subledger/`, which main lacks). No jobs.
+  - B5: `docs/SUBLEDGER_SIZING.md`. Local full book (local[12], 12g): legs 122 s, settlement
+    229, ops 33, journal 50, balances 24, gl 12, recon 81, candidates 10, dq 29 (590 s, 30/30
+    PASS). Cluster estimate on executors capped at 8 x 4 cores: ~61 min at 10.1x, ~68 min at
+    today's 11.4x, inside 90 min (half of 01:00-04:00 UTC, R39). Bottleneck generate_settlement
+    (~20 min). The full-history rebuild passes 90 min in about a year: incremental writes in 4b.
+  - R36: `spark_io.check_pins` (pre-flight, called by read_sources before any read; the 4b DAG's
+    first task) exits naming each missing `table@snapshot` and the 7-day rule.
+- **C, R1 runbook** (written, not executed).
+  - The R1 change is three Spend files, all from 3d8b89a and unchanged since: build_silver.py,
+    config/export.yaml, tests/test_cde_jobs.py. Branch `r1-silver-columns` (f9d61e5) = main
+    1fdf8be + those files (path-limited cherry-pick; 3d8b89a also holds sub-ledger code). Local
+    only, not pushed. Spend's suite on it: 236 passed (main's count: R1 extends an existing test).
+  - `docs/R1_ROLLOUT_RUNBOOK.md`: pre-checks, 10 steps with command, expected output, time and
+    go/no-go, and rollback. Found while writing it: `spend.start_batch` is one value for all
+    three tables, so the export runs `--resync` (all three at batch N), not the spend_event-only
+    resync the rules_hash change would make; `config/` is model code in CI, so the merge also
+    rebuilds and redeploys spend-scorer; the push of a resync fails on purpose even with
+    `--no-trigger`; main's cai-pipeline failed on a CAI read timeout on 1 Dec (manual
+    sync-code fallback in the runbook). Volume 5.82 GB now, ~12.7 GB after the resync.
+- pytest (feature/subledger): 369 passed (pin pre-flight, write mode per table).

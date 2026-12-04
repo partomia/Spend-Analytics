@@ -609,4 +609,50 @@ only, misses included, and the generator is never tuned to make a model pass.
     reads the full book's champion for scoring, and its gate never registers a model. `verify
     --smoke` runs on the sample after each fix; `verify --full` (the full book) runs once before a
     commit, and mostly on the cluster from Phase 4. The cluster jobs never set a sample.
+56. **Pinned snapshots must survive 7 days (R36).** Phase 4a found Spend has never expired a
+    snapshot: 47 per table back to 2026-09-29, no `history.expire.*` property, no job of the 92 on
+    the vcluster runs maintenance, and a `FOR SYSTEM_VERSION AS OF` read of the 65-day-old
+    snapshot scanned all 28.2M rows. If Spend ever adds expire_snapshots, its retention must keep
+    at least 7 days (`spark_io.PIN_RETENTION_DAYS`). `spark_io.check_pins` is the pre-flight:
+    read_sources calls it before any read, and the 4b DAG runs it as its first task; a missing
+    pin exits with the table, the snapshot id and the 7-day rule, and the fix (rerun generate_legs
+    for that as_of). Spend's tables are not changed.
+57. **Own CAI keys (R37).** Spend's Model API key (`SPEND_ENDPOINT_API_KEY` in the project
+    environment) is the same value as its API v2 key. The rsingh-subledger CAI project (5b) gets
+    its own API v2 key and Model API key, so either project can rotate alone.
+58. **R1 rollout figures (R38).** The resync of silver.spend_event with the three new columns is
+    about 31.9M rows and 6.8 GB (177 bytes per row today, plus about 1.1 GB of payee_vpa tokens;
+    265,509 distinct payee VPAs, too many for Parquet's dictionary). Export about 8-9 min (batch 1,
+    5.5 GB: 7.3 min), push about 4-9 min, Databricks full refresh 4.4 min (the only one so far).
+    `docs/R1_ROLLOUT_RUNBOOK.md` has them, the Volume free-space check, and the rule that all three
+    tables get a resync batch together (`spend.start_batch` is one value for all three).
+59. **Schedule: a snapshot sensor, not before 01:00 UTC (R39).** The sub-ledger DAG waits for
+    Spend's silver for run_date with its DQ passed (dq_silver's rows in `<prefix>_ref.dq_results`
+    for the run, and the silver snapshot newer than the pin of the previous run) and starts no
+    earlier than 01:00 UTC. It must finish by 04:00 UTC and is sized to use at most half of that
+    window at 10.1x (`docs/SUBLEDGER_SIZING.md`: about 61 min at 10.1x and 68 min at today's
+    11.4x on executors capped at 8 x 4 cores; bottleneck generate_settlement, ~20 min; the
+    full-history rebuild passes 90 min in about a year unless writes become incremental). Neighbours seen on the vcluster: CXR 01:30 and
+    the MCC live stream 03:30 daily (they share the 100-CPU quota), CASA-ALB 06:00 on the 1st.
+60. **Iceberg write modes (Phase 4a, B3).** Measured on the cluster with two 10M-row scratch tables
+    (30 day partitions; one MERGE of 2% updates, 0.5% deletes and 1% inserts spread over every
+    day), Spark 3.5.4, Iceberg 1.5.2, CDW Impala:
+    - Impala reads Iceberg v2 position deletes correctly: after the MERGE, count, sum(amount),
+      distinct accounts and updated rows equal Spark's in both modes (10,050,000 rows), and again
+      after maintenance.
+    - MERGE, run second (warm): merge-on-read 6.5 s, writing 4 data and 6 delete files;
+      copy-on-write 8.4 s, rewriting all 30 files (every partition touched). Run first: 13.4 s and
+      9.8 s, mostly warm-up.
+    - Impala full scan: 1.4-2.9 s in both modes, within noise at 6 delete files.
+    - Maintenance (rewrite_data_files, rewrite_position_delete_files, expire_snapshots): merge-on-
+      read 28.5 s, back to 30 data files and 0 delete files; copy-on-write 10.6 s. All three
+      procedures work on 1.5.2.
+    Default: copy-on-write (gold and ref: small, what Impala, CDV and the app read, no delete files
+    to merge at read time). Merge-on-read (`schema.MERGE_ON_READ`) for the high-volume tables whose
+    daily MERGE touches a small share of rows: journal_line, account_balance_daily,
+    card_account_balance_daily, settlement_line, generated_leg and the five stl_* files. Their
+    write cost then scales with the rows changed, not the partitions touched; the price is a
+    weekly rewrite_position_delete_files + rewrite_data_files, then expire_snapshots keeping at
+    least 7 days (the same floor as Decision 56). `spark_io.write_table` sets the three
+    `write.*.mode` properties when it creates a table.
 
