@@ -1355,3 +1355,60 @@ Ideas taken from the CXR Triage CAI build guide and adapted (PLAN decisions 21-2
     `--no-trigger`; main's cai-pipeline failed on a CAI read timeout on 1 Dec (manual
     sync-code fallback in the runbook). Volume 5.82 GB now, ~12.7 GB after the resync.
 - pytest (feature/subledger): 369 passed (pin pre-flight, write mode per table).
+
+## 2026-12-04: R1 rollout (silver.spend_event gains payee_vpa, card_hash, card_type), live
+
+- Session `docs/sessions/R1_SESSION.md`, runbook `docs/R1_ROLLOUT_RUNBOOK.md`. Cluster work ran
+  06:22-09:05 UTC (window 04:00-13:00), scope project only. Every go/no-go passed except the
+  first spend-scorer redeploy (below).
+- **Pre-checks** (06:22-06:30): no active CDE runs, last orchestration run #1434 succeeded;
+  export at batch 22 for all three tables (run 1441); Volume 5.82 GB in 81 files; Databricks
+  token works; `origin/main` still 1fdf8be, `r1-silver-columns` one commit ahead; Spend suite
+  236 passed. `feature/subledger` was already pushed at 7b9c23a (no push needed; `ci.yml` runs on
+  main, PRs and manual only).
+- **Merge**: `r1-silver-columns` pushed (it was local only), [PR #1](https://github.com/partomia/Spend-Analytics/pull/1),
+  checks green, merged 06:36 as 21b55ff.
+- **Steps, time against the runbook estimate:**
+
+| Step | Result | Took | Runbook |
+|---|---|---|---|
+| PR checks + merge | test, train-validate green | ~8 min | ~2 min + CI |
+| CAI sync_code (CI) | `spend-sync-code` succeeded at 21b55ff519cf, 06:46 | <1 min | 1-2 min |
+| CDE repository sync | signature 21b55ff; `build_silver.py` identical to main | <1 min | ~1 min |
+| Silver full refresh | build-silver 1447, dq-check silver 1448 (as_of 2026-12-02) succeeded | 5.1 + 3.4 min | 3-5 + ~3 min |
+| New columns (Impala) | UPI_P2M 13,777,855 and UPI_P2P 4,518,813 all with payee_vpa; CARD 6,616,134 all with card_hash and card_type; ATM, NB all NULL; total 31,861,818 (= 3 Dec) | <1 min | ~1 min |
+| Export | dry run 1449, then `--resync` 1450: batch 23 for all three; spend_event 31,861,818 rows, 16 files, 6,779.9 MB | 2.8 + 3.2 min | ~1 + 8-9 min |
+| Push | dry run 1451; `--no-trigger` 1452: 18 files, then the resync hold naming the three batch 23s | 2.2 + 5.1 min | 4-9 min |
+| `spend.start_batch` | 1 -> 23, `spend.root` unchanged | <1 min | ~1 min |
+| Databricks full refresh | update bc58efba COMPLETED 07:19:49 | 5.6 min | 4.4-6 min |
+| Rows vs manifests | 196,635 / 231,815 / 31,861,818 = batch 23 `source_row_count`; payee_vpa 18,296,668 (UPI), card_type 6,616,134 (CARD) | <1 min | ~2 min |
+| spend-scorer redeploy | see below | 33 min (2nd attempt) | ~10 min |
+
+- Data rollout hands-on 06:28-07:21 (~53 min against 75-100). The export took 3.2 min, not the
+  8-9 the 5.5 GB batch 1 took on 4 Nov.
+- **spend-scorer.** Main's `cai-pipeline` (run 47282649044) failed at 06:47 on a CAI API read
+  timeout while starting feature engineering, after sync-code had succeeded (same failure as
+  1 Dec). That run (`17l94777gasv3rqq`) sat in ENGINE_SCHEDULING until CAI failed it at about
+  07:46 (per-user quota). Rerun of the failed job at 08:27: sync-code, feature engineering,
+  training and evaluation 08:28-08:32, "KPI gate passed for commit 21b55ff"; build 14299519
+  08:32-08:37; deployment 08:37-09:03 (25 min). The old deployment stops before the new one is
+  up: the endpoint answered 403 in that window. After: `spend-scorer` deployed (build 14299519),
+  `cai/model/test_endpoint.py` passes, the app answers HTTP 200 (Streamlit).
+- **Volume.** Batches 1-22 are superseded (the pipeline reads `_batch >= 23`): 5.82 GB in 66
+  files (spend_event 5.79 GB, of which batch 1 5.48 GB; account 25.4 MB; customer 11.3 MB).
+  Batch 23 is 6.82 GB. Deletion waits for approval; the manifests stay.
+- **feature/subledger**: main merged in (no rebase, no force push); the three R1 files were
+  already identical, no conflict. Runbook fixed from the rollout: `cde repository download`
+  takes `--repository-path`; `hash` is reserved in Impala (alias `chash`); step 9 notes that
+  `card_hash` is dropped by the export, so Databricks has no such column; step 10 says merge, not
+  rebase. pytest: 369 passed.
+- **Tonight.** The DAG mounts `rsingh-spend-anl-pipeline` (21b55ff), schedule active at 21:00
+  UTC. An export dry run without `--resync` (run 1453) found every table already exported in
+  batch 23 ("nothing to do"): rules_hash matches, so tonight's export should be an incremental
+  batch 24.
+- **Tomorrow, first task:** check the 4 Dec nightly run: `platform_ctl.py status` green, the
+  export log shows batch 24 **incremental** for all three tables (no resync), the push starts a
+  normal pipeline update that completes, and `spend.start_batch` is still 23.
+- Follow-ups: the Volume cleanup (approval pending); the CAI job environment holds plaintext
+  workload and endpoint credentials, which were printed during the session: rotate them; raise
+  the per-user CAI quota (still the cause of runs stuck in scheduling).
