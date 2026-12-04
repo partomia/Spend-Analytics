@@ -190,14 +190,28 @@ def test_for_run_puts_the_run_date_in_the_sql(monkeypatch):
 def test_app_never_reads_a_per_run_table_whole(lake, monkeypatch):
     from spend.storage import ParquetStorage
 
-    read = ParquetStorage.read
+    read, read_where, whole, inside_where = ParquetStorage.read, ParquetStorage.read_where, [], []
 
     def strict(self, key, where_run_date=None, columns=None, snapshot_id=None):
-        assert key not in PER_RUN or where_run_date is not None, f"unfiltered read of {key}"
+        # recorded, since read_or_empty turns a raise into an empty frame; read_where (one CIF, the scorer)
+        # is filtered in Impala and only reads whole in the parquet backend
+        if key in PER_RUN and where_run_date is None and not inside_where:
+            whole.append(key)
+            raise AssertionError(f"unfiltered read of {key}")
         return read(self, key, where_run_date=where_run_date, columns=columns, snapshot_id=snapshot_id)
 
+    def where(self, *args, **kwargs):
+        inside_where.append(1)
+        try:
+            return read_where(self, *args, **kwargs)
+        finally:
+            inside_where.pop()
+
     monkeypatch.setattr(ParquetStorage, "read", strict)
+    monkeypatch.setattr(ParquetStorage, "read_where", where)
     at = _run()
     assert [t.label for t in at.tabs] == TABS
     at.sidebar.selectbox[0].set_value(D1).run()
     assert not at.exception, at.exception
+    assert not whole, f"per-run tables read whole: {sorted(set(whole))}"
+    assert "Customers profiled" in {m.label for m in at.metric}
