@@ -592,6 +592,16 @@ Phase 5.1 is accepted (verify 40/40, gate PASS).
   match-candidates → dq. generate_settlement and generate_ops_actions create legs (settlement and
   OPS_*) that build_journal must post, so the journal cannot come before them. The DAG, the
   manual runs and the session files follow this order.
+- **R41 Check 5 stays.** Check 5 (clearing GL = open items + matched differences, suspense items
+  aside) is not changed. Its failure on the first cluster run (2320 +2,392.71, 2340 -5,200.00:
+  three team transfer lines left on the clearing GL after a rule or another team action closed
+  the transferred item) is a finding about the recon and the ops generator, fixed there.
+- **R42 Code freeze until the first scheduled run.** No code change and no repository sync of
+  `rsingh-spend-anl-subl-pipeline` before the 01:00 UTC run of 2026-12-05. That run, on the
+  code of the 2026-12-04 manual build, is the clean prefix-stability test. Its dq is expected to
+  fail on check 5 only, on 2320 and 2340 by the same three lines; any other failure is a NO-GO.
+- **R43 Fixes in Phase 4c.** The check 5 findings are fixed on 2026-12-05 in
+  `docs/sessions/PHASE4C_SESSION.md`, after the prefix-stability check.
 - **Write modes (B3).** Test both Iceberg MERGE modes on the cluster (MERGE from CDE, read from
   Impala, maintenance, read again) and pick the default per table with evidence.
 

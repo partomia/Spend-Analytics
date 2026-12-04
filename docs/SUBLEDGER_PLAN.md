@@ -662,3 +662,11 @@ only, misses included, and the generator is never tuned to make a model pass.
     them. The Phase 4b session listed journal, balances and gl before settlement; the first
     cluster run (2026-12-04) and `cde/dags/subledger_dag.py` use the dependency order, and the
     spec and session file now match it.
+62. **Check 5 finding, freeze and fixes (R41-R43).** On the first cluster run check 5 failed on
+    2320 (+2,392.71) and 2340 (-5,200.00): team transfer lines (OPS_AGED_TRANSFER) stay on the
+    clearing GL when the transferred item is closed elsewhere (twice by R2 on card items the
+    answer key calls missing in settlement; once because the ops generator used one BBPS line
+    for both a CONFIRM_MATCH and a DUPLICATE copy). Check 5 is not changed (R41). No code change
+    or repository sync before the 2026-12-05 01:00 UTC run, the clean prefix-stability test,
+    whose dq must fail on check 5 only, by the same three lines (R42). The fixes, in recon and
+    the ops generator, are Phase 4c (`docs/sessions/PHASE4C_SESSION.md`, R43).

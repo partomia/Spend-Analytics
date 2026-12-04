@@ -31,15 +31,15 @@ The DAG subledger_pipeline (CDE job rsingh-spend-anl-subl-orchestration, unpause
 2026-12-04) runs at 01:00 UTC on 2026-12-05 for as_of 2026-12-03. It is the cluster check
 that history stays fixed (prefix stability).
 
-1. Confirm the DAG run succeeded, every task green, and that all 30 dq checks are PASS in
+1. Confirm every task before dq_check succeeded, and read
    rsingh_spend_anl_subl_ref.dq_results for this pipeline run (as_of 2026-12-03).
-   Known from Phase 4b: check 5 (clearing GL = open items + matched differences) failed on the
-   2026-12-02 manual run, on 2320 (2,392.71) and 2340 (-5,200.00): transfer lines left on the
-   clearing GL when a rule or another team action closed the transferred item (Phase 4b entry
-   in docs/PROJECT_LOG.md). Unless it has been ruled on and fixed by then, the dq_check task
-   fails on check 5 and the DAG run shows failed. Then confirm the other 29 checks PASS and that
-   check 5's differences are again only such transfer lines, and do steps 2 and 3 anyway: every
-   stage before dq_check writes its tables.
+   dq: expect 29/30 with check 5 failing on 2320 and 2340 by the same three lines; any other
+   failure is a NO-GO. The three lines (R41-R42, Phase 4b entry in docs/PROJECT_LOG.md) are the
+   OPS_AGED_TRANSFER lines of P|C1523791924#2 (864.29) and P|C1942508957#2 (1,528.42) on 2320,
+   and of settlement line Ldda33d3925e64a595f2bb25 (5,200.00) on 2340: check 5's difference is
+   +2,392.71 on 2320 and -5,200.00 on 2340, 0.00 on the other four clearing GLs. The dq_check task,
+   and so the DAG run, shows failed; that is expected. No code change or repository sync before
+   this run (R42); the fixes are in docs/sessions/PHASE4C_SESSION.md (R43).
 2. Compare a sample of rows dated before the previous as_of (< 2026-12-02) with the 2026-12-04
    manual build (as_of 2026-12-02, run subl-20261202-238b0608). The manual build's Iceberg
    snapshots, read in Impala with `FOR SYSTEM_VERSION AS OF <snapshot_id>`:
