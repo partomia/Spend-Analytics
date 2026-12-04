@@ -592,16 +592,31 @@ Phase 5.1 is accepted (verify 40/40, gate PASS).
   match-candidates → dq. generate_settlement and generate_ops_actions create legs (settlement and
   OPS_*) that build_journal must post, so the journal cannot come before them. The DAG, the
   manual runs and the session files follow this order.
-- **R41 Check 5 stays.** Check 5 (clearing GL = open items + matched differences, suspense items
-  aside) is not changed. Its failure on the first cluster run (2320 +2,392.71, 2340 -5,200.00:
-  three team transfer lines left on the clearing GL after a rule or another team action closed
-  the transferred item) is a finding about the recon and the ops generator, fixed there.
-- **R42 Code freeze until the first scheduled run.** No code change and no repository sync of
-  `rsingh-spend-anl-subl-pipeline` before the 01:00 UTC run of 2026-12-05. That run, on the
-  code of the 2026-12-04 manual build, is the clean prefix-stability test. Its dq is expected to
-  fail on check 5 only, on 2320 and 2340 by the same three lines; any other failure is a NO-GO.
-- **R43 Fixes in Phase 4c.** The check 5 findings are fixed on 2026-12-05 in
-  `docs/sessions/PHASE4C_SESSION.md`, after the prefix-stability check.
+- **R41 R2 makes zero false matches at full volume** (R18 applies at every scale). At 11x
+  volume R2's truncated-reference step made 40 false matches. Tighten the rule, for example a
+  longer minimum prefix; the same file and the same cycle or batch; amount within 0.01;
+  uniqueness in both directions within +/-1 day. Tune the rule, never the break rates; measure
+  against break_truth on the cluster book. If R2 cannot reach 0 false matches without collapsing
+  its recall, the truncated-reference step becomes suggest-only (like R3), with its recall
+  reported before and after.
+- **R42 Ops generator: one role per line.** generate_ops_actions never gives the same settlement
+  line or ledger item two roles (for example a CONFIRM_MATCH target and a DUPLICATE copy). It
+  tracks the lines already assigned while generating, so the choice stays deterministic. A test
+  fails if any line or item has two roles.
+- **R43 Suspense lifecycle.** When an item moved to 2900 is later closed by a match (rules, model
+  or ops): post a TRANSFER_BACK journal from 2900 to the clearing GL, dated on the match date;
+  void the ops actions on that item dated after the match (claims, recoveries, write-offs) and
+  post no journals for them; ops actions dated before the match stay. The earliest closing event
+  wins, deterministically. Check 5 and the suspense check stay unchanged. A test builds this case
+  (transferred, then matched) and requires both checks to pass.
+- **Check 5 on the first cluster run, and the freeze before the first scheduled run.** Check 5
+  failed on 2320 (+2,392.71) and 2340 (-5,200.00): three team transfer lines left on the clearing
+  GL after R2 or another team action closed the transferred item (R41-R43 fix the causes; check 5
+  is not changed). No code change and no repository sync of `rsingh-spend-anl-subl-pipeline`
+  before the 01:00 UTC run of 2026-12-05: that run, on the code of the 2026-12-04 manual build,
+  is the clean prefix-stability test. Its dq is expected to fail on check 5 only, on 2320 and
+  2340 by the same three lines; any other failure is a NO-GO. R41-R43 are implemented on
+  2026-12-05 in `docs/sessions/PHASE4C_SESSION.md`.
 - **Write modes (B3).** Test both Iceberg MERGE modes on the cluster (MERGE from CDE, read from
   Impala, maintenance, read again) and pick the default per table with evidence.
 

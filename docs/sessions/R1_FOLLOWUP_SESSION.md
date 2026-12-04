@@ -34,12 +34,12 @@ that history stays fixed (prefix stability).
 1. Confirm every task before dq_check succeeded, and read
    rsingh_spend_anl_subl_ref.dq_results for this pipeline run (as_of 2026-12-03).
    dq: expect 29/30 with check 5 failing on 2320 and 2340 by the same three lines; any other
-   failure is a NO-GO. The three lines (R41-R42, Phase 4b entry in docs/PROJECT_LOG.md) are the
+   failure is a NO-GO. The three lines (spec: check 5 on the first cluster run; Phase 4b entry in docs/PROJECT_LOG.md) are the
    OPS_AGED_TRANSFER lines of P|C1523791924#2 (864.29) and P|C1942508957#2 (1,528.42) on 2320,
    and of settlement line Ldda33d3925e64a595f2bb25 (5,200.00) on 2340: check 5's difference is
    +2,392.71 on 2320 and -5,200.00 on 2340, 0.00 on the other four clearing GLs. The dq_check task,
    and so the DAG run, shows failed; that is expected. No code change or repository sync before
-   this run (R42); the fixes are in docs/sessions/PHASE4C_SESSION.md (R43).
+   this run; the fixes (R41-R43) are in docs/sessions/PHASE4C_SESSION.md.
 2. Compare a sample of rows dated before the previous as_of (< 2026-12-02) with the 2026-12-04
    manual build (as_of 2026-12-02, run subl-20261202-238b0608). The manual build's Iceberg
    snapshots, read in Impala with `FOR SYSTEM_VERSION AS OF <snapshot_id>`:

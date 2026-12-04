@@ -666,7 +666,10 @@ only, misses included, and the generator is never tuned to make a model pass.
     2320 (+2,392.71) and 2340 (-5,200.00): team transfer lines (OPS_AGED_TRANSFER) stay on the
     clearing GL when the transferred item is closed elsewhere (twice by R2 on card items the
     answer key calls missing in settlement; once because the ops generator used one BBPS line
-    for both a CONFIRM_MATCH and a DUPLICATE copy). Check 5 is not changed (R41). No code change
-    or repository sync before the 2026-12-05 01:00 UTC run, the clean prefix-stability test,
-    whose dq must fail on check 5 only, by the same three lines (R42). The fixes, in recon and
-    the ops generator, are Phase 4c (`docs/sessions/PHASE4C_SESSION.md`, R43).
+    for both a CONFIRM_MATCH and a DUPLICATE copy). Check 5 is not changed. The fixes: R2 makes
+    zero false matches at full volume, or its truncated-reference step becomes suggest-only
+    (R41); one role per line in generate_ops_actions (R42); a transferred item closed later gets
+    a TRANSFER_BACK from 2900 on the match date, and the ops actions on it dated after the match
+    are void (R43). They land in Phase 4c (`docs/sessions/PHASE4C_SESSION.md`) after the clean
+    prefix-stability test: no code change or repository sync before the 2026-12-05 01:00 UTC
+    run, whose dq must fail on check 5 only, by the same three lines.
