@@ -86,7 +86,7 @@ gh run watch $(gh run list --branch main --limit 1 --json databaseId -q '.[0].da
 
 ```bash
 cde repository sync --name rsingh-spend-anl-pipeline
-cde repository download --name rsingh-spend-anl-pipeline --repo-path cde/jobs/build_silver.py --local-path /tmp/bs.py && rg -c '"card_type"' /tmp/bs.py
+cde repository download --name rsingh-spend-anl-pipeline --repository-path cde/jobs/build_silver.py --local-path /tmp/bs.py && rg -c '"card_type"' /tmp/bs.py
 ```
 
 - Expected: sync succeeds; the downloaded `build_silver.py` lists `card_type` in `EVENT_COLUMNS`.
@@ -112,7 +112,7 @@ cde job run --name rsingh-spend-anl-dq-check --arg=--db-prefix --arg=rsingh_spen
 ```sql
 -- CDW Impala (scripts/run_impala_sql.py, or Hue)
 REFRESH rsingh_spend_anl_silver.spend_event;
-SELECT source, count(*) n, count(payee_vpa) vpa, count(card_hash) hash, count(card_type) ctype
+SELECT source, count(*) n, count(payee_vpa) vpa, count(card_hash) chash, count(card_type) ctype
 FROM rsingh_spend_anl_silver.spend_event GROUP BY source ORDER BY source;
 ```
 
@@ -189,7 +189,8 @@ SELECT count(*), count(payee_vpa), count(card_type) FROM workspace.spend_silver.
 ```
 
 - Expected: current rows per table = batch N's `source_row_count`; `payee_vpa` and `card_type`
-  counts match step 4's UPI and CARD totals.
+  counts match step 4's UPI and CARD totals. Do not count `card_hash` here: its export rule is
+  `drop`, so the Databricks table has no such column.
 - Go: all equal. Then R1 is done; the next nightly push (batch N+1, incremental) starts a normal
   update on its own, and `spend.start_batch` stays N.
 
@@ -197,8 +198,9 @@ SELECT count(*), count(payee_vpa), count(card_type) FROM workspace.spend_silver.
 
 - Next morning: `platform_ctl.py status` shows the nightly run green, and the push log shows
   batch N+1 incremental with a COMPLETED pipeline update.
-- `feature/subledger` rebases on the new `main` (its copy of the three files is identical, so
-  no conflict); the sub-ledger contract test then reads the cluster's columns.
+- Merge the new `main` into `feature/subledger` (no rebase: the branch is pushed, so no force
+  push). Its copy of the three files is identical, so there is no conflict; the sub-ledger
+  contract test then reads the cluster's columns.
 
 ## Rollback
 
