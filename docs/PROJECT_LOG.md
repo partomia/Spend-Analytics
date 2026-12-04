@@ -1490,3 +1490,51 @@ Session `docs/sessions/PHASE4B_SESSION.md`, cluster work 09:30-11:30 UTC.
   (the "partial" logs were read too early).
 - Next: a ruling on check 5 (above); the first scheduled run's checks, prefix stability and
   runtime (`docs/sessions/R1_FOLLOWUP_SESSION.md`, step 3); Phase 4c incremental writes.
+
+## 2026-12-04: Spend app out of memory on "Reading gold tables" ([PR #2](https://github.com/partomia/Spend-Analytics/pull/2), main 41a855c)
+
+- **Symptom.** "Spend Analytics Application - Live" restarted while showing "Reading gold
+  tables..." ("Connection failed with status 503", 404 during the restart). CAI: last dashboard
+  exit code 137, `k8s_reason: OOMKilled`, application 2 vCPU / 8 GB.
+- **Cause.** `app/data.py` `for_run()` read each per-run gold table whole and filtered by
+  run_date in pandas. customer_persona holds every run: 6,816,107 rows over 35 run dates.
+  Read whole from the laptop through Impala: 619 s, 7.81 GB peak RSS.
+- **Fix.** `for_run()` passes the run date to `storage.read(where_run_date=...)`; cached per
+  (table, run_date). Two regression tests in `tests/test_app.py`: the Impala SQL carries
+  `WHERE run_date = DATE '...'`, and every tab renders on a store that records any unfiltered
+  read of a per-run table (both fail on the old code). CI green; merged; CAI sync-code at 12:20,
+  training and evaluation succeeded (no scorer rebuild: no model code changed); app restarted
+  12:22 UTC.
+- **After.** HTTP 200; past "Reading gold tables" in 10.9 s (headless Chromium through a local
+  proxy that adds the API key, since the app's WebSocket needs it); Customer 360 loads
+  C00016807 ("Tier-1 traveller", answered by: endpoint), no connection error. CAI's API reports
+  no application memory (only the 8 GB limit and the OOMKilled reason, which is gone); the same
+  code run locally against Impala, through the same pages, peaked at 1.06 GB RSS with the scorer
+  in-process (the CAI app calls the endpoint instead).
+- **Audit of the app's reads** (rows today; growth):
+
+| Table | Rows | Grows | Read |
+|---|---:|---|---|
+| customer_persona | 6,816,107 | ~196k a night | one run date (fixed) |
+| spend_signals | 515,357 | ~14k a night | one run date (fixed) |
+| spend_backtest | 376,320 | ~10.8k a night | one run date (fixed) |
+| spend_forecast | 94,080 | ~2.7k a night | one run date (fixed) |
+| persona_flow | 1,952 | ~57 a night | one run date (fixed) |
+| persona_profile | 280 | 8 a night | one run date (fixed) |
+| spend_model_run | 35 | 1 a night | whole: the run-date selector lists every run |
+| dq_results | 5,806 | ~130 a night | whole: the DQ tab shows every pipeline run (a few MB a year) |
+| spend_mix_weekly, spend_cohort_weekly | 44,535 / 19,264 | weekly | whole: the charts use the history |
+| merchant_category_map, pincode_geo | 21,551 / 170 | slowly / static | whole |
+
+- **Retention (proposal, a later Spend change, not in PR #2).** The per-run gold tables have no
+  retention: customer_persona alone adds ~196k rows a night, ~71M a year, and every run since
+  the start is kept. Proposal: keep the last 35 daily runs plus every month-end run (the same
+  shape as R22 for the sub-ledger snapshots) for customer_persona, spend_signals,
+  spend_forecast, spend_backtest, persona_flow and persona_profile, deleted by run_date at the
+  end of the nightly DAG, then Iceberg expire_snapshots keeping at least 7 days (the sub-ledger
+  pins Spend snapshots, R36). spend_model_run and dq_results keep everything (small).
+- **platform_ctl.** `POST /applications/{id}:restart` returns 404 without a JSON body and 200
+  with `{}`; `platform_ctl start` sends none, so its application restart likely fails the same
+  way. To fix with the retention change.
+- feature/subledger has main merged in (79961d3); pytest 382 passed. The sub-ledger CDE
+  repository stays at c16441f (freeze until the 2026-12-05 01:00 UTC run).
