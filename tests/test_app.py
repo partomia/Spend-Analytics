@@ -162,3 +162,42 @@ def test_cold_start_with_only_a_run(lake, monkeypatch, tmp_path):
     for msg in ("No rows in", "No published personas", "No published forecast", "No published signals",
                 "No data-quality results", "No category map"):
         assert msg in infos, msg
+
+
+PER_RUN = ("customer_persona", "persona_profile", "persona_flow", "spend_signals", "spend_forecast", "spend_backtest")
+
+
+def test_for_run_puts_the_run_date_in_the_sql(monkeypatch):
+    import sys
+    sys.path.insert(0, str(ROOT / "app"))
+    import data
+    from spend.storage import ImpalaStorage
+
+    sent = []
+    impala = ImpalaStorage({})
+    monkeypatch.setattr(impala, "query", lambda sql: sent.append(sql) or pd.DataFrame({"run_date": []}))
+    monkeypatch.setattr(data, "storage", lambda: impala)
+    st.cache_data.clear()
+    try:
+        for key in PER_RUN:
+            data.for_run(key, D2)
+    finally:
+        st.cache_data.clear()
+    assert len(sent) == len(PER_RUN)
+    assert all(f"WHERE run_date = DATE '{D2.isoformat()}'" in sql for sql in sent), sent
+
+
+def test_app_never_reads_a_per_run_table_whole(lake, monkeypatch):
+    from spend.storage import ParquetStorage
+
+    read = ParquetStorage.read
+
+    def strict(self, key, where_run_date=None, columns=None, snapshot_id=None):
+        assert key not in PER_RUN or where_run_date is not None, f"unfiltered read of {key}"
+        return read(self, key, where_run_date=where_run_date, columns=columns, snapshot_id=snapshot_id)
+
+    monkeypatch.setattr(ParquetStorage, "read", strict)
+    at = _run()
+    assert [t.label for t in at.tabs] == TABS
+    at.sidebar.selectbox[0].set_value(D1).run()
+    assert not at.exception, at.exception
