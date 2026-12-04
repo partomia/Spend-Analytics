@@ -31,21 +31,22 @@ def _dates(df: pd.DataFrame) -> pd.DataFrame:
 
 
 @st.cache_data(ttl=300, show_spinner="Reading gold tables...")
-def read(key: str, columns: tuple[str, ...] | None = None) -> pd.DataFrame:
-    return _dates(storage().read(key, columns=list(columns) if columns else None))
+def read(key: str, columns: tuple[str, ...] | None = None, run_date=None) -> pd.DataFrame:
+    return _dates(storage().read(key, where_run_date=run_date, columns=list(columns) if columns else None))
 
 
-def read_or_empty(key: str, columns: list[str] | None = None) -> pd.DataFrame:
+def read_or_empty(key: str, columns: list[str] | None = None, run_date=None) -> pd.DataFrame:
     try:
-        return read(key, tuple(columns) if columns and key not in OUTPUT_TABLES else None)
+        return read(key, tuple(columns) if columns and key not in OUTPUT_TABLES else None, run_date)
     except Exception:  # not created yet: no run, a gate that never passed, no DQ run
         cols = [c for c, _ in OUTPUT_TABLES[key]] if key in OUTPUT_TABLES else (columns or [])
         return pd.DataFrame(columns=cols)
 
 
 def for_run(key: str, run_date) -> pd.DataFrame:
-    df = read_or_empty(key)
-    return df[df["run_date"] == run_date].reset_index(drop=True) if not df.empty else df
+    """One run's rows, filtered in the query: the per-run tables keep every run (customer_persona
+    grows by ~196k rows a night), more than the app's 8 GB holds when read whole."""
+    return read_or_empty(key, run_date=run_date)
 
 
 def mix() -> pd.DataFrame:
