@@ -71,3 +71,6 @@ tables:
       location_source: keep
       home_city_code: keep
       is_home: keep
+      payee_vpa: encrypt
+      card_hash: drop
+      card_type: keep
