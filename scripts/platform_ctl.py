@@ -23,6 +23,7 @@ own profiles (~/.cde, ~/.cdp). Nothing here prints an environment value.
   python scripts/platform_ctl.py status [--scope platform]
   python scripts/platform_ctl.py stop  [--only cai,cde] [--dry-run]
   python scripts/platform_ctl.py start [--dry-run]
+  python scripts/platform_ctl.py restart --only cai [--dry-run]
   python scripts/platform_ctl.py stop --scope platform --yes-shared
 """
 from __future__ import annotations
@@ -124,7 +125,7 @@ class Cai:
 
     def __call__(self, method: str, path: str, **kw) -> dict:
         r = requests.request(method, self.base + path, headers=self.h, timeout=60, **kw)
-        if r.status_code >= 400:
+        if not 200 <= r.status_code < 300:
             raise RuntimeError(f"{method} {path}: HTTP {r.status_code}")
         return r.json() if r.text.strip() else {}
 
@@ -163,6 +164,11 @@ class Cai:
 # ------------------------------------------------------------------ project workloads
 def cai_project(action: str, c: Cai | None = None) -> None:
     c = c or Cai()
+    if action == "restart":
+        for a in c.apps():
+            act(f"restart application {a['name']} ({a['status']})", c, "POST",
+                c.p(f"/applications/{a['id']}:restart"), json={})
+        return
     deps = c.deployments()
     live = {"deployed", "deploying", "pending"}
     if action == "status":
@@ -206,10 +212,11 @@ def cai_project(action: str, c: Cai | None = None) -> None:
         elif mine[0][2]["status"] not in live:
             m, b, d = mine[0]
             act(f"restart model {name} deployment {d['id'][:8]} (build {b['id'][:8]})", c, "POST",
-                c.p(f"/models/{m['id']}/builds/{b['id']}/deployments/{d['id']}:restart"))
+                c.p(f"/models/{m['id']}/builds/{b['id']}/deployments/{d['id']}:restart"), json={})
     for a in c.apps():
         if a["status"] not in ("APPLICATION_RUNNING", "APPLICATION_STARTING"):
-            act(f"start application {a['name']}", c, "POST", c.p(f"/applications/{a['id']}:restart"))
+            # the API answers 404 to a :restart without a JSON body
+            act(f"start application {a['name']}", c, "POST", c.p(f"/applications/{a['id']}:restart"), json={})
 
 
 def _mine(name: str) -> bool:
@@ -336,7 +343,8 @@ def layer(name: str, action: str, scope: str) -> None:
 def main(argv: list[str] | None = None) -> int:
     global DRY
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("action", choices=["status", "stop", "start"])
+    ap.add_argument("action", choices=["status", "stop", "start", "restart"],
+                    help="restart: the project's CAI applications only, running or not")
     ap.add_argument("--scope", choices=["project", "platform"], default="project")
     ap.add_argument("--only", default="", help=f"comma-separated layers from {', '.join(LAYERS)}")
     ap.add_argument("--yes-shared", action="store_true", help="required to stop or start the shared services")
@@ -348,6 +356,10 @@ def main(argv: list[str] | None = None) -> int:
     only = {x.strip() for x in a.only.split(",") if x.strip()}
     if only - set(LAYERS):
         raise SystemExit(f"unknown layers {sorted(only - set(LAYERS))}")
+    if a.action == "restart":
+        if a.scope != "project" or only - {"cai"}:
+            raise SystemExit("restart is for the project's CAI applications: --scope project, --only cai")
+        only = {"cai"}
     say(f"{a.action} --scope {a.scope}{' (dry run)' if DRY else ''}")
     order = CFG["start_order"] if a.action == "start" else CFG["stop_order"]
     for name in order:
