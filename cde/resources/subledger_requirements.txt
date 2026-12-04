@@ -1,0 +1,9 @@
+# What the sub-ledger CDE jobs add to Spend's requirements.txt. cde/scripts/deploy_subl_jobs.sh
+# uploads the two files joined as the requirements.txt of rsingh-spend-anl-subl-python-env;
+# Spend's env is never changed.
+# pandas and numpy: imported directly (applyInPandas, pandas UDFs). Pinned to the last versions
+# Spark 3.5's pandas UDFs support (numpy 2 needs Spark 4); both satisfy Great Expectations 1.23.
+pandas==2.2.3
+numpy==1.26.4
+# config.py prefers PyYAML to ruamel.yaml
+PyYAML==6.0.3

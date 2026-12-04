@@ -60,6 +60,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     p = argparse.ArgumentParser()
     p.add_argument("--as-of", default=None, help="default: the last txn_date in silver.spend_event")
     p.add_argument("--run-id", default=None)
+    p.add_argument("--db-prefix", default=None, help="Spend's database prefix (default: config/subledger.yaml)")
     args, _ = p.parse_known_args(argv)
     return args
 
@@ -264,6 +265,7 @@ def run(spark: SparkSession, as_of: date | None, run_id: str | None) -> dict:
 
 def main(argv=None, spark: SparkSession | None = None) -> dict:
     args = parse_args(argv)
+    config.use_db_prefix(args.db_prefix)
     own = spark is None
     spark = spark or SparkSession.builder.appName("subl-generate-legs").getOrCreate()
     try:

@@ -80,6 +80,13 @@ def settings() -> dict:
     return _resolve_names(_apply_env(_load("subledger.yaml")))
 
 
+def use_db_prefix(prefix: str | None) -> None:
+    """A CDE job's --db-prefix (Spend's job convention): the SUBL_DATABASES_PREFIX override."""
+    if prefix:
+        os.environ["SUBL_DATABASES_PREFIX"] = prefix
+        settings.cache_clear()
+
+
 @lru_cache(maxsize=1)
 def gl_chart() -> dict[str, dict]:
     """GL code -> account (name, type, normal, control_for, clearing, net_zero_daily, sub_key)."""

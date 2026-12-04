@@ -62,6 +62,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     p = argparse.ArgumentParser()
     p.add_argument("--as-of", default=None, help="default: the as_of of --run-id, else the last txn_date")
     p.add_argument("--run-id", default=None)
+    p.add_argument("--db-prefix", default=None, help="Spend's database prefix (default: config/subledger.yaml)")
     p.add_argument("--pipeline-run", default=None, help="groups the stages of one DAG run (Airflow run_id)")
     args, _ = p.parse_known_args(argv)
     return args
@@ -131,6 +132,7 @@ def blocking_failures(results: list[dict]) -> list[dict]:
 def main(argv=None, spark: SparkSession | None = None) -> list[dict]:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     args = parse_args(argv)
+    config.use_db_prefix(args.db_prefix)
     own = spark is None
     spark = spark or SparkSession.builder.appName("subl-dq-check").getOrCreate()
     try:

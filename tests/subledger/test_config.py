@@ -201,6 +201,24 @@ def test_env_overrides_are_typed_and_names_follow_the_prefix(fresh):
     assert config.table("src_spend_event") == "scratch_silver.spend_event"
 
 
+def test_db_prefix_arg_renames_every_database(fresh):
+    fresh.setenv("SUBL_DATABASES_PREFIX", "rsingh_spend_anl")    # restored after the test
+    config.use_db_prefix(None)
+    assert config.table("journal_line") == "rsingh_spend_anl_subl_silver.journal_line"
+    config.use_db_prefix("scratch")
+    assert config.table("journal_line") == "scratch_subl_silver.journal_line"
+    assert config.table("src_card_master") == "scratch_bronze.card_master"
+
+
+def test_every_cde_job_takes_db_prefix():
+    import ast
+    from tests.conftest import ROOT
+    for path in sorted((ROOT / "cde" / "jobs" / "subledger").glob("*.py")):
+        text = path.read_text()
+        assert '"--db-prefix"' in text and "config.use_db_prefix(args.db_prefix)" in text, path.name
+        ast.parse(text)
+
+
 def test_spend_env_vars_do_not_leak_into_the_subledger(fresh):
     fresh.setenv("SPEND_STORAGE_BACKEND", "impala")
     fresh.setenv("SPEND_DATABASES_PREFIX", "other")
