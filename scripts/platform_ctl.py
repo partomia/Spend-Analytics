@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
 """
-Stop, start or show this project's live Cloudera resources, in dependency order (config/platform.json).
+Stop, start or show one project's live Cloudera resources, in dependency order (config/platform.json).
+
+Two projects, one at a time (--project): spend (default) and subledger. Spend's CDE prefix
+rsingh-spend-anl- also matches the sub-ledger's rsingh-spend-anl-subl-, so spend excludes it:
+stopping either never touches the other's runs or schedule. The sub-ledger has no CAI workloads
+until Phase 5b.
 
 Two scopes:
-  project   (default) this project's workloads only: the CAI application, the spend-scorer and
+  project   (default) the project's workloads only. spend: the CAI application, the spend-scorer and
             spend-persona-registry deployments, active spend-* job runs; the rsingh-spend-anl-*
-            Airflow schedule and active CDE runs. Iceberg tables, the CDE jobs and repository,
-            the CAI jobs, the Airflow Variables and the Data Visualization dashboard stay as they are.
+            Airflow schedule and active CDE runs (not rsingh-spend-anl-subl-*). subledger: the
+            rsingh-spend-anl-subl-* Airflow schedule and active CDE runs. Iceberg tables, the CDE jobs
+            and repository, the CAI jobs, the Airflow Variables and the Data Visualization dashboard
+            stay as they are.
   platform  the project scope plus the environment's shared services: the CDW Impala virtual
             warehouse, the CDE virtual cluster and the CAI workspace. Sibling projects use the same
             services, so this needs --yes-shared.
@@ -20,8 +27,8 @@ and is left running.
 Credentials are read from .env (SPEND_CAI_HOST, SPEND_CAI_API_KEY); the cde and cdp CLIs use their
 own profiles (~/.cde, ~/.cdp). Nothing here prints an environment value.
 
-  python scripts/platform_ctl.py status [--scope platform]
-  python scripts/platform_ctl.py stop  [--only cai,cde] [--dry-run]
+  python scripts/platform_ctl.py status [--project subledger] [--scope platform]
+  python scripts/platform_ctl.py stop  [--project subledger] [--only cai,cde] [--dry-run]
   python scripts/platform_ctl.py start [--dry-run]
   python scripts/platform_ctl.py stop --scope platform --yes-shared
 """
@@ -42,7 +49,8 @@ import requests
 ROOT = Path(__file__).resolve().parents[1]
 
 CFG = json.loads((ROOT / "config" / "platform.json").read_text())
-PRJ, PLT = CFG["project"], CFG["platform"]
+PROJECTS, PLT = CFG["projects"], CFG["platform"]
+PRJ = PROJECTS["spend"]          # main() sets the --project one
 LAYERS = ("cdw", "cde", "cai")
 CAI_ACTIVE = ("ENGINE_SCHEDULING", "ENGINE_STARTING", "ENGINE_RUNNING")
 DRY = False
@@ -162,6 +170,9 @@ class Cai:
 
 # ------------------------------------------------------------------ project workloads
 def cai_project(action: str, c: Cai | None = None) -> None:
+    if not PRJ["cai_project"]:
+        say("  no CAI project yet (the sub-ledger's comes in Phase 5b): nothing here")
+        return
     c = c or Cai()
     deps = c.deployments()
     live = {"deployed", "deploying", "pending"}
@@ -213,7 +224,7 @@ def cai_project(action: str, c: Cai | None = None) -> None:
 
 
 def _mine(name: str) -> bool:
-    return name.startswith(PRJ["cde_job_prefix"])
+    return name.startswith(PRJ["cde_job_prefix"]) and not name.startswith(tuple(PRJ.get("cde_exclude_prefixes", [])))
 
 
 def cde_project(action: str) -> None:
@@ -334,21 +345,24 @@ def layer(name: str, action: str, scope: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    global DRY
+    global DRY, PRJ
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("action", choices=["status", "stop", "start"])
+    ap.add_argument("--project", choices=sorted(PROJECTS), default="spend",
+                    help="whose workloads (one project only; never the other's)")
     ap.add_argument("--scope", choices=["project", "platform"], default="project")
     ap.add_argument("--only", default="", help=f"comma-separated layers from {', '.join(LAYERS)}")
     ap.add_argument("--yes-shared", action="store_true", help="required to stop or start the shared services")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
     DRY = a.dry_run
+    PRJ = PROJECTS[a.project]
     if a.scope == "platform" and a.action != "status" and not (a.yes_shared or a.dry_run):
         raise SystemExit("--scope platform stops/starts services other projects share: add --yes-shared")
     only = {x.strip() for x in a.only.split(",") if x.strip()}
     if only - set(LAYERS):
         raise SystemExit(f"unknown layers {sorted(only - set(LAYERS))}")
-    say(f"{a.action} --scope {a.scope}{' (dry run)' if DRY else ''}")
+    say(f"{a.action} --project {a.project} --scope {a.scope}{' (dry run)' if DRY else ''}")
     order = CFG["start_order"] if a.action == "start" else CFG["stop_order"]
     for name in order:
         if not only or name in only:

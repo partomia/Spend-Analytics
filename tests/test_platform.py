@@ -90,6 +90,43 @@ def test_cde_stop_pauses_and_kills_only_this_project_children_first(plat, monkey
     assert "status[in]running,starting" in run_list and "job[rlike]^rsingh-spend-anl-" in run_list
 
 
+SUBL_RUNS = [{"id": 11, "job": "rsingh-spend-anl-subl-orchestration", "type": "airflow", "status": "running"},
+             {"id": 12, "job": "rsingh-spend-anl-subl-generate-legs", "type": "spark", "status": "running"}]
+SUBL_JOBS = [{"name": "rsingh-spend-anl-subl-orchestration", "schedule": {"enabled": True, "paused": False}}]
+
+
+def test_spend_and_subledger_never_act_on_each_other(plat, monkeypatch):
+    """Spend's prefix rsingh-spend-anl- also matches rsingh-spend-anl-subl-: each project stops only its own."""
+    fake = FakeCde(RUNS + SUBL_RUNS, JOBS + SUBL_JOBS)
+    monkeypatch.setattr(plat, "cde", fake)
+    plat.cde_project("stop")
+    assert not [c for c in fake.actions() if any("subl" in str(x) for x in c)]
+    assert ("run", "kill", "--id", "8") in fake.actions()
+
+    fake = FakeCde(RUNS + SUBL_RUNS, JOBS + SUBL_JOBS)
+    monkeypatch.setattr(plat, "cde", fake)
+    monkeypatch.setattr(plat, "PRJ", plat.PROJECTS["subledger"])
+    plat.cde_project("stop")
+    assert fake.actions() == [
+        ("job", "schedule", "pause", "--name", "rsingh-spend-anl-subl-orchestration"),
+        ("run", "kill", "--id", "12"),
+        ("run", "kill", "--id", "11"),
+    ]
+
+
+def test_subledger_names_match_its_deploy_scripts_and_has_no_cai_yet(plat, capsys, monkeypatch):
+    prj = plat.PROJECTS["subledger"]
+    jobs = (ROOT / "cde" / "scripts" / "deploy_subl_jobs.sh").read_text()
+    dag = (ROOT / "cde" / "scripts" / "deploy_subl_dag.sh").read_text()
+    assert prj["cde_job_prefix"] == re.search(r'JOB_PREFIX:-([\w-]+)\}', jobs).group(1) + "-"
+    assert prj["cde_dag_jobs"] == [re.search(r'DAG_JOB_NAME:-([\w-]+)\}', dag).group(1)]
+    assert plat.PROJECTS["spend"]["cde_exclude_prefixes"] == [prj["cde_job_prefix"]]
+    monkeypatch.setattr(plat, "PRJ", prj)
+    monkeypatch.setattr(plat, "Cai", lambda: pytest.fail("no CAI call for the sub-ledger"))
+    plat.cai_project("stop")
+    assert "no CAI project yet" in capsys.readouterr().out
+
+
 def test_cde_start_unpauses_and_dry_run_acts_on_nothing(plat, monkeypatch):
     jobs = [{**j, "schedule": {**j["schedule"], "paused": True}} for j in JOBS]
     fake = FakeCde([], jobs)

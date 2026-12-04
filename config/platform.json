@@ -1,15 +1,28 @@
 {
-  "_comment": "scripts/platform_ctl.py: what 'stop' and 'start' touch. project = this project's workloads only; platform = the shared CDP services of the environment as well (also used by sibling projects). No NiFi, Kafka, Flink or streaming here. spend-persona is the retired workbench model linked to the deleted private registry: stopped, never restarted.",
+  "_comment": "scripts/platform_ctl.py: what 'stop' and 'start' touch. projects = one project's workloads only (--project spend, the default, or subledger); platform = the shared CDP services of the environment as well (also used by sibling projects). Spend's CDE prefix also matches the sub-ledger's, so Spend excludes rsingh-spend-anl-subl-: neither project's stop or start ever acts on the other's. The sub-ledger has no CAI project until Phase 5b. No NiFi, Kafka, Flink or streaming here. spend-persona is the retired workbench model linked to the deleted private registry: stopped, never restarted.",
   "environment": "federal-cdp-env",
-  "project": {
-    "cai_project": "rsingh-spend-analytics",
-    "cai_job_prefix": "spend-",
-    "cai_apps": ["Spend Analytics Application - Live"],
-    "cai_models": ["spend-scorer", "spend-persona-registry"],
-    "cai_retired_models": ["spend-persona"],
-    "cai_scheduled_jobs": [],
-    "cde_job_prefix": "rsingh-spend-anl-",
-    "cde_dag_jobs": ["rsingh-spend-anl-orchestration"]
+  "projects": {
+    "spend": {
+      "cai_project": "rsingh-spend-analytics",
+      "cai_job_prefix": "spend-",
+      "cai_apps": ["Spend Analytics Application - Live"],
+      "cai_models": ["spend-scorer", "spend-persona-registry"],
+      "cai_retired_models": ["spend-persona"],
+      "cai_scheduled_jobs": [],
+      "cde_job_prefix": "rsingh-spend-anl-",
+      "cde_exclude_prefixes": ["rsingh-spend-anl-subl-"],
+      "cde_dag_jobs": ["rsingh-spend-anl-orchestration"]
+    },
+    "subledger": {
+      "cai_project": null,
+      "cai_job_prefix": "subl-",
+      "cai_apps": [],
+      "cai_models": [],
+      "cai_scheduled_jobs": [],
+      "cde_job_prefix": "rsingh-spend-anl-subl-",
+      "cde_exclude_prefixes": [],
+      "cde_dag_jobs": ["rsingh-spend-anl-subl-orchestration"]
+    }
   },
   "platform": {
     "cai_workspace": "federal-cml-ws",
