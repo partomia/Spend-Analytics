@@ -217,7 +217,7 @@ def _truncated_ref(led: DataFrame, stl: DataFrame, tol: float, window: int) -> D
     n = int(config.settings()["recon"]["prefix_min_length"])
     li = (led.withColumn("_c", clean_ref("ext_ref")).where(F.length("_c") > n)
           .withColumn("_len", F.explode(F.sequence(F.lit(n), F.length("_c") - 1)))
-          .select("item_id", "gl_code", "amount", "txn_date", F.substring("_c", 1, F.col("_len")).alias("_p")))
+          .select("item_id", "gl_code", "amount", "txn_date", F.col("_c").substr(F.lit(1), F.col("_len")).alias("_p")))
     si = stl.select("stl_line_id", F.col("gl_code").alias("_g"), F.col("amount").alias("_sa"),
                     F.col("txn_date").alias("_sd"), clean_ref("ext_ref").alias("_p"))
     cand = (li.join(si, (F.col("gl_code") == F.col("_g")) & (li["_p"] == si["_p"]))
