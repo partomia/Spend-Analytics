@@ -1,7 +1,8 @@
 # Sub-ledger CDE jobs: sizing for Phase 4b
 
 Phase 4a (2026-12-04). An estimate from measured local timings and the measured cluster scale;
-4b replaces it with the first cluster runs.
+the first cluster run (Phase 4b, same day) is under "Measured" below, and the incremental-writes
+design for Phase 4c after it.
 
 ## Window (R39)
 
@@ -68,3 +69,84 @@ Minutes unless stated. The score stage (CAI, 5b) is not included.
   by end-2027. Incremental writes (new days only, the Phase 1 and 2 open item) remove that; plan
   them in 4b before the first cluster month-end.
 - 4b checks this estimate on the first cluster run per stage and records the measured times here.
+
+## Measured (Phase 4b, 2026-12-04)
+
+First full-volume run on the cluster: as_of 2026-12-02, full history from Apr 2025 (611 days),
+run subl-20261202-238b0608, stages run by hand in the R40 order (CDE runs 1454-1464). Wall time
+from the CDE run's start to its end. Executors, spill and peak task memory from each run's Spark
+event log (`cde run logs --type driver/event`, complete once it ends with ApplicationEnd; read
+right after a run it can still be partial). The Spark history server sits behind Knox SAML SSO,
+which the CLI cannot pass, so the event log is the source.
+
+| Stage (CDE run) | Measured | Estimate (11.4x) | Executors (x 4 cores) | Tasks | Spill | Peak task memory | Rows vs local |
+|---|---:|---:|---:|---:|---:|---:|---|
+| check-pins (1454) | 2.9 | 2 | 2 | 8 | 0 | - | - |
+| legs (1455) | 7.9 | 12.8 | 8 (3 at once) | 7,965 | 0 | - | generated_leg 9.8x (after ops) |
+| settlement (1456) | 16.2 | 22.7 | 8 | 46,748 | 0 | 0.81 GB | 11.05-11.38x |
+| ops (1457) | 4.0 | 4.6 | 8 | 9,973 | 0 | 0.42 GB | ops_resolution 11.1x |
+| journal (1458) | 3.6 | 6.1 | 8 | 957 | 0 | 1.51 GB | 90.5M lines, 10.8x |
+| balances (1459) | 3.25 | 3.7 | 8 | 538 | 0 | 1.48 GB | 11.3x |
+| gl (1460, parallel) | (1.4) | (2.6) | 6 | 205 | 0 | 0.24 GB | 2.4x (GL x branch x day) |
+| recon (1462) | 6.85 | 9.0 | 8 | 6,139 | 0 | 0.75 GB | 11.1-11.9x |
+| candidates (1463) | 2.5 | 2.4 | 8 | 3,341 | 0 | 1.54 GB | 12.9x |
+| dq (1464) | 3.8 | 4.2 | 7 | 17,194 | 0 | 0.88 GB | 30 checks |
+| **Critical path** | **51.0** | **~68** | | | | | gl in parallel |
+
+Minutes. No OOM and no failed task in any run; peak task memory at most 1.5 GB against 16 GB
+executors. Every stage but candidates ran under its estimate; the throughput factor (1.3) was
+conservative. Settlement is still the bottleneck (32% of the critical path). The first recon run
+(1461) failed after 2.8 min on a Spark 3.5 API difference (`F.substring` with a Column length,
+Spark 4 only; fixed in b66f439) and is not counted.
+
+Rows: generated_leg is 9.8x, not 11.4x, because the bank-level legs (INTEREST_ACCRUAL,
+ATM_REPLENISH, OPENING_ATM_CASH) scale with days only and the opening legs with accounts; every
+customer and OPS leg type is 11.0-12.0x. trial_balance_daily is 2.4x: the same 103 branches and
+27 GLs, 1.125x the days, and denser GL x sub-key x product combinations per branch-day.
+match_candidate scales with the open items (12.9x).
+
+Storage: journal_line 4.2 GB, recon_match_exact 2.3 GB, settlement_line 2.1 GB, the five stl_*
+files 1.5 GB, account_balance_daily 1.1 GB, generated_leg 0.5 GB; about 12 GB in all.
+
+**Verdict:** 51 min at 11.4x, 57% of the 90-min budget; from 01:00 UTC the run ends around
+01:55 plus the Airflow overhead (a minute or two per task).
+
+## Incremental writes (design for Phase 4c, not implemented)
+
+Today every stage rebuilds the full history. A stage's time is a fixed part (about 1.5 min: pod
+start and executor ramp-up) plus a data part that grows with the days. One more year
+(611 to 976 days, 1.6x) on the measured run: 9 x 1.5 = 13.5 min fixed + 37.5 x 1.6 = 60 min data,
+**about 74 min in 12 months**, inside 90 but with little headroom, and over it a few months
+later. Incremental writes make the data part depend on a fixed lookback window, not the history.
+
+Precondition: prefix stability. A row dated on or before the previous as_of never changes when
+a later as_of runs (Decision 42; the first scheduled run on 2026-12-05 checks it on the
+cluster: `docs/sessions/R1_FOLLOWUP_SESSION.md`, step 3). Then each stage rebuilds only the
+rows whose date can still change, and writes them with a MERGE whose delete scope is that
+window. The window per stage is the longest lag that can still produce a row dated after the
+previous as_of:
+
+| Stage | Recompute (window) | Why this window | Data share today / in 12 months | Expected today | In 12 months |
+|---|---|---|---:|---:|---:|
+| settlement (first) | legs with txn_date >= as_of - 72 d; lines with settle_date in the window | chargeback 20-60 d + recovery line up to 11 d; every other lag <= 3 d | 12% / 7% | ~3.3 | ~3.3 |
+| legs | the account-months of as_of's month and the one before | the simulation runs per account-month; calibration_days 30 | 10% / 6% | ~2.1 | ~2.1 |
+| ops | breaks opened >= as_of - 130 d | aged transfer 30 + review 60 + lag 10 + outcome 15 + duplicate 10; escalation at 90 | 21% / 13% | ~2.0 | ~2.0 |
+| journal | legs with value_date > previous as_of, and the legs settlement and ops rewrote | posting is 1:1 per leg | <1% | ~1.6 | ~1.6 |
+| balances, gl | days > previous as_of, from the previous closing balance | running sums | <1% | ~1.7 | ~1.7 |
+| recon | items open at the previous as_of + items and lines dated >= as_of - 72 d | the settlement window; R1 pairs are stored once (Decision 42) | 12% / 7% | ~2.1 | ~2.1 |
+| candidates | unchanged (already a snapshot of the open items) | | - | 2.5 | 2.5 |
+| dq | unchanged in 4c (full-history checks) | the checks are the safety net for the windows | 100% | 3.8 | ~5.0 |
+| check-pins | unchanged | | - | 2.9 | 2.9 |
+
+Expected: **about 22 min today and about 23 min in 12 months**, against 51 today and ~74 in 12
+months for the full rebuild. Settlement goes first: it is the largest data part (14.7 of 16.2
+min) and its window is the shortest relative to the history.
+
+Notes for 4c:
+- The windows come from config (`settlement.chargeback_days_max`, `chargeback_recovery_days_max`,
+  `ops.*`), computed in code, not hard-coded, so a config change widens them.
+- A full rebuild stays available (`--full`) and runs on each month-end, so a window bug cannot
+  persist past a month; dq compares the incremental and the full rebuild on that day.
+- dq can later check full history on month-ends only and the window on other days.
+- The windows assume the volume per day stays near today's; customer growth scales the data parts
+  linearly.

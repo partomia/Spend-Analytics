@@ -34,9 +34,10 @@ Rules for this session:
 Set as_of to the latest Spend silver date. This first run builds the full history
 (Apr 2025 to as_of).
 
-Run the stages in order. After each stage, check its outputs before starting the next:
-check-pins -> generate-legs -> build-journal -> build-balances -> gl-rollup ->
-generate-settlement -> generate-ops-actions -> reconcile -> match-candidates -> dq-check.
+Run the stages in order (R40: settlement and ops create legs the journal must post). After
+each stage, check its outputs before starting the next:
+check-pins -> generate-legs -> generate-settlement -> generate-ops-actions -> build-journal ->
+build-balances / gl-rollup (in parallel) -> reconcile -> match-candidates -> dq-check.
 
 For each stage, report:
 - runtime against the SUBLEDGER_SIZING.md estimate;

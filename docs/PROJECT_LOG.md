@@ -1412,3 +1412,81 @@ Ideas taken from the CXR Triage CAI build guide and adapted (PLAN decisions 21-2
 - Follow-ups: the Volume cleanup (approval pending); the CAI job environment holds plaintext
   workload and endpoint credentials, which were printed during the session: rotate them; raise
   the per-user CAI quota (still the cause of runs stuck in scheduling).
+
+## 2026-12-04: Sub-ledger Phase 4b (first cluster run, DAG scheduled), branch `feature/subledger`
+
+Session `docs/sessions/PHASE4B_SESSION.md`, cluster work 09:30-11:30 UTC.
+
+- **Deploy.** Repository `rsingh-spend-anl-subl-pipeline` (feature/subledger), python env
+  `rsingh-spend-anl-subl-python-env` (Spend's requirements plus
+  `cde/resources/subledger_requirements.txt`; Spend's env untouched), ten jobs
+  `rsingh-spend-anl-subl-*` from `cde/scripts/deploy_subl_jobs.sh` (dry run, then real):
+  4c/16g driver and executors, dynamic allocation 1/2/8, `--db-prefix rsingh_spend_anl`, no
+  schedules. New `check_pins` job (R36 pre-flight, writes nothing).
+- **Stage order (R40).** legs -> settlement -> ops -> journal -> balances / gl -> reconcile ->
+  match-candidates -> dq: settlement and ops create legs the journal posts. The session listed
+  journal, balances and gl before settlement; the run, the DAG, the spec, the plan (Decision 61)
+  and the session file now use the dependency order.
+- **First full-volume run** (as_of 2026-12-02, full history from Apr 2025, run
+  subl-20261202-238b0608, CDE runs 1454-1464), minutes against the SUBLEDGER_SIZING estimate:
+
+| Stage | Measured | Estimate |
+|---|---:|---:|
+| check-pins | 2.9 | 2 |
+| legs | 7.9 | 12.8 |
+| settlement | 16.2 | 22.7 |
+| ops | 4.0 | 4.6 |
+| journal | 3.6 | 6.1 |
+| balances (gl 1.4 in parallel) | 3.25 | 3.7 |
+| reconcile | 6.85 | 9.0 |
+| match-candidates | 2.5 | 2.4 |
+| dq | 3.8 | 4.2 |
+| **Critical path** | **51.0** | **~68** |
+
+  At most 8 executors x 4 cores; no spill, OOM or failed task; peak task memory 1.5 GB. Rows
+  11.0-11.9x local for customer-driven tables (scale 11.4x); generated_leg 9.8x and
+  trial_balance_daily 2.4x, both explained in `docs/SUBLEDGER_SIZING.md`. About 12 GB on
+  storage. 90.5M journal lines, debits = credits.
+- **Fix (1 of 2 for reconcile).** Run 1461 failed: `F.substring` with a Column length is Spark 4
+  only (laptop 4.0.1, cluster 3.5.4). `Column.substr` in b66f439; rerun 1462 succeeded.
+- **dq: 29 of 30 PASS; check 5 FAILS** (clearing GL = open items + matched differences) on 2320
+  (+2,392.71) and 2340 (-5,200.00); the other four clearing GLs tie to the cent. The
+  differences are three team transfer lines (OPS_AGED_TRANSFER) left on the clearing GL while
+  their item was closed by someone else:
+  - 2320, items P|C1523791924#2 (864.29) and P|C1942508957#2 (1,528.42): MISSING_IN_SETTLEMENT
+    in the answer key, transferred to 2900 after 30 days, then matched by R2 (truncated
+    reference, amount within 0.01). The first transfer line was
+    then recovered out of 2900 (CLAIM_RECOVERED), the second still sits in 2900.
+  - 2340, settlement line Ldda33d3925e64a595f2bb25: the ops generator used the same line for a
+    CONFIRM_MATCH (REFERENCE_NOISE) and as the duplicate copy of a DUPLICATE break (transfer,
+    claim, recovery). The match wins the line, and the transfer line stays on the clearing GL.
+  Check 5 sets suspense items aside as netting to zero with their item, which these do not.
+  Not fixed: it needs a ruling (break_queue treatment of such a line, check 5's form, or the
+  generator's twin choice), not a code tweak. Locally (1/11 the volume) no such case occurs.
+- **Impala (CDW), each query 1.4-5.6 s.** Trial balance nets to zero on all 612 days and all
+  63,035 branch-days (103 branches). break_queue at as_of: BREAK 24,206 (0-1 6,487; 2-3 1,120;
+  4-7 1,574; 8-30 12,648; 31+ 2,377), PENDING 24,149, SUSPENSE 52,671. Suspense 2900: TB
+  -1,760,273.09 = the SUSPENSE items by bucket (0-30, 31-90, 91+). Three accounts (the busiest,
+  the most overdrawn, a typical one): first opening + journal = closing, difference 0.00.
+- **KPIs vs local** (`scripts/subl_kpi_report.py`, read-only; on the cluster a temporary job
+  rsingh-spend-anl-subl-kpi-report, deleted after): close rate 0.8689 vs 0.8721 (-0.32 pp; by
+  amount -0.99 pp); precision 1.0 vs 1.0 (90 false of 36.9M pairs: OPS 50, R2 40); overdrawn
+  account-days 0.060% vs 0.067%, insufficient funds 0.503% vs 0.535%; account-months 0.166% /
+  1.461% vs 0.191% / 1.586%. Suspense 91+ share 24.66% vs 22.08% (+2.58 pp): escalated items stay
+  in 2900, so 91+ is a stock that grows with customers x (days - ~120): 10.1 x 491/423 = 11.7x
+  expected, 12.0x measured; the 0-30 and 31-90 buckets are flows (10.1x, 10.7x). Not tuned.
+- **DAG.** `cde/dags/subledger_dag.py` (dag_id subledger_pipeline): 01:00 UTC daily, as_of =
+  run date - 2 days, ExternalTaskSensor on Spend's dq_silver for as_of, check-pins, the stages
+  in R40 order, dq gates the end, no CAI tasks. Job rsingh-spend-anl-subl-orchestration created
+  paused, then unpaused on "go schedule"; no run started (the first interval closes 2026-12-05
+  01:00, as_of 2026-12-03).
+- **platform_ctl.** `--project spend|subledger` (`config/platform.json` "projects"); Spend's CDE
+  prefix excludes `rsingh-spend-anl-subl-`, so neither project acts on the other's workloads.
+  `status` tested for both; the Cursor rule covers both.
+- **Sizing.** Measured times and the Phase 4c incremental-writes design (settlement first)
+  in `docs/SUBLEDGER_SIZING.md`: full rebuild ~74 min in 12 months, incremental ~22-23 min.
+- **Metrics.** The Spark history server is behind Knox SAML SSO (no CLI access); the event logs
+  via `cde run logs --type driver/event` are complete once a run has ended for a minute or two
+  (the "partial" logs were read too early).
+- Next: a ruling on check 5 (above); the first scheduled run's checks, prefix stability and
+  runtime (`docs/sessions/R1_FOLLOWUP_SESSION.md`, step 3); Phase 4c incremental writes.

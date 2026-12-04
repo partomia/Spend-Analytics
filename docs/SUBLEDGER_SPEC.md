@@ -225,16 +225,16 @@ Separate DAG `subledger_pipeline` on the same CDE vcluster. It starts from a **s
 Spend silver snapshot** (or a trigger at the end of Spend's DAG), not a clock time, to stay
 clear of Churn (22:00 UTC).
 
-Tasks:
-1. source_snapshot pin
-2. generate_legs
+Tasks (in dependency order, R40):
+1. snapshot sensor, then the pin pre-flight (check_pins, R36)
+2. generate_legs (pins the sources)
 3. generate_settlement
-4. build_journal
-5. build_balances
-6. gl_rollup
-7. dq (hard checks)
-8. reconcile_rules
-9. match_candidates
+4. generate_ops_actions
+5. build_journal
+6. build_balances ∥ gl_rollup
+7. reconcile_rules
+8. match_candidates
+9. dq (hard checks, gates the end)
 10. CAI feature → train → evaluate (gate) → register
 11. endpoint refresh
 
@@ -588,6 +588,10 @@ Phase 5.1 is accepted (verify 40/40, gate PASS).
   (00:30 UTC, about 21 min) and well before CASA (06:00 UTC on the 1st). Size the jobs to finish
   within 01:00–04:00 UTC, with headroom (at most 50% of the window at 10.1x). If they cannot fit
   in 90 minutes, report the bottleneck stage rather than propose another slot.
+- **R40 Stage order.** legs → settlement → ops → journal → balances ∥ gl → reconcile →
+  match-candidates → dq. generate_settlement and generate_ops_actions create legs (settlement and
+  OPS_*) that build_journal must post, so the journal cannot come before them. The DAG, the
+  manual runs and the session files follow this order.
 - **Write modes (B3).** Test both Iceberg MERGE modes on the cluster (MERGE from CDE, read from
   Impala, maintenance, read again) and pick the default per table with evidence.
 

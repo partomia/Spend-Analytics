@@ -113,9 +113,9 @@ Endpoint `subledger-scorer`: `match`, `classify_break`, `explain_balance`.
 
 DAG `subledger_pipeline` on the same vcluster, started by a sensor on a new Spend silver
 snapshot (or a trigger at the end of Spend's DAG), never a clock time, to stay clear of Churn
-(22:00 UTC): source_snapshot pin -> generate_legs -> generate_settlement -> build_journal ->
-build_balances -> gl_rollup -> reconcile_rules -> match_candidates -> dq (check 5 needs the
-recon, Decision 36) -> CAI feature ->
+(22:00 UTC): check_pins -> generate_legs (pins the sources) -> generate_settlement ->
+generate_ops_actions -> build_journal -> build_balances ∥ gl_rollup -> reconcile_rules ->
+match_candidates -> dq (check 5 needs the recon, Decision 36; the order is R40, Decision 61) -> CAI feature ->
 train -> evaluate (gate) -> register -> endpoint refresh. A sub-ledger failure never affects Spend.
 
 ## Phases
@@ -656,3 +656,9 @@ only, misses included, and the generator is never tuned to make a model pass.
     least 7 days (the same floor as Decision 56). `spark_io.write_table` sets the three
     `write.*.mode` properties when it creates a table.
 
+61. **Stage order (R40).** legs → settlement → ops → journal → balances ∥ gl → reconcile →
+    match-candidates → dq, the order of Decision 42. generate_settlement and generate_ops_actions
+    create the settlement and OPS_* legs that build_journal posts, so the journal comes after
+    them. The Phase 4b session listed journal, balances and gl before settlement; the first
+    cluster run (2026-12-04) and `cde/dags/subledger_dag.py` use the dependency order, and the
+    spec and session file now match it.

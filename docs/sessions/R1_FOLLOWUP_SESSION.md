@@ -1,0 +1,66 @@
+# R1 follow-up session (run on 2026-12-05, inside 04:00-13:00 UTC)
+
+Read first: docs/R1_ROLLOUT_RUNBOOK.md and the R1 entry in docs/PROJECT_LOG.md.
+
+## Step 1 - Check last night's Spend run (read-only)
+
+- The Spend orchestration run of 2026-12-04 21:00 UTC succeeded, every task green.
+- The export wrote batch 24 for customer, account and spend_event, incrementally, with no
+  resync (rules_hash unchanged against batch 23).
+- push_databricks succeeded, and the Databricks pipeline update for batch 24 completed.
+- Databricks row counts equal the manifests for all three tables.
+- spend-scorer is still on build 14299519 (or newer, from the nightly refresh) and passes
+  cai/model/test_endpoint.py. The app returns HTTP 200.
+
+Report a go/no-go table.
+
+## Step 2 - Volume cleanup (pre-approved only if every check in step 1 is GO)
+
+If every check in step 1 is GO:
+1. List the data/000001 to data/000022 folders per table again, with their sizes.
+2. Delete them. Keep every manifest.
+3. List the Volume again, and report the size before and after.
+4. Run a Databricks pipeline update (not a full refresh) and confirm it completes, and that
+   the row counts still equal the manifests.
+
+If any check in step 1 is NO-GO: delete nothing, report, and stop.
+
+## Step 3 - First scheduled sub-ledger run (read-only)
+
+The DAG subledger_pipeline (CDE job rsingh-spend-anl-subl-orchestration, unpaused on
+2026-12-04) runs at 01:00 UTC on 2026-12-05 for as_of 2026-12-03. It is the cluster check
+that history stays fixed (prefix stability).
+
+1. Confirm the DAG run succeeded, every task green, and that all 30 dq checks are PASS in
+   rsingh_spend_anl_subl_ref.dq_results for this pipeline run (as_of 2026-12-03).
+   Known from Phase 4b: check 5 (clearing GL = open items + matched differences) failed on the
+   2026-12-02 manual run, on 2320 (2,392.71) and 2340 (-5,200.00): transfer lines left on the
+   clearing GL when a rule or another team action closed the transferred item (Phase 4b entry
+   in docs/PROJECT_LOG.md). Unless it has been ruled on and fixed by then, the dq_check task
+   fails on check 5 and the DAG run shows failed. Then confirm the other 29 checks PASS and that
+   check 5's differences are again only such transfer lines, and do steps 2 and 3 anyway: every
+   stage before dq_check writes its tables.
+2. Compare a sample of rows dated before the previous as_of (< 2026-12-02) with the 2026-12-04
+   manual build (as_of 2026-12-02, run subl-20261202-238b0608). The manual build's Iceberg
+   snapshots, read in Impala with `FOR SYSTEM_VERSION AS OF <snapshot_id>`:
+
+   | Table | Date column | Snapshot of the 2026-12-04 build |
+   |---|---|---|
+   | rsingh_spend_anl_subl_bronze.generated_leg | value_date | 3830851493915869579 |
+   | rsingh_spend_anl_subl_silver.journal_line | posting_date | 2935407026187661219 |
+   | rsingh_spend_anl_subl_silver.account_balance_daily | balance_date | 4808065607893330606 |
+
+   Sample: the accounts with `fnv_hash(account_id) % 50 = 0` (about 2%), rows with the date
+   column < '2026-12-02'. For each table, compare the old snapshot with the current one: the row
+   count, and the sum of `fnv_hash` over the row's columns concatenated, without run_id (it
+   changes every run). Then list up to 20 rows that differ, joined on the key (leg_id;
+   journal_id + line_no; account_id + balance_date). They must be unchanged: any difference is
+   a prefix-stability bug. Report it and do not fix it in this session.
+3. Report the DAG's runtime, overall and per task, against the 2026-12-04 manual run (stage
+   timings in the Phase 4b entry of docs/PROJECT_LOG.md). The sensor's wait is not part of the
+   runtime.
+
+## Done when
+
+The cleanup is done (or skipped with a reason), and step 3 is reported. Then write a PROJECT_LOG
+entry, commit on feature/subledger, push the branch, and stop.
