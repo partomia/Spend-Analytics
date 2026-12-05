@@ -673,3 +673,27 @@ only, misses included, and the generator is never tuned to make a model pass.
     are void (R43). They land in Phase 4c (`docs/sessions/PHASE4C_SESSION.md`) after the clean
     prefix-stability test: no code change or repository sync before the 2026-12-05 01:00 UTC
     run, whose dq must fail on check 5 only, by the same three lines.
+63. **R41-R43 as built (Phase 4c).**
+    - R41: the truncated-reference step needs the same txn_date and, for cards, the same network,
+      amounts within 0.01, and uniqueness both ways among the prefix candidates within
+      `recon.prefix_unique_days` (1). A card line carries 10 characters, 7 of them fixed, so a
+      longer prefix would drop all 159,572 true card matches. The batch is not required either: a
+      TIMING line settles in a later batch than its item expects (13,455 true truncated pairs).
+      On the 2026-12-03 book every one of the 876,480 true pairs had the same txn_date; the 37
+      false ones had another date (33) or another network (4).
+    - R42: `open_copy` never takes a line that a truth row of another item names, and the
+      duplicates of one group of identical lines take distinct copies. The item's own line stays
+      a candidate, because the duplicate copies that line.
+    - R43: `suspense_lifecycle` in generate_ops_actions applies the earliest closing event by a
+      team action (confirmation, adjustment or write-off). If the item was closed on or before the
+      transfer, there is no transfer. If it was closed after the transfer, a TRANSFER_BACK
+      (OPS_TRANSFER_BACK: DR clearing, CR 2900) is posted on the closing date, and the suspense
+      actions from that date on are void. If it was resolved first, the later closing actions are
+      void. In the recon, a transfer with a TRANSFER_BACK dated on or before as_of is void, and
+      its line and the back line leave the queue together.
+    - Not covered: closures by the rules, because after R41 only a false match can close a
+      transferred item, and check 5 flags that. The model does not close items in the recon.
+    - The tests are in `tests/subledger/test_check5_cases.py`: the three cluster cases fail with
+      the 4b rules (+2,392.71 and -5,200.00) and pass with these fixes. The transferred-then-
+      confirmed case passes between the transfer and the match, and again after the match.
+      `test_jobs.two_roles` asserts R42 on the test world.

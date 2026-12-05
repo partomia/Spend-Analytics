@@ -185,6 +185,7 @@ recon:
   date_window_days: 3               # rules R2 and R4
   ref_norm_length: 10               # normalised reference: the last N alphanumerics (R2)
   prefix_min_length: 8              # R2 truncated reference: at least N characters, a strict prefix
+  prefix_unique_days: 1             # R41: same txn_date (and card network), unique both ways within +-N days
   r3_mode: suggest                  # suggest: R3 pairs only flag candidates (R18, Decision 38); auto: match
   top_k: 5                          # candidates per open break
   candidate_window_days: 7          # candidate blocking: txn dates this close

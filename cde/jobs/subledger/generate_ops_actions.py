@@ -24,6 +24,8 @@ expected settlement) after a lag of config ops.lag_days for its type:
     (settlement.mismatch_fee_pct, 5200 / 4400) and a claim of the rest, both on the claim's outcome
     day; any other item up to ops.writeoff_threshold → SUSPENSE_WRITE_OFF (5300); the rest ESCALATE
     at ops.escalate_days, staying in 2900.
+R43: an item in 2900 that a team action closes later returns with a TRANSFER_BACK on that date
+(DR clearing, CR 2900), and its suspense actions from then on are void (suspense_lifecycle).
 ops.error_rate of the amount-mismatch and reference-noise confirmations pair the wrong line (the
 line of another break of the same GL and opened date). Timing breaks, chargebacks and
 two-sided reversals close by the later file and are not worked.
@@ -69,7 +71,8 @@ SINGLE_SIDED = ("MISSING_IN_SETTLEMENT", "MISSING_IN_LEDGER", "DUPLICATE", "REVE
 CONFIRMED = ("AMOUNT_MISMATCH", "REFERENCE_NOISE", "ONE_TO_MANY")
 LEG = {"ADJUST_INCOME": ("OPS_ADJUST_INCOME", "4400"), "ADJUST_CHARGES": ("OPS_ADJUST_CHARGES", "5200"),
        "ADJUST_SUSPENSE": ("OPS_ADJUST_SUSPENSE", recon.SUSPENSE_GL),
-       "WRITE_OFF": ("OPS_WRITE_OFF", "5300"), "AGED_TRANSFER": ("OPS_AGED_TRANSFER", recon.SUSPENSE_GL)}
+       "WRITE_OFF": ("OPS_WRITE_OFF", "5300"), "AGED_TRANSFER": ("OPS_AGED_TRANSFER", recon.SUSPENSE_GL),
+       "TRANSFER_BACK": ("OPS_TRANSFER_BACK", recon.SUSPENSE_GL)}
 ROW = ["action_type", "reason", "item_id", "stl_line_id", "gl_code", "amount", "contra_gl", "leg_type"]
 
 
@@ -206,15 +209,31 @@ def decisions(u: DataFrame) -> DataFrame:
 
 def open_copy(truth: DataFrame, sl: DataFrame) -> DataFrame:
     """A duplicate's truth row names the copy the rules leave open: of identical lines (GL, reference,
-    amount, txn_date), R1 / R2 pair the item with the lowest (settle_date, stl_line_id)."""
+    amount, txn_date), R1 / R2 pair the item with the lowest (settle_date, stl_line_id). R42: a line
+    a truth row of another item names (that break's own line, which the team confirms) is never the
+    open copy, and the duplicates of one group of identical lines take distinct copies, highest
+    first; a duplicate left without a free copy keeps its own line."""
     key = ["gl_code", "ext_ref", "amount", "txn_date"]
     lines = sl.select("stl_line_id", *key)
-    sib = (lines.withColumnRenamed("stl_line_id", "_dup")
-           .join(lines.withColumnRenamed("stl_line_id", "_sib"), key)
-           .groupBy("_dup").agg(F.max("_sib").alias("_open")))
-    dup = truth.where(F.col("break_type") == "DUPLICATE").join(sib, F.col("stl_line_id") == F.col("_dup"), "left")
-    dup = dup.withColumn("stl_line_id", F.coalesce("_open", "stl_line_id")).drop("_dup", "_open")
-    return truth.where(F.col("break_type") != "DUPLICATE").unionByName(dup)
+    is_dup = F.col("break_type") == "DUPLICATE"
+    named = (truth.where(~is_dup & F.col("stl_line_id").isNotNull())
+             .select(F.col("stl_line_id").alias("_nsib"), F.col("item_id").alias("_ni")))
+    dup = (truth.where(is_dup)
+           .join(lines.select(F.col("stl_line_id").alias("_dup"), *[F.col(k).alias(f"_d{k}") for k in key]),
+                 F.col("stl_line_id") == F.col("_dup"), "left")
+           .withColumn("_dr", F.row_number().over(Window.partitionBy(*[f"_d{k}" for k in key])
+                                                  .orderBy(F.desc("stl_line_id"), "break_id"))))
+    sib = lines.select(F.col("stl_line_id").alias("_sib"), *[F.col(k).alias(f"_s{k}") for k in key])
+    on = reduce(lambda a, b: a & b, [F.col(f"_d{k}") == F.col(f"_s{k}") for k in key])
+    # each duplicate's free copies: its identical lines no other item's truth row names
+    free = (dup.select("break_id", "item_id", "_dr", *[f"_d{k}" for k in key]).join(sib, on)
+            .join(named, (F.col("_sib") == F.col("_nsib")) & ~F.col("_ni").eqNullSafe(F.col("item_id")), "left_anti")
+            .withColumn("_fr", F.row_number().over(Window.partitionBy("break_id").orderBy(F.desc("_sib"))))
+            .where(F.col("_fr") == F.col("_dr")).select("break_id", F.col("_sib").alias("_open")))
+    dup = (dup.join(free, "break_id", "left")
+           .withColumn("stl_line_id", F.coalesce("_open", "stl_line_id"))
+           .select(*truth.columns))
+    return truth.where(~is_dup).unionByName(dup)
 
 
 def _ids(d: DataFrame) -> DataFrame:
@@ -346,6 +365,44 @@ def resolutions(d: DataFrame, party: DataFrame, truth: DataFrame) -> DataFrame:
     ])
 
 
+def suspense_lifecycle(d: DataFrame) -> DataFrame:
+    """R43: an item (or line) in 2900 that a team action also closes (a confirmation, an adjustment
+    or a write-off naming it) keeps the earliest closing event. Closed on or before the transfer:
+    no transfer and no suspense rows. Closed after it, before any resolution: a TRANSFER_BACK from
+    2900 on the closing date, and the suspense rows from that date on are void. Resolved first:
+    the later closing actions naming it are void. The rules' closures after a transfer can only be
+    false matches (R41), so they are not part of the lifecycle."""
+    d = d.localCheckpoint()
+    at = F.col("action_type")
+    ref = F.coalesce("item_id", "stl_line_id")
+    life = (*recon.OPS_RESOLVE, recon.OPS_ESCALATE, "CLAIM_RAISED")
+    closing = d.where(at.isin(*recon.OPS_MATCH_ACTIONS))
+    named = (closing.select(F.col("item_id").alias("_m"), "action_date", "action_id")
+             .unionByName(closing.select(F.col("stl_line_id").alias("_m"), "action_date", "action_id"))
+             .where(F.col("_m").isNotNull()))
+    first_close = named.groupBy("_m").agg(F.min("action_date").alias("_c"))
+    first_res = (d.where(at.isin(*recon.OPS_RESOLVE)).groupBy("unit", ref.alias("_m"))
+                 .agg(F.min("action_date").alias("_r")))
+    tr = (d.where(at == recon.OPS_TRANSFER).withColumn("_m", ref)
+          .join(first_close, "_m").join(first_res, ["unit", "_m"], "left"))
+    before = tr.where(F.col("_c") <= F.col("action_date"))
+    back = tr.where((F.col("_c") > F.col("action_date")) & (F.col("_r").isNull() | (F.col("_c") <= F.col("_r"))))
+    resolved = tr.where(F.col("_r") < F.col("_c")).select("_m", "_r")
+    void_close = named.join(resolved, "_m").where(F.col("action_date") > F.col("_r")).select("action_id")
+    void_life = (before.select("unit", "_m", F.lit(None).cast("date").alias("_from"))
+                 .unionByName(back.select("unit", "_m", F.col("_c").alias("_from"))).withColumn("_v", F.lit(True)))
+    void = F.col("_v") & (((at == recon.OPS_TRANSFER) & F.col("_from").isNull())
+                          | (at.isin(*life) & (F.col("_from").isNull() | (F.col("action_date") >= F.col("_from")))))
+    keep = (d.withColumn("_m", ref).join(void_life, ["unit", "_m"], "left")
+            .where(~F.coalesce(void, F.lit(False)))
+            .drop("_m", "_from", "_v").join(void_close, "action_id", "left_anti"))
+    leg, contra = LEG["TRANSFER_BACK"]
+    back_rows = _ids(back.withColumn("action_date", F.col("_c")).withColumn("action_type", F.lit(recon.OPS_TRANSFER_BACK))
+                     .withColumn("leg_type", F.lit(leg)).withColumn("contra_gl", F.lit(contra))
+                     .select(*d.columns))
+    return keep.unionByName(back_rows)
+
+
 def build(truth: DataFrame, sl: DataFrame, as_of: date, run_id: str, events: DataFrame | None = None,
           accounts: DataFrame | None = None, legs: DataFrame | None = None) -> dict[str, DataFrame]:
     """events: the pinned spend_event, accounts: the deposit accounts, legs: generate_legs' legs;
@@ -358,7 +415,7 @@ def build(truth: DataFrame, sl: DataFrame, as_of: date, run_id: str, events: Dat
              .withColumn("ext", F.coalesce("item_id", "stl_line_id")))
     if events is None:
         events = truth.sparkSession.createDataFrame([], "event_id string, account_id string, cif string, txn_date date")
-    d = d.unionByName(_ids(resolutions(d, parties(events, accounts, legs), truth)))
+    d = suspense_lifecycle(d.unionByName(_ids(resolutions(d, parties(events, accounts, legs), truth))))
     d = d.where(F.col("action_date") <= F.lit(as_of)).cache()
     res = d.select(
         "action_id", "action_group_id", "action_date", "action_type", "reason",

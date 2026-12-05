@@ -37,6 +37,7 @@ OPS_PREFIX = "OPS_"
 # ops actions the recon applies: matched as an OPS group, or moved to suspense
 OPS_MATCH_ACTIONS = ("CONFIRM_MATCH", "ADJUSTMENT", "WRITE_OFF")
 OPS_TRANSFER = "AGED_TRANSFER"
+OPS_TRANSFER_BACK = "TRANSFER_BACK"     # R43: voids the item's transfer from its date
 # aged suspense (R28, R33): a resolution clears the item from 2900; an escalation keeps it there
 OPS_RESOLVE = ("CLAIM_RECOVERED", "CLAIM_WRITE_OFF", "RECOVERY", "CUSTOMER_CREDIT", "SUSPENSE_WRITE_OFF",
                "CUSTOMER_POSTING", "OPERATIONAL_LOSS", "FEE_ADJUSTMENT")
@@ -211,20 +212,31 @@ def r3_pairs(led: DataFrame, stl: DataFrame) -> DataFrame:
     return _unique_both(lk.join(sk, [f"_k{i}" for i in range(len(R3_KEY))]).select("item_id", "stl_line_id"), "R3")
 
 
-def _truncated_ref(led: DataFrame, stl: DataFrame, tol: float, window: int) -> DataFrame:
-    """R2, truncated reference: the line's cleaned reference (>= prefix_min_length characters) is a
-    strict prefix of the item's, equal amounts, txn dates within the window, unique both ways."""
-    n = int(config.settings()["recon"]["prefix_min_length"])
+def _truncated_ref(led: DataFrame, stl: DataFrame, tol: float) -> DataFrame:
+    """R2, truncated reference (R41): the line's cleaned reference (>= prefix_min_length characters)
+    is a strict prefix of the item's, amounts within tolerance, the same txn_date and (cards) the
+    same network, and unique both ways among the prefix and amount candidates whose txn dates are
+    within prefix_unique_days. A card line carries 10 characters (7 fixed), so a longer prefix
+    would drop every card match; on the 2026-12-03 cluster book all 876,480 true truncated pairs
+    had the same txn_date, and the 37 false ones another date or network. The batch is not
+    required: a TIMING line settles in a later batch than the item expects."""
+    r = config.settings()["recon"]
+    n, near = int(r["prefix_min_length"]), int(r["prefix_unique_days"])
     li = (led.withColumn("_c", clean_ref("ext_ref")).where(F.length("_c") > n)
           .withColumn("_len", F.explode(F.sequence(F.lit(n), F.length("_c") - 1)))
-          .select("item_id", "gl_code", "amount", "txn_date", F.col("_c").substr(F.lit(1), F.col("_len")).alias("_p")))
+          .select("item_id", "gl_code", "amount", "txn_date", "network",
+                  F.col("_c").substr(F.lit(1), F.col("_len")).alias("_p")))
     si = stl.select("stl_line_id", F.col("gl_code").alias("_g"), F.col("amount").alias("_sa"),
-                    F.col("txn_date").alias("_sd"), clean_ref("ext_ref").alias("_p"))
-    cand = (li.join(si, (F.col("gl_code") == F.col("_g")) & (li["_p"] == si["_p"]))
-            .where((F.abs(F.col("amount") - F.col("_sa")) <= F.lit(tol))
-                   & (F.abs(F.datediff("_sd", "txn_date")) <= window))
-            .select("item_id", "stl_line_id").distinct())
-    return _unique_both(cand, "R2")
+                    F.col("txn_date").alias("_sd"), F.col("network").alias("_n"), clean_ref("ext_ref").alias("_p"))
+    same = (F.col("_sd") == F.col("txn_date")) & ((F.col("gl_code") != "2320") | (F.col("network") == F.col("_n")))
+    near_cand = (li.join(si, (F.col("gl_code") == F.col("_g")) & (li["_p"] == si["_p"]))
+                 .where((F.abs(F.col("amount") - F.col("_sa")) <= F.lit(tol))
+                        & (F.abs(F.datediff("_sd", "txn_date")) <= near))
+                 .select("item_id", "stl_line_id", F.coalesce(same, F.lit(False)).alias("_same"))
+                 .distinct())
+    unique = (near_cand.withColumn("_ni", F.count("*").over(Window.partitionBy("item_id")))
+              .withColumn("_ns", F.count("*").over(Window.partitionBy("stl_line_id"))))
+    return unique.where("_ni = 1 AND _ns = 1 AND _same").select("item_id", "stl_line_id", F.lit("R2").alias("rule_tier"))
 
 
 def match_rules(led: DataFrame, stl: DataFrame) -> tuple[DataFrame, DataFrame]:
@@ -248,7 +260,7 @@ def match_rules(led: DataFrame, stl: DataFrame) -> tuple[DataFrame, DataFrame]:
           .where(close("amount", "_sa") & (F.abs(F.datediff("_sd", "txn_date")) <= window))
           .withColumn("_cost", F.abs(F.datediff("_sd", "txn_date")) * 1000 + F.abs(F.col("amount") - F.col("_sa"))))
     p2, led2, stl2 = _step(led1, stl1, _mutual_best(c2, "R2"))
-    p2b, led2, stl2 = _step(led2, stl2, _truncated_ref(led2, stl2, tol, window))
+    p2b, led2, stl2 = _step(led2, stl2, _truncated_ref(led2, stl2, tol))
 
     r3 = r3_pairs(led2, stl2).localCheckpoint()
     if str(r["r3_mode"]) == "auto":
@@ -288,9 +300,10 @@ def match_rules(led: DataFrame, stl: DataFrame) -> tuple[DataFrame, DataFrame]:
 def ops_members(ops: DataFrame, as_of: date) -> DataFrame:
     """The items of each applicable team action dated <= as_of: (action_group_id, action_date,
     kind MATCH | TRANSFER, member_id, side LEDGER | SETTLEMENT, is_line = the team's own journal line,
-    to_suspense). A transfer is its own group per item."""
+    to_suspense). A transfer is its own group per item; one transferred back by as_of is void (R43)."""
     x = ops.where((F.col("action_date") <= F.lit(as_of))
                   & F.col("action_type").isin(*OPS_MATCH_ACTIONS, OPS_TRANSFER))
+    x = x.join(transfers_back(ops, as_of).select("action_id"), "action_id", "left_anti")
     kind = F.when(F.col("action_type") == OPS_TRANSFER, F.lit("TRANSFER")).otherwise(F.lit("MATCH"))
     group = F.when(F.col("action_type") == OPS_TRANSFER, F.concat_ws("|", F.lit("T"), "action_id")).otherwise(
         F.col("action_group_id"))
@@ -363,6 +376,19 @@ def _ref(ops: DataFrame) -> F.Column:
                              F.concat_ws("#", "journal_id", F.col("line_no").cast("string"))), F.col("stl_line_id"))
 
 
+def transfers_back(ops: DataFrame, as_of: date) -> DataFrame:
+    """R43: the transfers voided by a TRANSFER_BACK of the same item and team unit dated <= as_of:
+    (action_id of the transfer, item_id = its journal line, back_item_id = the back's journal line).
+    The two lines net to zero on the clearing GL and in 2900."""
+    x = ops.where(F.col("action_date") <= F.lit(as_of))
+    line = lambda c: F.concat(F.lit("P|"), F.col(c), F.lit("#1"))  # noqa: E731
+    back = x.where(F.col("action_type") == OPS_TRANSFER_BACK).select(
+        _ref(x).alias("_ref"), F.col("action_group_id").alias("_g"), line("leg_id").alias("back_item_id"))
+    tr = x.where(F.col("action_type") == OPS_TRANSFER).select(
+        _ref(x).alias("_ref"), F.col("action_group_id").alias("_g"), "action_id", line("leg_id").alias("item_id"))
+    return tr.join(back, ["_ref", "_g"]).select("action_id", "item_id", "back_item_id")
+
+
 def suspense_outcome(suspense: DataFrame, ops: DataFrame, as_of: date) -> DataFrame:
     """R28: the SUSPENSE items still in 2900 at as_of, with escalated_on. A resolution names the
     transferred item (or the team's adjustment line); a transfer whose item the rules took holds its
@@ -404,9 +430,12 @@ def match(led: DataFrame, stl: DataFrame, ops: DataFrame | None = None, as_of: d
     led_open, stl_open = _open(led, stl, pairs)
     res = apply_ops(led_open, stl_open, ops_members(ops, as_of))
     transferred = res["suspense"].localCheckpoint()
+    back = transfers_back(ops, as_of)
+    consumed = (res["consumed"].unionByName(back.select("item_id"))
+                .unionByName(back.select(F.col("back_item_id").alias("item_id"))))
     out.update(pairs=pairs.unionByName(res["pairs"]).localCheckpoint(), transferred=transferred,
                suspense=suspense_outcome(transferred, ops, as_of).localCheckpoint(),
-               consumed=res["consumed"].localCheckpoint(), skipped=res["skipped"])
+               consumed=consumed.localCheckpoint(), skipped=res["skipped"])
     return out
 
 

@@ -429,6 +429,25 @@ def test_reconciliation_team(run_full):
         F.countDistinct("action_date").alias("n"))
     assert day.where("n > 1").count() == 0
     assert bq.where("escalated_on IS NOT NULL AND escalated_on > as_of").count() == 0
+    assert two_roles(ops) == []
+
+
+SINGLE_ROLE = ("WRITE_OFF", "CHARGEBACK_REQUEST", "RETRIEVAL_REQUEST", recon.OPS_TRANSFER, recon.OPS_TRANSFER_BACK,
+               "CLAIM_RAISED", recon.OPS_ESCALATE, *recon.OPS_RESOLVE)
+
+
+def two_roles(ops) -> list[str]:
+    """R42: the items and lines that a single-sided action (a write-off, a request, a move to or out
+    of 2900, its resolution) names and another team unit also acts on. A rejected candidate is no
+    role; two confirmations of one line are the team's deliberate errors (ops.error_rate)."""
+    x = ops.where("action_type <> 'REJECT_CANDIDATE'")
+    item = F.concat_ws("#", "journal_id", F.col("line_no").cast("string"))
+    m = (x.where("journal_id IS NOT NULL").select(item.alias("m"), "action_group_id", "action_type")
+         .unionByName(x.where("stl_line_id IS NOT NULL").select(F.col("stl_line_id").alias("m"), "action_group_id",
+                                                                "action_type")))
+    per = m.groupBy("m").agg(F.countDistinct("action_group_id").alias("units"),
+                             F.max(F.col("action_type").isin(*SINGLE_ROLE).cast("int")).alias("single"))
+    return sorted(r["m"] for r in per.where("units > 1 AND single = 1").collect())
 
 
 def test_evaluation_report(run_full):

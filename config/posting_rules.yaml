@@ -275,6 +275,13 @@ rules:
       - {side: CR, gl: CLEARING, amount: amount}
       - {side: DR, gl: "2900", amount: amount}
 
+  OPS_TRANSFER_BACK:                # R43: a transferred item matched later returns to its clearing GL
+    source: generated_leg
+    match: {leg_type: OPS_TRANSFER_BACK}
+    posting:
+      - {side: DR, gl: CLEARING, amount: amount}
+      - {side: CR, gl: "2900", amount: amount}
+
   # Aged suspense (R28): amount = the item's balance in 2900, cleared to the contra
   OPS_CLAIM_RECOVERED:              # missing in settlement: the network paid the claim
     source: generated_leg

@@ -73,6 +73,11 @@ generator version change, not a prefix-stability break:
 4. Switch the DAG to incremental mode, with a weekly full rebuild (Sunday) as a safety
    net, configurable in config/subledger.yaml.
 
+## Step 4 - platform_ctl restart fix: done
+
+Done in [PR #3](https://github.com/partomia/Spend-Analytics/pull/3), merged to main as 85ad5d5
+and already merged into feature/subledger (R1 follow-up, step 5). Nothing to do in this session.
+
 ## Done when
 
 - R41-R43 are implemented and tested.
