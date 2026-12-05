@@ -60,6 +60,25 @@ that history stays fixed (prefix stability).
    timings in the Phase 4b entry of docs/PROJECT_LOG.md). The sensor's wait is not part of the
    runtime.
 
+The freeze on feature/subledger and the subl repository ends once step 3 has finished.
+(Steps 4 and 5 were agreed on 2026-12-04, while the branch was frozen, and added on 2026-12-05.)
+
+## Step 4 - PR #3 (platform_ctl restart fix)
+
+- Check whether merging [PR #3](https://github.com/partomia/Spend-Analytics/pull/3) triggers
+  cai-pipeline or only the tests. Then merge it (go merge); CI must be green.
+
+## Step 5 - Merge main into feature/subledger
+
+- platform_ctl.py will conflict. Keep both sides:
+  - the {} body on the restart calls;
+  - non-2xx responses treated as errors;
+  - the restart action;
+  - --project spend|subledger.
+- restart --only cai with --project subledger must do nothing and say that no apps exist yet.
+- Run tests/test_platform.py and the full suite, then push feature/subledger.
+- Save these two steps into this file in the same commit.
+
 ## Done when
 
 The cleanup is done (or skipped with a reason), and step 3 is reported. Then write a PROJECT_LOG

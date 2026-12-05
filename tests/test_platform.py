@@ -2,7 +2,9 @@
 in which order, and that nothing outside this project's prefixes is ever acted on."""
 
 import importlib.util
+import json
 import re
+import types
 
 import pytest
 
@@ -197,6 +199,73 @@ def test_cai_start_restarts_newest_deployment_never_the_retired_model(plat):
         ("POST", "/models/m1/builds/b2/deployments/d-new:restart"),
         ("POST", "/applications/a1:restart"),
     ]
+
+
+class StubCaiApi:
+    """requests.request for the CAI API v2: a :restart without a JSON body is a 404, as on the cluster."""
+
+    def __init__(self, app_status):
+        self.app_status, self.posts, self.post_code = app_status, [], 200
+
+    def __call__(self, method, url, headers=None, timeout=None, **kw):
+        path = url.removeprefix("https://cai.example/api/v2")
+        if method == "POST":
+            self.posts.append((path, kw.get("json")))
+            return self._resp(404 if path.endswith(":restart") and "json" not in kw else self.post_code, "{}")
+        if path.endswith("/applications"):
+            return self._resp(200, json.dumps({"applications": [
+                {"id": "a1", "name": "Spend Analytics Application - Live", "status": self.app_status}]}))
+        key = path.rsplit("/", 1)[-1]
+        return self._resp(200, json.dumps({key: [], "model_builds": [], "model_deployments": []}))
+
+    @staticmethod
+    def _resp(code, text):
+        return types.SimpleNamespace(status_code=code, text=text, json=lambda: json.loads(text))
+
+
+def _real_cai(plat):
+    c = plat.Cai.__new__(plat.Cai)
+    c.base, c.h, c.pid = "https://cai.example/api/v2", {}, "p1"
+    return c
+
+
+def test_app_restart_sends_a_json_body_and_a_non_2xx_is_a_failure(plat, monkeypatch, capsys):
+    api = StubCaiApi("APPLICATION_STOPPED")
+    monkeypatch.setattr(plat.requests, "request", api)
+    c = _real_cai(plat)
+    plat.cai_project("start", c)
+    assert api.posts == [("/projects/p1/applications/a1:restart", {})]
+
+    api.app_status = "APPLICATION_RUNNING"
+    plat.cai_project("restart", c)
+    assert api.posts[-1] == ("/projects/p1/applications/a1:restart", {})
+
+    with pytest.raises(RuntimeError, match="HTTP 404"):
+        c("POST", c.p("/applications/a1:restart"))
+    api.post_code = 503
+    monkeypatch.setattr(plat, "Cai", lambda: c)
+    with pytest.raises(RuntimeError, match="HTTP 503"):
+        plat.layer("cai", "restart", "project")
+    assert "ERROR RuntimeError" in capsys.readouterr().out
+
+
+def test_restart_is_cai_applications_only(plat, monkeypatch):
+    seen = []
+    monkeypatch.setattr(plat, "PROJECT", {k: (lambda a, k=k: seen.append((k, a))) for k in ("cai", "cde")})
+    plat.main(["restart", "--only", "cai"])
+    plat.main(["restart"])
+    assert seen == [("cai", "restart"), ("cai", "restart")]
+    for bad in (["restart", "--only", "cde"], ["restart", "--scope", "platform", "--yes-shared"]):
+        with pytest.raises(SystemExit, match="restart is for"):
+            plat.main(bad)
+
+
+def test_subledger_restart_touches_nothing_and_says_it_has_no_apps(plat, monkeypatch, capsys):
+    monkeypatch.setattr(plat, "Cai", lambda: pytest.fail("no CAI call for the sub-ledger"))
+    plat.main(["restart", "--only", "cai", "--project", "subledger"])
+    out = capsys.readouterr().out
+    assert plat.ACTIONS == 0
+    assert "no apps" in out and "nothing to restart" in out
 
 
 def test_status_never_prints_a_job_environment(plat, capsys):
