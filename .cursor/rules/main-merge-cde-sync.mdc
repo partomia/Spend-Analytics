@@ -1,0 +1,20 @@
+---
+description: Every merge to main ends with a Spend CDE repository sync
+alwaysApply: true
+---
+
+# Merge to main: sync the Spend CDE repository
+
+Every merge to `main` ends with a sync of the Spend CDE repository to the new `origin/main` head.
+It is a sync only: no job runs.
+
+```bash
+set -o pipefail
+git fetch origin && git rev-parse --short origin/main
+cde repository sync --name rsingh-spend-anl-pipeline
+cde repository describe --name rsingh-spend-anl-pipeline   # signature must equal origin/main
+```
+
+- Cluster work, so only inside the 04:00-13:00 UTC window; outside it, report the pending sync instead.
+- The sub-ledger repository `rsingh-spend-anl-subl-pipeline` tracks `feature/subledger` and is synced
+  on its own schedule, not by this rule.
