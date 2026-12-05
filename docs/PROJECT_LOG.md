@@ -1538,3 +1538,95 @@ Session `docs/sessions/PHASE4B_SESSION.md`, cluster work 09:30-11:30 UTC.
   way. To fix with the retention change.
 - feature/subledger has main merged in (79961d3); pytest 382 passed. The sub-ledger CDE
   repository stays at c16441f (freeze until the 2026-12-05 01:00 UTC run).
+
+## 2026-12-05: R1 follow-up (nightly check, Volume cleanup, first scheduled sub-ledger run, registry, PR #3)
+
+Session `docs/sessions/R1_FOLLOWUP_SESSION.md` (steps 4 and 5 added today), cluster work
+05:39-06:15 UTC, scope project only.
+
+- **Spend nightly run #1466 (2026-12-04 21:00-21:40, as_of 2026-12-03): failed on its last task,
+  `deploy_registry_model`.** Every Spark task and CAI job succeeded. The export wrote batch 24
+  **incremental** for all three tables (customer I 45, account I 52, spend_event I 94,932; U = D
+  = 0; no resync); the push started pipeline update 17ffd2d2, which COMPLETED;
+  `spend.start_batch` is still 23; Databricks current rows 196,680 / 231,867 / 31,956,750 =
+  batch 24's `source_row_count`. `refresh_endpoint` restarted spend-scorer (build 14299519),
+  which serves run 20261203-36d94542; `cai/model/test_endpoint.py` passes its 4 requests; the
+  app answers HTTP 200.
+- **Waiver.** Step 1 required every task green, so it was a NO-GO and the session stopped. The
+  registry failure is waived for the R1 gate (user decision): the cleanup check protects the
+  data path (export, push, Databricks, scorer, app), and all of it was GO. The persona registry
+  endpoint is not on that path.
+- **Volume cleanup (step 2).** Deleted data/000001-000022 of customer, account and spend_event:
+  66 folders, 5.82 GB, 05:45-05:49, no failure. Kept data/000023-000024 and all 72 manifests.
+  Volume data 12.65 GB before, 6.83 GB after. Pipeline update cb412a46 (not a full refresh)
+  COMPLETED 05:50; rows still equal the manifests.
+- **First scheduled sub-ledger run (step 3), CDE run 1475 (2026-12-05 01:00-02:00, as_of
+  2026-12-03, on c16441f).** Every stage before dq succeeded (runs 1476-1484).
+  - dq: 29 of 30 PASS, check 5 the only failure, 2 of 6 clearing GLs: +2,392.71 on 2320 and
+    -5,200.00 on 2340, 0.00 on 2300, 2310, 2330 and 2350, the same as the manual run (as_of
+    2026-12-02), recomputed in Impala from the check's own form. The cause is the same three
+    transfer lines: the two R2-matched items on 2320 (864.29 and 1,528.42) and the OPS-matched
+    settlement line on 2340 (5,200.00). Fixes are R41-R43 (`docs/sessions/PHASE4C_SESSION.md`).
+  - Prefix stability: the 2026-12-04 build's snapshots vs the current tables, accounts with
+    `fnv_hash(account_id) % 50 = 0`, rows dated < 2026-12-02, hash over every column except
+    run_id: generated_leg 225,074 rows, journal_line 856,322, account_balance_daily 2,665,186;
+    counts and hash sums equal, 0 differing rows in a full outer join on the key. History is
+    unchanged.
+  - Runtime, minutes, against the manual run:
+
+| Stage | 2026-12-05 (DAG) | 2026-12-04 (manual) |
+|---|---:|---:|
+| check-pins | 2.9 | 2.9 |
+| legs | 8.8 | 7.9 |
+| settlement | 18.0 | 16.2 |
+| ops | 4.4 | 4.0 |
+| journal | 4.6 | 3.6 |
+| balances (gl 1.9 in parallel) | 4.2 | 3.25 |
+| reconcile | 8.3 | 6.85 |
+| match-candidates | 2.9 | 2.5 |
+| dq | 3.8 | 3.8 |
+| **check-pins start to dq end** | **60.0** | **51.0 (sum)** |
+
+    The DAG run took 60.7 min in total, of which the sensor and first scheduling took 0.5 min.
+    Each stage took 0-1.8 min longer than in the manual run, with no single outlier. This is
+    within budget, and the Phase 4c incremental writes address it. The freeze ended here.
+- **Registry (spend-persona-registry v8).** The DAG built version 8 (build 1a0b43bf) at 21:37:02.
+  Its deployment f99b8107 was pending, then deploying after 90 s, then failed after 211 s. CAI had
+  already stopped v7's deployment at 21:37:59, so the endpoint was down until this morning.
+  - Not quota or resources: this user had 4 vCPU and 16 GB in use at 21:37-21:40 (the app and
+    spend-scorer) and still did this morning, against a default user quota of 100 vCPU and
+    500 GiB (`/api/v2/usage`, `/api/v2/default-quota/user`).
+  - Not the model: v8 is READY in the registry with the same feature hash as v5-v7, and its build
+    has the same runtime, file and function as v7's.
+  - The usage record has no message, no OOM and k8s exit code 0. The CAI API v2 has no build or
+    replica log endpoint, and the v1 model API refuses the v2 key (401), so the exact reason
+    cannot be read outside the UI. The evidence points to a transient failure of the replica's
+    start.
+  - Fix: one retry (dry run first), a new deployment 7e26604d on the same v8 build (1 vCPU, 2 GB,
+    1 replica) at 05:51, deployed in 60 s. The endpoint answers HTTP 200 (a row of 0.5s is
+    persona 5). v7 was not needed; the failed deployment f99b8107 is kept for diagnosis.
+  - Follow-up (suggestion): since CAI stops the old deployment before the new one is up, a failed
+    nightly deployment leaves no endpoint. `deploy_registry_model` could redeploy the last good
+    build when the new one fails.
+- **PR #3 (platform_ctl restart fix), merged 05:53 as 85ad5d5.** PR checks were green. The 404 is
+  probably caused by the missing `Content-Type: application/json` header rather than the missing
+  body: the DAG's `refresh_endpoint` sends the header with no body, and its restart works. The fix
+  sends `json={}`, which sets both (PR description updated). The push to main ran `cai-pipeline`
+  (`scripts/` and `tests/` are not model code, so there was no scorer build). spend-sync-code
+  succeeded at 85ad5d5b1855 and feature engineering succeeded. Then the POST that started
+  training hit the known CAI API read timeout (as on 2026-12-01 and 2026-12-04): the job failed,
+  and the training run it had created (9lrv58qmj3hjeijr) sat in ENGINE_SCHEDULING. Per the
+  runbook this is not a no-go once sync-code has succeeded. At 06:10 the training run was still
+  in scheduling. It is a dry run with no evaluation or deploy behind it, so it was left to run
+  or to be failed by CAI, and main's `cai-pipeline` was not rerun (a rerun would queue another
+  run behind it). Main's CI is red on that job only.
+- **feature/subledger.** main merged in (02878c7, no rebase). The `platform_ctl.py` conflict keeps
+  both sides: `{}` on the `:restart` calls, non-2xx raised as an error, the `restart` action and
+  `--project spend|subledger`. `restart --only cai --project subledger` makes no CAI call and says
+  "no CAI project yet, so no apps or models" (new test; checked live with and without
+  `--dry-run`). `tests/test_platform.py` 15 passed; full suite 385 passed. The sub-ledger CDE
+  repository is still at c16441f (no sync needed: the Phase 4c session syncs it with the
+  R41-R43 fixes).
+- Next: `docs/sessions/PHASE4C_SESSION.md` (R41-R43, versioned rebuild, incremental writes); the
+  Spend per-run gold retention; rotate the CAI credentials; find what keeps CAI runs in
+  ENGINE_SCHEDULING (not the user quota: 100 vCPU, ~5 in use).
