@@ -1630,3 +1630,102 @@ Session `docs/sessions/R1_FOLLOWUP_SESSION.md` (steps 4 and 5 added today), clus
 - Next: `docs/sessions/PHASE4C_SESSION.md` (R41-R43, versioned rebuild, incremental writes); the
   Spend per-run gold retention; rotate the CAI credentials; find what keeps CAI runs in
   ENGINE_SCHEDULING (not the user quota: 100 vCPU, ~5 in use).
+
+## 2026-12-05: Sub-ledger Phase 4c steps 1-2 (R41-R43, versioned rebuild), branch `feature/subledger`
+
+Session `docs/sessions/PHASE4C_SESSION.md`, cluster work 08:20-11:30 UTC, scope project only.
+Step 4 of the session (platform_ctl restart) was already done in PR #3 (85ad5d5).
+
+- **Step 1, R41-R43 (275950d).** Design notes in `docs/SUBLEDGER_PLAN.md` Decision 63.
+  - R41: the truncated-reference step needs the same txn_date and, for cards, the same network;
+    amounts within 0.01; unique both ways within +/-1 day (`recon.prefix_unique_days`). Neither
+    a longer prefix (card lines carry 10 characters, 7 fixed) nor the same batch (TIMING lines
+    settle in a later batch) was usable.
+  - **R41 is in sample.** The date and network rule was chosen against break_truth on the
+    2026-12-03 cluster book (876,480 true pairs, all the same date; 37 false, other date or
+    network), so its 0 false matches on that book are in sample. The out-of-sample result is
+    R2's false matches on each night's new pairs only (`scripts/subl_r2_oos.py`), for the
+    DAG runs with as_of 2026-12-04, -05 and -06. The rule is not adjusted on the same data
+    again without saying so.
+  - R42: `open_copy` never takes another item's truth line; duplicates of one group of
+    identical lines take distinct copies.
+  - R43: `suspense_lifecycle` (earliest closing event wins; TRANSFER_BACK, posting rule
+    OPS_TRANSFER_BACK, DR clearing / CR 2900, on the closing date; later suspense actions void);
+    the recon voids a transferred-back transfer.
+  - Fixture `tests/subledger/test_check5_cases.py`: the 2320 x2 and 2340 x1 cases fail check 5
+    with the 4b rules (+2,392.71, -5,200.00, the cluster's numbers) and pass with the fixes; R43
+    transferred-then-confirmed passes between the transfer and the match and after it;
+    `test_jobs.two_roles` asserts R42 on the test world. Full suite 392 passed; `verify
+    --smoke` all PASS.
+- **Step 2, generator_version.** `generator.version` "2" in `config/subledger.yaml`, written to
+  `subl_ref.source_snapshot.generator_version` (new column, NULL for older runs). Version 2 is a
+  deliberate change of generated history (R42, R43), so it resets the prefix-stability baseline.
+- **Step 2, manual full rebuild** (as_of 2026-12-03, run subl-20261203-82ba6051, DAG paused
+  08:20, subl repository synced to 3e0f893, CDE runs 1486-1495):
+
+| Stage | Run | Minutes | 4b |
+|---|---|---:|---:|
+| check-pins | 1486 | 2.7 | 2.9 |
+| legs | 1487 | 7.6 | 7.9 |
+| settlement | 1488 | 16.5 | 16.2 |
+| ops | 1489 | 4.4 | 4.0 |
+| journal | 1490 | 6.2 | 3.6 |
+| balances (gl 2.0 in parallel) | 1492 | 4.75 | 3.25 |
+| reconcile | 1493 | 7.8 | 6.85 |
+| match-candidates | 1494 | 2.9 | 2.5 |
+| dq | 1495 | 4.45 | 3.8 |
+| **Sum** | | **57.3** | **51.0** |
+
+  - Journal 6.2 vs 3.6 min: from 09:03 to 09:07 the driver kept asking for 7 more executors
+    ("desired total 8") while the MERGE into journal_line (90.8M lines) ran: the shared vcluster
+    did not grant them, so it ran on few executors. Not tuned.
+  - Wall clock 74 min, of which ~17 min were gaps: an agent script started each stage after
+    its 4-minute poll (see the process rule below).
+  - **dq 30 of 30 PASS** (pipeline run manual-4c-202612050820). Check 5 recomputed in Impala:
+    0.00 on 2300, 2310, 2320, 2330, 2340 and 2350.
+  - **R43's TRANSFER_BACK path did not happen on the cluster book:** 285,463 AGED_TRANSFER, 0
+    TRANSFER_BACK, because R42 prevents the collision. It is covered only by the fixture tests.
+  - **KPIs** (`scripts/subl_kpi_report.py` as the temporary job rsingh-spend-anl-subl-kpi-report,
+    run 1496, deleted after):
+
+| KPI | 4c (as_of 2026-12-03) | 4b (as_of 2026-12-02) |
+|---|---:|---:|
+| Rules close rate, count | 0.8691 (2,949,840 of 3,394,291) | 0.8689 |
+| Rules close rate, amount | 0.8616 | not recorded on the cluster |
+| Close rate, linkable only | 0.9525 (amount 0.9350) | |
+| Precision | 1.0: 50 false of 36,983,567 | 1.0: 90 false of 36.9M |
+| False by tier | OPS 50, R1 0, R2 0, R4 0 | OPS 50, R2 40 |
+| R2 pairs | 1,390,095 (truncated step 877,067) | (truncated step 876,517) |
+| Suspense 91+ share | 24.54% (13,047 items) | 24.66% |
+| Overdrawn / insufficient, account-days | 0.059% / 0.502% | 0.060% / 0.503% |
+
+    The OPS false pairs are the team's deliberate wrong confirmations (ops.error_rate). The
+    two as_of dates differ by one day.
+  - **New prefix-stability baseline** (generator_version 2): generated_leg snapshot
+    3606271429139820993, journal_line 6518091383268680253, account_balance_daily
+    7076178398810462888 (all 2026-12-05). The next nights' runs are checked against these with
+    the R1 follow-up method (2% account sample, rows dated before the earlier as_of).
+  - DAG unpaused at 11:13 UTC (catchup=False; no run started). Next run 2026-12-06 01:00 UTC,
+    as_of 2026-12-04, still full rebuild (step 3 not started), the first out-of-sample R2 night.
+- **Process rules** (`.cursor/rules/`):
+  - `test-exit-codes.mdc`: test and verify commands report their own exit code (`set -o
+    pipefail`, or the code saved before grep). Two runs killed today had shown "success" through
+    a pipe.
+  - `cluster-runs-no-agent-watch.mdc`: an agent cannot watch anything after its turn ends. The
+    rebuild ended at 09:38 and its results were first read at 11:07, because the agent had
+    promised 4-minute checks and then ended its turn. Multi-stage cluster runs go through a
+    manual DAG trigger (`cde job run --name rsingh-spend-anl-subl-orchestration --config-json
+    '{"as_of": ...}'`), not an agent polling script; no "check every N minutes" across turns.
+- **Housekeeping.** Training run 9lrv58qmj3hjeijr auto-failed; main's cai-pipeline was rerun
+  once (run 47486107953, attempt 2, 08:06): sync-code, feature engineering and training
+  succeeded, then the POST that starts evaluation timed out on read again (08:12), and the
+  evaluation run it had created went from ENGINE_SCHEDULING to ENGINE_FAILED. Not retried;
+  main's CI stays red on that job.
+- **Backlog.**
+  - Small Spend PR: in `ci/trigger_cai_pipeline.py`, raise the read timeout of the POST that
+    starts a CAI job and, on a timeout, look up whether the job run was created before
+    retrying (an idempotent retry). Not now.
+  - Earlier items: Spend per-run gold retention; rotate the CAI credentials;
+    `deploy_registry_model` redeploys the last good build on failure.
+- Next: step 3 (incremental writes) tomorrow in the window; report R2's out-of-sample false
+  matches and prefix stability for the 2026-12-06 run.

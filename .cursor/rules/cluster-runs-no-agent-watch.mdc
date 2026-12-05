@@ -1,0 +1,20 @@
+---
+description: Multi-stage cluster runs go through Airflow, not an agent script; no watch promises across turns
+alwaysApply: true
+---
+
+# Multi-stage cluster runs
+
+An agent cannot watch anything after its turn ends. A background script that polls and chains
+stages keeps running, but nobody reads its result or acts on it (Phase 4c step 2: the rebuild
+ended at 09:38 UTC, and its results were first read at 11:07).
+
+- Run a multi-stage cluster run through a manual DAG trigger, so Airflow runs the stages back to
+  back with its own retries and gates. For the sub-ledger: trigger `subledger_pipeline` with
+  `cde job run --name rsingh-spend-anl-subl-orchestration --config-json '{"as_of": "YYYY-MM-DD"}'`
+  (the Airflow REST API refuses manual triggers for the workload user, HTTP 403). The DAG allows
+  one run at a time.
+- Do not chain stages with an agent script that polls (`sleep` loops around `cde run describe`).
+  A single short job (a KPI report, one stage rerun) may be awaited within the same turn.
+- Never promise to "check every N minutes" across turns. Before ending a turn with work still
+  running, say what is running, when it should end, and what the user should ask for next.
