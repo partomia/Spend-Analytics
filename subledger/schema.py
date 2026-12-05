@@ -93,6 +93,7 @@ TABLES = {
     "source_snapshot": [
         ("run_id", "STRING"), ("as_of", "DATE"), ("source_table", "STRING"), ("snapshot_id", "BIGINT"),
         ("snapshot_ts", "TIMESTAMP"), ("row_count", "BIGINT"), ("pinned_at", "TIMESTAMP"),
+        ("generator_version", "STRING"),
     ],
     # ---------------------------------------------------------------- subl_bronze
     "generated_leg": [

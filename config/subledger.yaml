@@ -91,6 +91,8 @@ impala:
 # Every generated row is a pure function of (seed, account_id or event_id, date): Decision 6.
 generator:
   seed: 20261202
+  version: "2"                      # bump when generated history changes on purpose (2: Phase 4c, R42-R43);
+                                    # a new version resets the prefix-stability baseline
   history_start: "2025-04-01"       # first day of Spend's extracts
   opening_date: "2025-03-31"        # opening balances are posted at end of this day
   onus_handle: "@dbnk"              # payee VPA suffix of an on-us UPI P2P (R3)

@@ -140,14 +140,16 @@ def current_snapshot(spark: SparkSession, name: str) -> tuple[int, datetime]:
 
 
 def pin_sources(spark: SparkSession, run_id: str, as_of: date) -> dict[str, int]:
-    """Record the current snapshot of every Spend source (subl_ref.source_snapshot) for this run."""
+    """Record the current snapshot of every Spend source (subl_ref.source_snapshot) for this run,
+    with the generator version that built it."""
     pinned_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    version = str(config.settings()["generator"]["version"])
     rows = []
     for key in SOURCES:
         name = config.table(key)
         sid, ts = current_snapshot(spark, name)
         n = spark.sql(f"SELECT COUNT(*) FROM {name} VERSION AS OF {sid}").first()[0]
-        rows.append((run_id, as_of, key, sid, ts, n, pinned_at))
+        rows.append((run_id, as_of, key, sid, ts, n, pinned_at, version))
         logger.info("pinned %s at snapshot %d (%d rows)", name, sid, n)
     df = spark.createDataFrame(rows, schema.spark_ddl("source_snapshot"))
     write_table(spark, df, "source_snapshot", delete_missing=False)
