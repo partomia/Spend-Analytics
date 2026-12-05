@@ -78,6 +78,15 @@ generator version change, not a prefix-stability break:
 Done in [PR #3](https://github.com/partomia/Spend-Analytics/pull/3), merged to main as 85ad5d5
 and already merged into feature/subledger (R1 follow-up, step 5). Nothing to do in this session.
 
+## Follow-up - R41 out of sample (next 3 nights)
+
+R41's date and network rule was chosen against break_truth on the 2026-12-03 book, so its
+"0 false matches" there is in sample. After each of the next 3 scheduled DAG runs
+(as_of 2026-12-04, -05, -06), run `scripts/subl_r2_oos.py --as-of <as_of>`: R2's false
+matches among that night's new pairs only (in recon_match at as_of, not at as_of - 1). Report
+the count each night and every false pair. Do not adjust the rule on the same data again
+without saying so.
+
 ## Done when
 
 - R41-R43 are implemented and tested.

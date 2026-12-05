@@ -1,0 +1,27 @@
+---
+description: Test and verify commands must report their real exit code, never a pipe's
+alwaysApply: true
+---
+
+# Exit codes of test and verify runs
+
+A pipeline's exit code is its last command's. `pytest ... | grep ... | tail` reports
+success even when pytest failed, so a run is never "passed" on that basis.
+
+- Every test, verify, smoke or dq command that pipes its output starts with `set -o pipefail`,
+  or saves the exit code before filtering. Report that code.
+- Chained commands use `&&` or check each code; one run's failure must not be hidden by the
+  next command's success.
+- A run that was killed or interrupted is reported as killed, not as passed.
+
+```bash
+# BAD: exit code is tail's
+.venv/bin/python -m pytest -q 2>&1 | grep -E "passed|failed" | tail -5
+
+# GOOD
+set -o pipefail; .venv/bin/python -m pytest -q 2>&1 | grep -E "passed|failed|FAILED" | tail -5; echo "exit=$?"
+
+# GOOD: keep the full log, filter after
+.venv/bin/python scripts/run_subl_local.py verify --smoke ... > /tmp/verify.log 2>&1; rc=$?
+grep -E "FAIL|took" /tmp/verify.log; echo "exit=$rc"
+```
