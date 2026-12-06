@@ -620,6 +620,32 @@ Phase 5.1 is accepted (verify 40/40, gate PASS).
 - **Write modes (B3).** Test both Iceberg MERGE modes on the cluster (MERGE from CDE, read from
   Impala, maintenance, read again) and pick the default per table with evidence.
 
+### Ruling R44 (Phase 5b, 2026-12-06). Recorded as Decision 64 in SUBLEDGER_PLAN.md
+
+- **R44 Training and scoring sets are built in CDE; the CAI jobs are pandas only.** The first
+  CAI feature engineering run on the cluster book (Spark on CAI, every candidate pair collected
+  onto the driver) failed twice at ~20 min. That design does not scale with the book.
+  - A new CDE stage, build-training-set, runs after match-candidates (R40 order: ... →
+    match-candidates → build-training-set → dq). It builds the point-in-time candidates and
+    features of subledger/features.py, attaches the team's labels (ops_resolution), splits the
+    break dates into train / validate / test windows (match_model.split, from per-day counts),
+    and writes:
+    - subl_gold.match_training_set: the labelled pairs of the train window (training reads only
+      these), and every candidate pair of the validate and test windows' breaks, labelled or not
+      (evaluation decides one-to-one over all of them, as Phase 5.1 did, so its KPIs stay
+      comparable), plus one row per test-window break for triage and coverage;
+    - subl_gold.match_scoring_set: the candidates of the as_of breaks with their features,
+      scored as of as_of, plus one row per break for triage.
+    Both carry each side's raw external reference, which evaluation's clean-pair rule needs. No
+    answer key is read (ground rule 6): the labels are the team's record only.
+  - The CAI jobs read these tables through Impala into pandas; no Spark on CAI. Training and
+    evaluation read match_training_set; evaluation reads the answer key through Impala, joined
+    server-side to the ledger items. Scoring reads match_scoring_set and writes model_match and
+    break_triage back to gold. CAI's feature engineering job is retired.
+  - Tests: the point-in-time test and the truth-isolation test still pass; the new path's
+    features equal the old path's on the sample book, and evaluation's KPIs from the new path
+    equal the Spark path's.
+
 ### Volume notes
 
 About 31.5M events give roughly 70–100M journal lines and about 120M account-day balances.

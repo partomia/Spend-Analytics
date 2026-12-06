@@ -697,3 +697,20 @@ only, misses included, and the generator is never tuned to make a model pass.
       the 4b rules (+2,392.71 and -5,200.00) and pass with these fixes. The transferred-then-
       confirmed case passes between the transfer and the match, and again after the match.
       `test_jobs.two_roles` asserts R42 on the test world.
+64. **Training and scoring sets in CDE, pandas-only CAI jobs (R44, Phase 5b).** CAI's feature
+    engineering collected every candidate pair onto a Spark driver on CAI and failed twice at ~20
+    min on the cluster book. The CDE stage `build_training_set` (after match_candidates, before
+    dq) writes two gold tables, one as_of snapshot each:
+    - `match_training_set`: `row_kind` PAIR rows with the pair columns, the FEATURES, the team's
+      label, the window (train / validate / test, match_model.split on per-day labelled counts)
+      and both sides' raw references; the train window keeps only labelled pairs, the validate
+      and test windows keep every candidate. `row_kind` BREAK rows: the test window's breaks
+      with their triage inputs (amount, record type, twin, open at the triage date).
+    - `match_scoring_set`: PAIR rows for the candidates of the as_of breaks (score date as_of)
+      and BREAK rows for the breaks at least triage.after_days old.
+    The CAI jobs read them through Impala (`subledger/gold_reader.py`; locally through Spark).
+    evaluate_models computes the R30 operating point and the R31 KPIs in pandas
+    (`subledger/evaluation_pd.py`), with the answer key from Impala (break_truth joined to the
+    ledger items in SQL). score_breaks scores the scoring set and writes model_match and
+    break_triage through Impala. Tests: the training set's features equal features.build's on
+    the sample book; evaluation_pd's KPIs equal evaluation.model_kpis's.
