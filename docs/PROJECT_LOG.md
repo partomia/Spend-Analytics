@@ -1824,6 +1824,12 @@ Cluster work 05:26-06:40 UTC, scope project only.
 - Feature engineering, first run on the cluster book (08:08, 2 vCPU / 16 GB driver, 8 executors of
   2 vCPU / 8 GB): failed after 19.9 min, one executor OOMKilled, no outputs written. Fix attempt 1:
   executors 12 GB + 2 GB overhead, 800 shuffle partitions, driver JVM 12 GB in a 24 GB engine.
+  Attempt 1 (run 5qpowvztd4gtx1z5, 09:04:32, scheduled in 0.5 min) failed after 19.4 min, no
+  OOMKilled pod this time, no outputs, and an empty job log (no Python traceback: the driver was
+  killed, not raised). Both failures end at ~20 min (1213 s, 1191 s); the job has no timeout
+  (timeout 0). The cause is not visible over the API v2 (the engine console log needs the UI or a
+  legacy key). Training, evaluation and registration never ran. Cluster work stopped at 11:16 UTC:
+  the redesign below cannot be built, tested and run through the chain before 12:45.
 - For the platform admin: engines stuck in ENGINE_SCHEDULING with the user quota almost empty.
   subl-sync-code run bx60uqv6wiq8ug92 created 08:33:00 UTC, still scheduling at 08:53 (20.1 min),
   stopped at 09:04. Usage meanwhile 4 vCPU / 16 GB of 100 vCPU / 500 GiB (about 4%: the Spend app
