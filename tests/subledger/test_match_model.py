@@ -166,9 +166,10 @@ def test_triage_rules_and_their_truth():
 
 
 def test_feature_hash_tracks_the_definition(monkeypatch):
+    from subledger import feature_names
     h = features.feature_hash()
-    monkeypatch.setattr(features, "FEATURES", [*features.FEATURES, "extra"])
-    assert features.feature_hash() != h
+    monkeypatch.setattr(feature_names, "FEATURES", [*feature_names.FEATURES, "extra"])
+    assert features.feature_hash() != h and feature_names.feature_hash() != h
 
 
 def test_registry_champion_is_the_highest_version(tmp_path, monkeypatch):

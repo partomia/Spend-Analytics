@@ -1,11 +1,13 @@
 """
-Airflow DAG (CDE): daily sub-ledger pipeline, 12 tasks, all CDE Spark (no CAI tasks yet: 5b).
+Airflow DAG (CDE): daily sub-ledger pipeline, 13 tasks, all CDE Spark (the CAI jobs chain on their own).
 
   wait_spend_silver                       (sensor: Spend's dq_silver for run_date succeeded, R39)
     -> check_pins                         (R36 pre-flight: fail fast if a pinned snapshot is gone)
     -> generate_legs -> generate_settlement -> generate_ops_actions -> build_journal
     -> build_balances + gl_rollup         (both read journal_line only: side by side)
-    -> reconcile -> match_candidates -> dq_check (30 checks; a failed check fails the run)
+    -> reconcile -> match_candidates
+    -> build_training_set                (R44: the match model's training and scoring sets)
+    -> dq_check (30 checks; a failed check fails the run)
 
 The jobs are cde/scripts/deploy_subl_jobs.sh's (rsingh-spend-anl-subl-<stage>). The journal posts
 settlement_line and the OPS_* legs, so settlement and ops run before it. At most two jobs run at
@@ -78,7 +80,7 @@ default_args = {
 with DAG(
     dag_id="subledger_pipeline",
     description="Spend silver (pinned) -> generated legs, settlement, ops, journal, balances, GL, "
-                "rules reconciliation, match candidates, 30 DQ checks (CDE)",
+                "rules reconciliation, match candidates, training sets, 30 DQ checks (CDE)",
     default_args=default_args,
     schedule_interval=DAILY,
     # paused on creation: with catchup=False, unpausing runs the latest closed interval at once
@@ -125,8 +127,9 @@ with DAG(
     gl = stage("gl_rollup", "gl-rollup")
     recon = stage("reconcile", "reconcile")
     candidates = stage("match_candidates", "match-candidates")
+    training = stage("build_training_set", "build-training-set")
     # retries=0: a failed check is a finding, not a transient error; --pipeline-run groups the results
     dq = stage("dq_check", "dq-check", "--pipeline-run", "{{ run_id }}")
     dq.retries = 0
 
-    wait_spend >> pins >> legs >> settlement >> ops >> journal >> [balances, gl] >> recon >> candidates >> dq
+    wait_spend >> pins >> legs >> settlement >> ops >> journal >> [balances, gl] >> recon >> candidates >> training >> dq

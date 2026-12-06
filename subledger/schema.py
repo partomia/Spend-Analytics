@@ -40,6 +40,23 @@ SOURCE_CONTRACT = {
     "mcc_category": [("mcc", "INT"), ("category", "STRING")],
 }
 
+# the columns match_training_set and match_scoring_set share (R44): row_id is the pair_id of a PAIR
+# row, sha of side|item of a BREAK row; the FEATURES in subledger/feature_names.py order
+_SET_COLUMNS = [
+    ("as_of", "DATE"), ("row_kind", "STRING"), ("row_id", "STRING"), ("pair_id", "STRING"),
+    ("break_side", "STRING"), ("item_id", "STRING"), ("l_id", "STRING"), ("stl_line_id", "STRING"),
+    ("score_date", "DATE"), ("gl_code", "STRING"), ("l_amount", "DOUBLE"), ("s_amount", "DOUBLE"),
+    ("amount_diff", "DOUBLE"), ("amount_diff_pct", "DOUBLE"), ("abs_amount_diff_pct", "DOUBLE"), ("day_diff", "INT"),
+    ("ref_jaro_winkler", "DOUBLE"), ("ref_edit_distance", "INT"), ("same_ref_norm", "INT"), ("same_channel", "INT"),
+    ("same_network", "INT"), ("same_cycle", "INT"), ("counterparty_match", "INT"), ("in_same_batch", "INT"),
+    ("batch_size", "INT"), ("r3_suggested", "INT"), ("candidate_rank", "INT"), ("n_candidates", "INT"),
+    ("days_open", "INT"), ("log_amount", "DOUBLE"), ("break_is_ledger", "INT"),
+    # both sides' raw external references: evaluation's clean-pair rule compares them
+    ("l_ext_ref", "STRING"), ("s_ext_ref", "STRING"),
+    # BREAK rows: the triage inputs (R26)
+    ("amount", "DOUBLE"), ("record_type", "STRING"), ("has_twin", "BOOLEAN"),
+]
+
 TABLES = {
     # ---------------------------------------------------------------- subl_ref
     "gl_chart": [
@@ -234,6 +251,13 @@ TABLES = {
         # the pair is R3's unique attribute match, suggested rather than matched (R18)
         ("r3_suggested", "INT"), ("run_id", "STRING"),
     ],
+    # build_training_set's as_of snapshots (R44): PAIR rows (a candidate pair, its features and the
+    # team's label; the train window keeps only labelled pairs) and BREAK rows (triage inputs)
+    "match_training_set": _SET_COLUMNS + [
+        ("split_window", "STRING"), ("label", "INT"), ("ops_date", "DATE"), ("open_at_triage", "BOOLEAN"),
+        ("run_id", "STRING"),
+    ],
+    "match_scoring_set": _SET_COLUMNS + [("age_days", "INT"), ("run_id", "STRING")],
     "posting_anomaly_score": [
         ("run_date", "DATE"), ("run_id", "STRING"), ("journal_id", "STRING"), ("account_id", "STRING"),
         ("gl_code", "STRING"), ("posting_date", "DATE"), ("score", "DOUBLE"), ("score_rank", "INT"),
@@ -274,7 +298,7 @@ LAYER = {
                              "settlement_line")},
     **{t: "gold" for t in ("trial_balance_daily", "recon_match", "recon_match_exact", "ops_resolution",
                            "break_queue", "match_candidate", "match_features", "model_match", "break_triage",
-                           "posting_anomaly_score", "cash_forecast", "subl_model_run")},
+                           "match_training_set", "match_scoring_set", "posting_anomaly_score", "cash_forecast", "subl_model_run")},
 }
 
 # Iceberg partition transform per table: (transform, column); None = unpartitioned
@@ -295,6 +319,7 @@ PARTITION = {
     "break_queue": ("identity", "as_of"), "match_candidate": ("identity", "as_of"),
     "match_features": ("identity", "as_of"),
     "model_match": ("identity", "as_of"), "break_triage": ("identity", "as_of"),
+    "match_training_set": ("identity", "as_of"), "match_scoring_set": ("identity", "as_of"),
     "posting_anomaly_score": ("identity", "run_date"), "cash_forecast": ("identity", "run_date"),
     "subl_model_run": ("identity", "run_date"),
 }
@@ -342,6 +367,8 @@ MERGE_KEYS = {
     "match_features": ["as_of", "candidate_id"],
     "model_match": ["as_of", "match_id"],
     "break_triage": ["as_of", "item_id"],
+    "match_training_set": ["as_of", "row_id"],
+    "match_scoring_set": ["as_of", "row_id"],
     "posting_anomaly_score": ["run_date", "journal_id"],
     "cash_forecast": ["run_date", "series_id", "forecast_date"],
     "subl_model_run": ["run_date", "run_id"],

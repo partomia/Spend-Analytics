@@ -28,7 +28,7 @@ from pyspark.sql import functions as F
 
 from subledger import config, features, match_model, recon, spark_io, tracking, triage
 
-ADJUST_GL = {"charges": "5200", "income": "4400"}     # the team's ADJUST_CHARGES / ADJUST_INCOME contras
+from subledger.match_model import ADJUST_GL, proposed, suggest_released  # noqa: E402,F401  (re-exported)
 
 
 @dataclass
@@ -78,19 +78,6 @@ def load_context(spark: SparkSession, as_of: date | None = None, bundle: Path | 
     if as_of is None:
         as_of = spark.table(config.table("break_queue")).agg(F.max("as_of")).first()[0]
     return Context(spark, model, thr, as_of, version, fh_, None if sug is None else float(sug))
-
-
-def proposed(diff: float) -> dict:
-    """R25: the adjustment a match with an amount difference proposes (ledger - settlement, in the
-    settlement direction): a positive difference is charges (5200), a negative one income (4400)."""
-    return {"proposed_gl": ADJUST_GL["charges"] if diff > 0 else ADJUST_GL["income"],
-            "proposed_amount": round(float(diff), 2)}
-
-
-def suggest_released() -> bool:
-    """R34: the SUGGEST band is released for one-click approval only from Phase 5.2; until then its
-    pairs are a ranked list for review (REVIEW_RANKED) with no proposed adjustment."""
-    return bool(config.settings()["model"]["operating_point"]["suggest_released"])
 
 
 def decision(score: float, diff: float, thr: float, suggest: float | None = None) -> str:

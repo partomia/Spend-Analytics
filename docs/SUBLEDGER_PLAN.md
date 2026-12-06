@@ -714,3 +714,11 @@ only, misses included, and the generator is never tuned to make a model pass.
     ledger items in SQL). score_breaks scores the scoring set and writes model_match and
     break_triage through Impala. Tests: the training set's features equal features.build's on
     the sample book; evaluation_pd's KPIs equal evaluation.model_kpis's.
+    Two choices beyond the first draft of R44: the validate and test windows keep every candidate,
+    labelled or not (the gate decides one-to-one over all of them, as Phase 5.1 did, so the KPIs
+    stay comparable); and the triage rows live inside the two tables as `row_kind` BREAK rows,
+    not in tables of their own. The split's column is `split_window` (`window` is reserved in
+    Spark SQL). Retention (R22): both tables keep the last recon.retain_daily_as_of (7) as_of
+    dates plus every month-end; spark_io.write_snapshot and gold_reader.Gold.write_snapshot share
+    gold_reader.retention_predicate (tests/subledger/test_retention.py). At about 3.5M rows per
+    as_of on the cluster book, that bounds match_training_set to roughly 8 to 10 partitions.

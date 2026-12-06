@@ -89,6 +89,7 @@ create_job build-balances       cde/jobs/subledger/build_balances.py
 create_job gl-rollup            cde/jobs/subledger/gl_rollup.py
 create_job reconcile            cde/jobs/subledger/reconcile_rules.py
 create_job match-candidates     cde/jobs/subledger/match_candidates.py
+create_job build-training-set   cde/jobs/subledger/build_training_set.py
 create_job dq-check             cde/jobs/subledger/dq_check_subl.py
 
 echo ""

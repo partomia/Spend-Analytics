@@ -4,17 +4,19 @@ The CAI projects ci/setup_cai.py builds, one profile each (docs/SUBLEDGER_SPEC.m
   spend      rsingh-spend-analytics: Spend's jobs, spend-scorer and the Spend Insights Console,
              exactly what setup_cai.py built before profiles (tests/test_ci_trigger.py checks it).
   subledger  rsingh-subledger, cloned from the same repo and kept on feature/subledger
-             (GIT_BRANCH): subl-sync-code, then the chain subl-feature-engineering ->
-             subl-model-training -> subl-model-evaluation -> subl-register-champion (the gated
-             champion into the CAI Registry) through CAI job dependencies, and the model
+             (GIT_BRANCH): subl-sync-code, then the chain subl-model-training ->
+             subl-model-evaluation -> subl-register-champion (the gated champion into the CAI
+             Registry) through CAI job dependencies, and the model
              subledger-scorer. No application yet (Phase 6). Its own API v2 and Model API
              keys (SUBL_CAI_API_KEY, SUBL_ENDPOINT_API_KEY), so either project rotates alone.
 
 A CAI job run takes no arguments: SUBL_AS_OF / SUBL_RUN_ID in the project environment pin the
 run the chain reads (default: the latest run for Spend's last txn_date).
 
-The sub-ledger jobs run Spark (subledger/features.py over the silver lines): they take the CAI
-Spark 3.5.4 runtime add-on, the CDE vcluster's Spark version. Pure Python, no cmlapi.
+The sub-ledger jobs are pandas only (R44, Decision 64): the CDE stage build-training-set builds the
+point-in-time features in Spark (gold match_training_set, match_scoring_set) and the jobs read them
+through Impala (subledger/gold_reader.py), so none takes the Spark runtime add-on. Profiles still
+carry add-ons (addons: [...]) for any job that needs one. Pure Python, no cmlapi.
 """
 from __future__ import annotations
 
@@ -68,7 +70,7 @@ SPEND = Profile(
              ("spend-model-evaluation", "SPEND_CAI_EVALUATE_JOB_ID")),
 )
 
-SUBL_CHAIN = ["subl-feature-engineering", "subl-model-training", "subl-model-evaluation"]
+SUBL_CHAIN = ["subl-model-training", "subl-model-evaluation", "subl-register-champion"]
 SUBLEDGER = Profile(
     name="rsingh-subledger",
     description="Sub-ledger reconciliation: match model, gate, scorer (github.com/partomia/Spend-Analytics, "
@@ -79,20 +81,16 @@ SUBLEDGER = Profile(
     project_env={"HF_HOME": "/home/cdsw/.hf_cache", "GIT_BRANCH": "feature/subledger"},
     jobs=[
         {"name": "subl-sync-code", "script": "cai/jobs/sync_code.py", "cpu": 2, "memory": 8},
-        {"name": "subl-feature-engineering", "script": "cai/subledger/jobs/feature_engineering.py", "cpu": 2,
-         "memory": 24, "addons": [SPARK_ADDON]},
-        {"name": "subl-model-training", "script": "cai/subledger/jobs/train_models.py", "cpu": 2, "memory": 16,
-         "parent": "subl-feature-engineering"},
+        {"name": "subl-model-training", "script": "cai/subledger/jobs/train_models.py", "cpu": 2, "memory": 16},
         {"name": "subl-model-evaluation", "script": "cai/subledger/jobs/evaluate_models.py", "cpu": 2, "memory": 24,
-         "parent": "subl-model-training", "addons": [SPARK_ADDON]},
+         "parent": "subl-model-training"},
         {"name": "subl-register-champion", "script": "cai/subledger/jobs/register_champion.py", "cpu": 2,
          "memory": 8, "parent": "subl-model-evaluation"},
     ],
     model={"name": "subledger-scorer", "file": "cai/subledger/model/predict.py", "cpu": 2, "memory": 8,
            "description": "Sub-ledger match, classify_break and explain_balance (R29)"},
     endpoint_prefix="SUBL_ENDPOINT",
-    id_vars=(("subl-sync-code", "SUBL_CAI_SYNC_JOB_ID"), ("subl-feature-engineering", "SUBL_CAI_FEATURES_JOB_ID"),
-             ("subl-model-training", "SUBL_CAI_TRAIN_JOB_ID"), ("subl-model-evaluation", "SUBL_CAI_EVALUATE_JOB_ID"),
+    id_vars=(("subl-sync-code", "SUBL_CAI_SYNC_JOB_ID"), ("subl-model-training", "SUBL_CAI_TRAIN_JOB_ID"), ("subl-model-evaluation", "SUBL_CAI_EVALUATE_JOB_ID"),
              ("subl-register-champion", "SUBL_CAI_REGISTER_JOB_ID")),
 )
 

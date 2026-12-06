@@ -16,6 +16,7 @@ from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 from subledger import config, schema
+from subledger.gold_reader import retention_predicate  # noqa: F401  (re-exported)
 
 logger = logging.getLogger(__name__)
 
@@ -94,15 +95,6 @@ def write_table(spark: SparkSession, df: DataFrame, table: str, delete_missing: 
             AS SELECT * FROM {view}
         """)
         logger.info("created %s", target)
-
-
-def retention_predicate(as_of: date) -> str:
-    """The as_of partitions a run at as_of drops (R22): older than the last recon.retain_daily_as_of
-    daily dates, except month-ends when recon.retain_month_ends. Later partitions are never dropped."""
-    r = config.settings()["recon"]
-    cut = as_of - timedelta(days=int(r["retain_daily_as_of"]))
-    keep_month_end = " AND as_of != last_day(as_of)" if r["retain_month_ends"] else ""
-    return f"as_of <= DATE'{cut}'{keep_month_end}"
 
 
 def write_snapshot(spark: SparkSession, df: DataFrame, table: str, as_of: date) -> None:

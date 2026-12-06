@@ -653,41 +653,225 @@ def test_model_gate_and_scorer(spark, world, run_full, model_run, tmp_path):
     assert "error" in scoring.score({"action": "nope"}, ctx)
 
 
-def test_score_is_deterministic(spark, world, run_full, model_run, tmp_path):
-    """R32: score_breaks' output for an as_of depends only on that as_of's inputs: score, rescore on
-    a fresh context, compare row for row; it never writes reconcile_rules' tables."""
-    import pickle
-    pdf, _ = model_run
+def _close(a, b, path="") -> list[str]:
+    """Where two KPI trees differ (floats to 1e-9, lists of records in any order)."""
+    import math
+    if isinstance(a, dict) and isinstance(b, dict):
+        out = [f"{path}: keys {sorted(map(str, set(a) ^ set(b)))}"] if set(a) != set(b) else []
+        return out + [x for k in set(a) & set(b) for x in _close(a[k], b[k], f"{path}.{k}")]
+    if isinstance(a, list) and isinstance(b, list):
+        if len(a) != len(b):
+            return [f"{path}: {len(a)} != {len(b)} items"]
+        key = lambda x: str(sorted(x.items())) if isinstance(x, dict) else str(x)  # noqa: E731
+        return [x for i, (u, v) in enumerate(zip(sorted(a, key=key), sorted(b, key=key)))
+                for x in _close(u, v, f"{path}[{i}]")]
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool):
+        return [] if math.isclose(float(a), float(b), rel_tol=1e-9, abs_tol=1e-12) else [f"{path}: {a} != {b}"]
+    return [] if a == b else [f"{path}: {a!r} != {b!r}"]
+
+
+@pytest.fixture(scope="module")
+def train_set(spark, run_full):
+    """build_training_set's two tables on the world, read back as the CAI jobs read them."""
+    from subledger import gold_reader, training_set
     frames, lines, _ = run_full
-    clf = match_model.train(pdf.assign(score_date=pdf["score_date"].astype("datetime64[ns]").dt.date))
+    jl, sl, rm, ops = _model_inputs(frames, lines)
+    rows, s = training_set.training(jl, sl, rm, ops, AS_OF)
+    sc = training_set.scoring(jl, sl, rm, ops, frames["break_queue"], AS_OF)
+    tables = {"match_training_set": training_set.conformed(spark, rows, "match_training_set", AS_OF, "t-set")
+              .localCheckpoint(),
+              "match_scoring_set": training_set.conformed(spark, sc, "match_scoring_set", AS_OF, "t-set")
+              .localCheckpoint(),
+              "break_truth": frames["break_truth"], "journal_line": lines,
+              "settlement_line": frames["settlement_line"], "recon_match": frames["recon_match"],
+              "recon_match_exact": frames["recon_match_exact"], "ops_resolution": frames["ops_resolution"]}
+    g = gold_reader.SparkGold(spark, tables)
+    where = f"t.as_of = DATE'{AS_OF}'"
+    return {"split": s, "g": g, "pairs": g.read("match_training_set", f"{where} AND row_kind = 'PAIR'"),
+            "breaks": g.read("match_training_set", f"{where} AND row_kind = 'BREAK'"),
+            "scoring": g.read("match_scoring_set", where)}
+
+
+def _old_pairs(model_run):
+    pdf, brk = model_run
+    pdf, brk = pdf.copy(), brk.copy()
+    pdf["score_date"] = pdf["score_date"].astype("datetime64[ns]").dt.date
+    brk["score_date"] = brk["score_date"].astype("datetime64[ns]").dt.date
+    return pdf.drop(columns=[c for c in ("score",) if c in pdf]), brk
+
+
+def test_training_set_equals_the_old_path(train_set, model_run, run_full):
+    """R44: build_training_set's rows are feature_engineering's pairs (features.build + labels.attach):
+    the labelled pairs of the train window, every pair of validate and test, the same features,
+    labels and split; its BREAK rows are the test window's breaks; both sides' raw references."""
+    import numpy as np
+    old, brk = _old_pairs(model_run)
+    s = train_set["split"]
+    assert s == match_model.split(old)
+    w = np.where(old["score_date"] <= s["train_end"], "train",
+                 np.where(old["score_date"] <= s["val_end"], "validate", "test"))
+    old = old.assign(split_window=w)
+    old = old[(old["split_window"] != "train") | old["label"].notna()]
+    new = train_set["pairs"]
+    assert new["pair_id"].is_unique and set(new["pair_id"]) == set(old["pair_id"])
+    assert (new["split_window"] == "train").sum() == old["label"].notna()[old["split_window"] == "train"].sum() > 0
+    m = old.merge(new, on="pair_id", suffixes=("_old", ""))
+    assert len(m) == len(old)
+    for c in [*features.FEATURES, "label", "l_amount", "s_amount"]:
+        a, b = m[f"{c}_old"].astype(float).to_numpy(), m[c].astype(float).to_numpy()
+        assert np.allclose(a, b, equal_nan=True), c
+    for c in ("break_side", "item_id", "l_id", "stl_line_id", "gl_code", "score_date", "split_window"):
+        assert (m[f"{c}_old"].astype(str) == m[c].astype(str)).all(), c
+    assert (pd_dates(m["ops_date_old"]).astype(str) == pd_dates(m["ops_date"]).astype(str)).all()
+    frames, lines, _ = run_full
+    refs = lines.select(F.concat_ws("#", "journal_id", F.col("line_no").cast("string")).alias("l_id"),
+                        "ext_ref").toPandas().set_index("l_id")["ext_ref"]
+    assert (m["l_ext_ref"] == m["l_id"].map(refs)).all() and m["s_ext_ref"].notna().all()
+    tb = brk[brk["score_date"] > s["val_end"]]
+    nb = train_set["breaks"]
+    assert set(zip(nb["break_side"], nb["item_id"])) == set(zip(tb["break_side"], tb["item_id"])) and len(nb) == len(tb)
+    mb = tb.merge(nb, on=["break_side", "item_id"], suffixes=("_old", ""))
+    for c in ("amount", "record_type", "has_twin", "open_at_triage", "gl_code"):
+        a, b = mb[f"{c}_old"].astype(object), mb[c].astype(object)
+        assert all((x == y) or (pd_isna(x) and pd_isna(y)) for x, y in zip(a, b)), c
+
+
+def pd_dates(s):
+    import pandas as pd
+    return pd.to_datetime(s).dt.date.astype(object).where(s.notna(), None)
+
+
+def pd_isna(x):
+    import pandas as pd
+    return x is None or x is pd.NA or (isinstance(x, float) and x != x) or pd.isna(x)
+
+
+def test_pandas_gate_equals_the_spark_gate(spark, train_set, run_full):
+    """R44: evaluation_pd (truth through the SQL Impala runs, KPIs in pandas) gives evaluation's
+    labels, operating point and test-window KPIs on the same pairs and decisions."""
+    import unittest.mock as mock
+
+    from subledger import evaluation_pd
+    from tests.conftest import _load as load
+    ev = load(ROOT / "cai" / "subledger" / "jobs" / "evaluate_models.py")
+    frames, lines, _ = run_full
+    g, pairs, s = train_set["g"], train_set["pairs"], train_set["split"]
+    clf = match_model.train(pairs[pairs["split_window"] == "train"])
+    pairs = pairs.assign(score=match_model.score(clf, pairs))
+    val = pairs[pairs["split_window"] == "validate"].reset_index(drop=True)
+    test = pairs[pairs["split_window"] == "test"].reset_index(drop=True)
+    breaks = train_set["breaks"]
+    tri = ev.triaged(breaks, test)
+    window = (s["val_end"] + timedelta(days=1), AS_OF)
+    f = {"truth": frames["break_truth"].where(F.col("known_on") <= F.lit(AS_OF)), "journal_line": lines,
+         "settlement_line": frames["settlement_line"], "recon_match": frames["recon_match"],
+         "recon_match_exact": frames["recon_match_exact"].where(F.col("matched_on") <= F.lit(AS_OF)),
+         "break_queue": frames["break_queue"], "match_candidate": frames["match_candidate"],
+         "ops_resolution": frames["ops_resolution"]}
+    labels_ = evaluation.TruthLabels(spark, AS_OF, f)
+    tl = evaluation_pd.Truth(evaluation_pd.truth(g, AS_OF))
+    assert (labels_.label_pandas(val) == tl.label(val)).all() and tl.label(val).any()
+    op_spark = evaluation.operating_point(val, labels_.label_pandas(val))
+    op_pd = evaluation_pd.operating_point(val, tl.label(val))
+    assert not _close(op_pd, op_spark)
+    lab = val[val["label"].notna()]
+    thr = min(match_model.threshold(lab["score"].to_numpy(), lab["label"].to_numpy(), 0.995), 0.5)
+    sc = test["score"].to_numpy()
+    dec = pd_concat([match_model.decide_bands(test, sc, thr, thr / 10),
+                     match_model.decide(test, sc, thr / 2).assign(band="PHASE5")])
+    assert set(dec["band"]) >= {"AUTO_MATCH", "PHASE5"}
+    with mock.patch.object(evaluation, "frames", lambda spark_, as_of: f):
+        k_spark = evaluation.model_kpis(spark, AS_OF, window, dec, test, breaks, tri, labels_)
+    k_pd = evaluation_pd.model_kpis(AS_OF, window, dec, test, breaks, tri, tl,
+                                    evaluation_pd.rules_counts(g, AS_OF, *window),
+                                    evaluation_pd.confirmations(g, AS_OF, *window))
+    assert k_pd["model_matches"] > 0 and k_pd["rules_matches"] > 0 and k_pd["manual_confirmations"] > 0
+    assert k_pd["triage_macro_f1"] is not None
+    assert not _close(k_pd, k_spark)
+
+
+def pd_concat(parts):
+    import pandas as pd
+    return pd.concat(parts, ignore_index=True)
+
+
+def test_score_is_deterministic(spark, world, run_full, model_run, train_set, tmp_path):
+    """R32: score_breaks' output for an as_of depends only on that as_of's inputs: score, rescore,
+    compare row for row; it never writes reconcile_rules' tables. R44: the scoring set's pairs are
+    scoring.candidates_for's on the as_of queue, with the same features."""
+    import pickle
+
+    import numpy as np
+    old, _ = _old_pairs(model_run)
+    frames, lines, _ = run_full
+    clf = match_model.train(old)
     bundle = tmp_path / "model.pkl"
     with open(bundle, "wb") as fh:
         pickle.dump({"model": clf, "auto_threshold": 0.9, "suggest_threshold": 0.3,
                      "feature_hash": features.feature_hash()}, fh)
-    _, _, rm, _ = _model_inputs(frames, lines)
-    tables = {**frames, "journal_line": lines, "rule_matches": rm, "spend_event": world["spend_event"]}
+    rows = train_set["scoring"]
     job = _load(ROOT / "cai" / "subledger" / "jobs" / "score_breaks.py")
-
-    def score(run_id):
-        ctx = scoring.load_context(spark, AS_OF, bundle)
-        ctx.frames = tables
-        out, counts = job.build(ctx, frames["break_queue"], run_id)
-        return {k: v.localCheckpoint() for k, v in out.items()}, counts
-    first, c1 = score("t-score-1")
-    again, c2 = score("t-score-2")
+    champ = job.load_champion(bundle)
+    first, c1 = job.build(rows, champ, AS_OF, "t-score-1")
+    again, c2 = job.build(rows.sample(frac=1, random_state=3), champ, AS_OF, "t-score-2")
     assert set(first) == {"model_match", "break_triage"} and c1 == c2
     for t in first:
-        a, b = first[t].drop("run_id"), again[t].drop("run_id")
-        assert a.count() and a.exceptAll(b).count() == 0 and b.exceptAll(a).count() == 0, t
+        key = [c for c in first[t].columns if c != "run_id"]
+        a = first[t][key].sort_values(key[:3]).reset_index(drop=True)
+        b = again[t][key].sort_values(key[:3]).reset_index(drop=True)
+        assert len(a) and a.equals(b), t
     mm = first["model_match"]
-    assert mm.groupBy("match_id").count().where("count > 1").count() == 0
-    assert {r[0] for r in mm.select("status").distinct().collect()} <= {"MATCHED", "APPROVAL", "REVIEW_RANKED"}
+    assert mm["match_id"].is_unique
+    assert set(mm["status"]) <= {"MATCHED", "APPROVAL", "REVIEW_RANKED"}
     # R34: SUGGEST is not released: review only, no proposed adjustment
-    assert mm.where("band = 'SUGGEST' AND status != 'REVIEW_RANKED'").count() == 0
-    assert mm.where("status IN ('MATCHED', 'REVIEW_RANKED') AND proposed_gl IS NOT NULL").count() == 0
+    assert not len(mm[(mm["band"] == "SUGGEST") & (mm["status"] != "REVIEW_RANKED")])
+    assert mm.loc[mm["status"].isin(["MATCHED", "REVIEW_RANKED"]), "proposed_gl"].isna().all()
     tri = first["break_triage"]
-    assert tri.where(F.col("age_days") < int(config.settings()["triage"]["after_days"])).count() == 0
-    assert c1["untriaged_younger_than_after_days"] == c1["breaks_scored"] - c1["triaged"]
+    after = int(config.settings()["triage"]["after_days"])
+    bq = frames["break_queue"].where("status = 'BREAK'")
+    assert (tri["age_days"] >= after).all() and len(tri) == bq.where(F.col("age_days") >= after).count()
+
+    # the scoring set's candidates are the old scorer's, feature for feature
+    _, _, rm, _ = _model_inputs(frames, lines)
+    ctx = scoring.load_context(spark, AS_OF, bundle)
+    ctx.frames = {**frames, "journal_line": lines, "rule_matches": rm, "spend_event": world["spend_event"]}
+    ref = scoring.candidates_for(ctx, bq.select("item_id", "item_side").toPandas())
+    new = rows[rows["row_kind"] == "PAIR"]
+    assert set(ref["pair_id"]) == set(new["pair_id"]) and len(ref) == len(new) > 0
+    m = ref.merge(new, on="pair_id", suffixes=("_old", ""))
+    for c in features.FEATURES:
+        assert np.allclose(m[f"{c}_old"].astype(float), m[c].astype(float), equal_nan=True), c
+
+    # the job writes both partitions back through the reader
+    from subledger import gold_reader
+    g = gold_reader.SparkGold(train_set["g"].spark, dict(train_set["g"].frames))
+    out = job.run(g, AS_OF, "t-score-3", bundle)
+    assert out["scored"] and g.frames["model_match"].count() == len(mm)
+    assert g.frames["break_triage"].count() == len(tri)
+
+
+def test_pandas_jobs_train_and_gate_on_the_training_set(train_set, tmp_path, monkeypatch):
+    """R44: train_models and evaluate_models run on the training set alone (no Spark session in the
+    jobs: the reader runs the SQL), write the bundle, the gate and a subl_model_run row."""
+    import json
+
+    from tests.conftest import _load as load
+    monkeypatch.setattr(match_model, "model_dir", lambda as_of: tmp_path / str(as_of))
+    monkeypatch.setitem(config.settings()["tracking"], "enabled", False)
+    from subledger import gold_reader
+    g = gold_reader.SparkGold(train_set["g"].spark, dict(train_set["g"].frames))
+    tr = load(ROOT / "cai" / "subledger" / "jobs" / "train_models.py").run(g, None, "t-set")
+    s = train_set["split"]
+    assert tr["ok"] and tr["train_end"] == str(s["train_end"]) and tr["val_end"] == str(s["val_end"])
+    assert set(tr["source_snapshots"]) == {"match_training_set"}
+    out = load(ROOT / "cai" / "subledger" / "jobs" / "evaluate_models.py").run(g, AS_OF, None)
+    assert out["ok"] and isinstance(out["gate_passed"], bool) and out["kpis"]["model_matches"] >= 0
+    assert {"match_training_set", "break_truth", "journal_line", "settlement_line", "recon_match",
+            "recon_match_exact", "ops_resolution"} <= set(out["source_snapshots"])
+    run = g.frames["subl_model_run"].toPandas()
+    assert len(run) == 1 and run["run_id"].iloc[0] == "t-set" and run["triggered_by"].iloc[0] == "local"
+    assert json.loads(run["kpis_json"].iloc[0])["test_window"][1] == str(AS_OF)
+    assert (tmp_path / str(AS_OF) / "gate.json").exists() and (tmp_path / str(AS_OF) / "triage.parquet").exists()
 
 
 def test_sample_keeps_whole_customers(world):
@@ -713,7 +897,7 @@ def test_sample_keeps_whole_customers(world):
     assert again["spend_event"].exceptAll(s["spend_event"]).count() == 0
 
 
-@pytest.mark.parametrize("job", ["feature_engineering", "train_models", "evaluate_models", "score_breaks"])
+@pytest.mark.parametrize("job", ["train_models", "evaluate_models", "score_breaks"])
 def test_cai_jobs_take_the_pinned_run_from_the_environment(job, monkeypatch):
     """A CAI job run takes no arguments: SUBL_AS_OF / SUBL_RUN_ID pin the run the chain reads."""
     mod = _load(ROOT / "cai" / "subledger" / "jobs" / f"{job}.py")

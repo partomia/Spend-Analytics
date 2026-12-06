@@ -18,6 +18,7 @@ MARKERS = (*schema.TRUTH_TABLES, "TRUTH_TABLES")
 DEFINES = "subledger/schema.py"                      # names them, reads nothing
 READERS = {
     "subledger/evaluation.py",
+    "subledger/evaluation_pd.py",                    # R44: the pandas gate's answer key, through SQL
     "cde/jobs/subledger/generate_settlement.py",     # writes break_truth
     "cde/jobs/subledger/generate_legs.py",           # writes anomaly_truth
     "cde/jobs/subledger/generate_ops_actions.py",    # writes ops_resolution from break_truth (R19)

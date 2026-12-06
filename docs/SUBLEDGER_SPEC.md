@@ -645,6 +645,9 @@ Phase 5.1 is accepted (verify 40/40, gate PASS).
   - Tests: the point-in-time test and the truth-isolation test still pass; the new path's
     features equal the old path's on the sample book, and evaluation's KPIs from the new path
     equal the Spark path's.
+  - Retention, as in R22: match_training_set and match_scoring_set keep the last 7 as_of dates
+    plus every month-end; older partitions are dropped by the run that writes a new as_of
+    (Iceberg expire_snapshots then frees the files).
 
 ### Volume notes
 

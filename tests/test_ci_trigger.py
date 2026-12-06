@@ -281,22 +281,20 @@ def test_spend_profile_writes_exactly_the_pre_profile_setup(monkeypatch, capsys)
 
 def test_subledger_profile_chains_its_own_jobs_with_its_own_keys(monkeypatch, capsys):
     import json
-    from ci.cai_profiles import SPARK_ADDON, SUBLEDGER
+    from ci.cai_profiles import SUBLEDGER
     for k in SPEND_ENV:
         monkeypatch.delenv(k, raising=False)
     writes, out = _plan(monkeypatch, capsys, "subledger", {
         "SUBL_IMPALA_USER": "u", "SUBL_IMPALA_PASSWORD": "pw-secret", "SUBL_ENDPOINT_API_KEY": "mkey-secret"})
     assert writes[0][2]["name"] == "rsingh-subledger" and SUBLEDGER.key_env == "SUBL_CAI_API_KEY"
     jobs = {b["name"]: b for m, p, b in writes if p == "/projects/p1/jobs"}
-    assert list(jobs) == ["subl-sync-code", "subl-feature-engineering", "subl-model-training", "subl-model-evaluation",
-                          "subl-register-champion"]
-    assert jobs["subl-register-champion"]["parent_job_id"] == "j3"
+    assert list(jobs) == ["subl-sync-code", "subl-model-training", "subl-model-evaluation", "subl-register-champion"]
     ids = {b["name"]: f"j{i}" for i, b in enumerate(jobs.values())}
-    assert "parent_job_id" not in jobs["subl-sync-code"] and "parent_job_id" not in jobs["subl-feature-engineering"]
-    assert jobs["subl-model-training"]["parent_job_id"] == ids["subl-feature-engineering"]
+    # R44: training heads the chain; the jobs are pandas only, no Spark add-on
+    assert "parent_job_id" not in jobs["subl-sync-code"] and "parent_job_id" not in jobs["subl-model-training"]
     assert jobs["subl-model-evaluation"]["parent_job_id"] == ids["subl-model-training"]
-    assert [n for n, b in jobs.items() if b.get("runtime_addon_identifiers") == [SPARK_ADDON]] == [
-        "subl-feature-engineering", "subl-model-evaluation"]
+    assert jobs["subl-register-champion"]["parent_job_id"] == ids["subl-model-evaluation"]
+    assert not [n for n, b in jobs.items() if b.get("runtime_addon_identifiers")]
     build = next(b for m, p, b in writes if p.endswith("/builds"))
     assert build["file_path"] == "cai/subledger/model/predict.py"
     env = json.loads(next(b for m, p, b in writes if m == "PATCH")["environment"])
@@ -308,12 +306,17 @@ def test_subledger_profile_chains_its_own_jobs_with_its_own_keys(monkeypatch, ca
 
 def test_a_resize_keeps_the_runtime_addons(monkeypatch):
     """A CAI PATCH replaces the job's add-ons: the resize of a Spark job sends them again."""
+    import dataclasses
+
     from ci import cai_profiles, setup_cai
     from ci.cai_profiles import SPARK_ADDON
-    p, wb = cai_profiles.SUBLEDGER, FakeWorkbench()
+    spark_job = {"name": "subl-spark-job", "script": "cai/jobs/sync_code.py", "cpu": 2, "memory": 8,
+                 "addons": [SPARK_ADDON]}
+    p = dataclasses.replace(cai_profiles.SUBLEDGER, jobs=[*cai_profiles.SUBLEDGER.jobs, spark_job])
+    wb = FakeWorkbench()
     project = setup_cai.ensure_project(wb, dry_run=False, profile=p)
     setup_cai.ensure_jobs(wb, project, dry_run=False, profile=p)
-    fe = next(j for j in wb.jobs if j["name"] == "subl-feature-engineering")
+    fe = next(j for j in wb.jobs if j["name"] == "subl-spark-job")
     fe["memory"], fe["runtime_addon_identifiers"] = 1, ["hadoop-cli"]
     setup_cai.ensure_jobs(wb, project, dry_run=False, profile=p)
     assert wb.calls[-1][2]["runtime_addon_identifiers"] == [SPARK_ADDON]

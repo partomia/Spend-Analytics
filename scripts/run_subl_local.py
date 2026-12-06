@@ -17,13 +17,13 @@ and writes the <prefix>_subl_*_smoke databases and artifacts/subledger_smoke, ne
 book's; a smoke gate never registers a model (score uses the full book's champion). --sample 1, or
 verify --full, runs the full book.
 
-Phase 5 stages (the CAI jobs of cai/subledger/jobs, local Spark): features (feature_engineering),
+Phase 5 stages (the pandas CAI jobs of cai/subledger/jobs, reading through local Spark SQL, R44):
 train (train_models), gate (evaluate_models: the gate against the answer key, MLflow and the
 registry, subl_model_run) and score (score_breaks: the champion on the as_of break queue).
 
 Stages, in DAG order: legs (generate_legs), settlement (generate_settlement), ops
 (generate_ops_actions: the simulated reconciliation team, R19), journal (build_journal), balances (build_balances), gl (gl_rollup), recon (reconcile_rules), candidates
-(match_candidates), dq (dq_check_subl: the hard checks, results in subl_ref.dq_results; `checks`
+(match_candidates), trainset (build_training_set: the model's training and scoring sets, R44), dq (dq_check_subl: the hard checks, results in subl_ref.dq_results; `checks`
 is an alias), evaluate (subledger/evaluation.py against the answer key, with the close-rate
 guard); and verify, which runs legs .. candidates and score as of --prefix-as-of, then as of
 --as-of twice, and checks with Iceberg time travel that
@@ -54,13 +54,14 @@ from run_cde_local import local_spark  # noqa: E402
 JOBS = ROOT / "cde" / "jobs" / "subledger"
 CAI_JOBS = ROOT / "cai" / "subledger" / "jobs"
 # Phase 5 (R23-R27): the CAI jobs, run here on the local Spark; never deployed from this script
-CAI_STAGES = {"features": "feature_engineering.py", "train": "train_models.py", "gate": "evaluate_models.py",
-              "score": "score_breaks.py"}
+CAI_STAGES = {"train": "train_models.py", "gate": "evaluate_models.py", "score": "score_breaks.py"}
 STAGE_JOBS = {"settlement": "generate_settlement.py", "ops": "generate_ops_actions.py", "journal": "build_journal.py", "balances": "build_balances.py",
-              "gl": "gl_rollup.py", "recon": "reconcile_rules.py", "candidates": "match_candidates.py"}
-PIPELINE = ("settlement", "ops", "journal", "balances", "gl", "recon", "candidates")
+              "gl": "gl_rollup.py", "recon": "reconcile_rules.py", "candidates": "match_candidates.py",
+              "trainset": "build_training_set.py"}
+PIPELINE = ("settlement", "ops", "journal", "balances", "gl", "recon", "candidates", "trainset")
 # recon and score snapshots (R17, R32): compared on the as_of partition, rerun only
-SNAPSHOT_TABLES = ("recon_match", "break_queue", "match_candidate", "match_features", "model_match", "break_triage")
+SNAPSHOT_TABLES = ("recon_match", "break_queue", "match_candidate", "match_features", "match_training_set",
+                   "match_scoring_set", "model_match", "break_triage")
 
 
 def load_job(name: str, folder: Path = JOBS):

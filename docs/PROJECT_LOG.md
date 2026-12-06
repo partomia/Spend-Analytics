@@ -1847,3 +1847,37 @@ Cluster work 05:26-06:40 UTC, scope project only.
   back to gold, with nothing collected to the driver.
 - Rule for today: if feature engineering fix attempt 1 fails with memory errors again, attempt 2
   is this redesign, not more memory.
+
+### Attempt 2: the R44 redesign (local only; not on the cluster yet)
+
+- Cause of the ~20 min kill: unknown (engine log not readable with the API key).
+- R44 / Decision 64 recorded in the spec and plan. Built and tested locally:
+  - CDE stage build-training-set (`cde/jobs/subledger/build_training_set.py`,
+    `subledger/training_set.py`) after match-candidates, before dq-check (DAG: 13 tasks; deploy
+    script and the local runner's `trainset` stage). It writes two gold as_of snapshots:
+    match_training_set and match_scoring_set. The split comes from per-day labelled and
+    positive counts (`match_model.split_counts`): only those counts reach the driver.
+  - The CAI jobs are pandas only: train_models, evaluate_models and score_breaks read the two
+    tables through `subledger/gold_reader.py` (Impala on CAI, Spark SQL locally: the same SQL),
+    each table pinned to one Iceberg snapshot per run (the ids go into train.json, gate.json and
+    subl_model_run.source_snapshot_json). Evaluation reads the answer key through
+    `subledger/evaluation_pd.py` (break_truth joined to the ledger items in SQL; the KPIs in
+    pandas). Scoring writes model_match and break_triage back to gold. The feature-engineering
+    job, `subledger/cai_spark.py` and the Spark add-on are gone; the CAI chain is training ->
+    evaluation -> registration. Pyspark-free modules for what the jobs share:
+    feature_names, recon_names, evaluation_core.
+  - Retention, as in R22: both tables keep the last 7 as_of dates plus month-ends, through one
+    predicate the Spark and the pandas writers share (`gold_reader.retention_predicate`).
+- Two design changes against the first draft of R44:
+  - the validate and test windows keep every candidate, labelled or not (the gate decides
+    one-to-one over all of them, as Phase 5.1 did, so the KPIs stay comparable); only the train
+    window is cut to its labelled pairs;
+  - the triage rows live inside the two tables (row_kind BREAK), not in tables of their own.
+- Tests on the synthetic world: the training set equals the old path (pairs, the 19 features,
+  labels, split and windows, breaks, raw references); the pandas gate equals the Spark gate
+  (labels, operating point, every test-window KPI), running the SQL the cluster runs; the
+  scoring set's candidates equal the old scorer's, and scoring is deterministic; train and gate
+  run end to end on the training set; point-in-time and truth isolation still pass.
+- Not synced to the subl CDE repository: tonight's 01:00 UTC run uses the code already there.
+  Tomorrow: checks 0.1 / 0.2, then Phase 4e (a cluster dev environment,
+  docs/sessions/PHASE4E_SESSION.md), R44 proven in dev, promoted to prod subl, then the CAI chain.

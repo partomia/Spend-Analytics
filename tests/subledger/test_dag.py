@@ -12,7 +12,8 @@ DAG = (ROOT / "cde" / "dags" / "subledger_dag.py").read_text()
 SPEND_DAG = (ROOT / "cde" / "dags" / "spend_dag.py").read_text()
 DEPLOY = (ROOT / "cde" / "scripts" / "deploy_subl_jobs.sh").read_text()
 DEPLOY_DAG = (ROOT / "cde" / "scripts" / "deploy_subl_dag.sh").read_text()
-ORDER = ["wait_spend", "pins", "legs", "settlement", "ops", "journal", "[balances, gl]", "recon", "candidates", "dq"]
+ORDER = ["wait_spend", "pins", "legs", "settlement", "ops", "journal", "[balances, gl]", "recon", "candidates", "training",
+         "dq"]
 
 
 def _deployed() -> dict[str, str]:
@@ -22,7 +23,8 @@ def _deployed() -> dict[str, str]:
 def test_every_stage_job_is_deployed_from_an_existing_file():
     jobs = _deployed()
     assert list(jobs) == ["check-pins", "generate-legs", "generate-settlement", "generate-ops-actions",
-                          "build-journal", "build-balances", "gl-rollup", "reconcile", "match-candidates", "dq-check"]
+                          "build-journal", "build-balances", "gl-rollup", "reconcile", "match-candidates",
+                          "build-training-set", "dq-check"]
     for f in jobs.values():
         assert (ROOT / f).is_file(), f
     used = re.findall(r'stage\("\w+", "([\w-]+)"', DAG)

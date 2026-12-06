@@ -17,7 +17,6 @@ both ways among the day's break candidates), never an override.
 from __future__ import annotations
 
 import functools
-import hashlib
 import math
 from datetime import date
 
@@ -26,22 +25,11 @@ from pyspark.sql import DataFrame, Window
 from pyspark.sql import functions as F
 
 from subledger import config, recon
+from subledger.feature_names import FEATURE_VERSION, FEATURES, feature_hash  # noqa: F401  (re-exported)
 
-FEATURES = ["amount_diff", "amount_diff_pct", "abs_amount_diff_pct", "day_diff", "ref_jaro_winkler",
-            "ref_edit_distance", "same_ref_norm", "same_channel", "same_network", "same_cycle",
-            "counterparty_match", "in_same_batch", "batch_size", "r3_suggested", "candidate_rank",
-            "n_candidates", "days_open", "log_amount", "break_is_ledger"]
-FEATURE_VERSION = "pit-1"
 FAR = date(9999, 12, 31)
 # a team action that takes an item off the open book (R19); claims and requests leave it open
 TAKING = (*recon.OPS_MATCH_ACTIONS, recon.OPS_TRANSFER)
-
-
-def feature_hash() -> str:
-    r = config.settings()["recon"]
-    key = "|".join([FEATURE_VERSION, *FEATURES, str(r["top_k"]), str(r["candidate_window_days"]),
-                    str(r["candidate_amount_base"]), str(config.settings()["model"]["pool_horizon_days"])])
-    return hashlib.sha256(key.encode()).hexdigest()[:16]
 
 
 @functools.cache

@@ -22,7 +22,9 @@ import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier
 
 from subledger import config
-from subledger.features import FEATURES
+from subledger.feature_names import FEATURES
+
+ADJUST_GL = {"charges": "5200", "income": "4400"}     # the team's ADJUST_CHARGES / ADJUST_INCOME contras
 
 
 def model_dir(as_of) -> Path:
@@ -32,15 +34,23 @@ def model_dir(as_of) -> Path:
 
 def split(df: pd.DataFrame) -> dict:
     """{train_end, val_end, widened, test_positives}: train <= train_end < val <= val_end < test."""
+    lab = df[df["label"].notna()]
+    return split_counts(pd.DataFrame({"labelled": lab.groupby("score_date").size(),
+                                      "positives": lab[lab["label"] == 1].groupby("score_date").size()}).fillna(0))
+
+
+def split_counts(counts: pd.DataFrame) -> dict:
+    """split from the labelled and positive pairs per score_date (index): what build_training_set
+    aggregates in Spark, so no pair leaves the executors."""
     m, g = config.settings()["model"], config.settings()["gate"]
     f_train, f_val = float(m["split"][0]), float(m["split"][1])
-    lab = df[df["label"].notna()]
-    per_day = lab.groupby("score_date").size().sort_index()
+    counts = counts[counts["labelled"] > 0].sort_index()
+    per_day = counts["labelled"]
     share = per_day.cumsum() / per_day.sum()
     days = list(share.index)
     train_end = days[int(np.searchsorted(share.values, f_train))]
     val_end = days[int(np.searchsorted(share.values, f_train + f_val))]
-    pos = lab[lab["label"] == 1].groupby("score_date").size().reindex(days, fill_value=0)
+    pos = counts["positives"].astype(int)
     need, widened = int(g["min_test_positives"]), False
     while int(pos[pos.index > val_end].sum()) < need and days.index(val_end) > days.index(train_end) + 1:
         val_end, widened = days[days.index(val_end) - 1], True
@@ -112,3 +122,16 @@ def decide_bands(df: pd.DataFrame, scores: np.ndarray, auto: float, suggest: flo
         set(a["stl_line_id"]))
     s = decide(d[free].drop(columns="score"), d.loc[free, "score"].to_numpy(), suggest).assign(band="SUGGEST")
     return pd.concat([a, s])
+
+
+def proposed(diff: float) -> dict:
+    """R25: the adjustment a match with an amount difference proposes (ledger - settlement, in the
+    settlement direction): a positive difference is charges (5200), a negative one income (4400)."""
+    return {"proposed_gl": ADJUST_GL["charges"] if diff > 0 else ADJUST_GL["income"],
+            "proposed_amount": round(float(diff), 2)}
+
+
+def suggest_released() -> bool:
+    """R34: the SUGGEST band is released for one-click approval only from Phase 5.2; until then its
+    pairs are a ranked list for review (REVIEW_RANKED) with no proposed adjustment."""
+    return bool(config.settings()["model"]["operating_point"]["suggest_released"])
