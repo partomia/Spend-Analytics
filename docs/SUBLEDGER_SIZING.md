@@ -116,7 +116,8 @@ files 1.5 GB, account_balance_daily 1.1 GB, generated_leg 0.5 GB; about 12 GB in
 Status (2026-12-06): settlement is incremental (`subledger/incremental.py`, 75-day lookback, rows
 after the tables' high-water mark replaced by a scoped DELETE and an append). On the cluster it
 took 5.1 min against 15.2 in full and matched the full rebuild row for row. The other stages
-below are still full rebuilds.
+below are still full rebuilds. The weekly full rebuild runs when the DAG run date is a Sunday
+(`incremental.full_rebuild_weekday`), first on 2026-12-13 (as_of 2026-12-11).
 
 Today every stage rebuilds the full history. A stage's time is a fixed part (about 1.5 min: pod
 start and executor ramp-up) plus a data part that grows with the days. One more year

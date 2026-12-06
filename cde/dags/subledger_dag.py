@@ -24,8 +24,9 @@ Spend's 21:00 run on D+1 built. Manual trigger (Trigger DAG w/ config): {"as_of"
 empty = two days ago.
 
 Incremental writes (Phase 4c): generate_settlement runs --mode auto, incremental unless config
-incremental (config/subledger.yaml) says full: switched off, or the as_of's full_rebuild_weekday
-(Sunday), a first run or a new generator.version. {"mode": "full"} forces a full rebuild.
+incremental (config/subledger.yaml) says full: switched off, a run date (RUN_DATE: the scheduled
+run's day, or today for a manual run) on full_rebuild_weekday (Sunday), a first run or a new
+generator.version. {"mode": "full"} forces a full rebuild.
 """
 
 from datetime import date, datetime, time, timedelta, timezone
@@ -43,6 +44,8 @@ AS_OF = ("{{ params.as_of or ((data_interval_end - macros.timedelta(days=2)).str
          "if dag_run.run_type == 'scheduled' else (macros.datetime.utcnow() - macros.timedelta(days=2))"
          ".strftime('%Y-%m-%d')) }}")
 MODE = "{{ params.mode or 'auto' }}"            # incremental stages only (generate_settlement)
+RUN_DATE = ("{{ data_interval_end.strftime('%Y-%m-%d') if dag_run.run_type == 'scheduled' "
+            "else macros.datetime.utcnow().strftime('%Y-%m-%d') }}")
 DAILY = "0 1 * * *"
 STAGE_TIMEOUT = timedelta(minutes=60)           # settlement, the slowest, ~23 min plus queueing
 SENSOR_TIMEOUT = timedelta(hours=2)             # Spend's dq_silver normally ends ~21:17 UTC
@@ -115,7 +118,7 @@ with DAG(
     pins = stage("check_pins", "check-pins")
     pins.retries = 0
     legs = stage("generate_legs", "generate-legs")
-    settlement = stage("generate_settlement", "generate-settlement", "--mode", MODE)
+    settlement = stage("generate_settlement", "generate-settlement", "--mode", MODE, "--run-date", RUN_DATE)
     ops = stage("generate_ops_actions", "generate-ops-actions")
     journal = stage("build_journal", "build-journal")
     balances = stage("build_balances", "build-balances")

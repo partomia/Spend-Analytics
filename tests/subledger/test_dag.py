@@ -57,9 +57,12 @@ def test_every_run_repeats_the_db_prefix_and_the_as_of():
 
 def test_only_settlement_takes_the_incremental_mode():
     """Phase 4c: the other jobs parse their own arguments and do not know --mode."""
-    assert re.findall(r'stage\("(\w+)", "[\w-]+", "--mode", MODE\)', DAG) == ["generate_settlement"]
-    assert DAG.count('"--mode"') == 1
+    assert re.findall(r'stage\("(\w+)", "[\w-]+", "--mode", MODE, "--run-date", RUN_DATE\)', DAG) == [
+        "generate_settlement"]
+    assert DAG.count('"--mode"') == 1 and DAG.count('"--run-date"') == 1
     assert "MODE = \"{{ params.mode or 'auto' }}\"" in DAG and 'params={"as_of": "", "mode": ""}' in DAG
+    # the weekly full rebuild follows the run date: the scheduled run's day, today for a manual run
+    assert "data_interval_end.strftime('%Y-%m-%d') if dag_run.run_type == 'scheduled'" in DAG
 
 
 def test_schedule_window_and_paused_registration():

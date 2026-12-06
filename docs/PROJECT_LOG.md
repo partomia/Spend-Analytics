@@ -1794,8 +1794,9 @@ Cluster work 05:26-06:40 UTC, scope project only.
   The design expects ~3.3 min for settlement; 5.1 includes the fixed start-up and reading the
   high-water marks. The whole run is ~45 min against the design's ~22, because only settlement
   is incremental so far.
-- DAG live in incremental mode: tonight (as_of 2026-12-05, a Saturday) settlement runs
-  incrementally from 2026-12-04; the first weekly full rebuild is as_of 2026-12-06 (Sunday), in
-  the run on 2026-12-08 01:00.
+- DAG live in incremental mode: tonight (as_of 2026-12-05) settlement runs incrementally from
+  2026-12-04. The weekly full rebuild follows the DAG run date, not the as_of (Phase 5b step 0):
+  `--run-date` (the scheduled run's day, today for a manual trigger) on `full_rebuild_weekday`
+  Sunday. The first one is the run on Sunday 2026-12-13 01:00 UTC (as_of 2026-12-11).
 - Next: the other stages of the design (legs, ops, journal, balances / gl, recon) one at a time,
   each proven the same way; R41 out-of-sample nights 2 and 3.

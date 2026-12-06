@@ -7,13 +7,14 @@ of the rows dated after the mark, then an append. Both prune by the tables' mont
 
 The high-water mark is read from the stage's own tables (the earliest of their latest dates), not
 from the previous run, so a missed night or a run that stopped between two writes is recomputed
-from where its tables really end. A full rebuild stays available (--mode full) and runs weekly.
+from where its tables really end. A full rebuild stays available (--mode full) and runs weekly,
+when the run date (not the as_of) is incremental.full_rebuild_weekday.
 """
 
 from __future__ import annotations
 
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as F
@@ -51,9 +52,11 @@ def previous_version(spark: SparkSession, as_of: date) -> str | None:
 
 
 def choose(requested: str, as_of: date, marks: dict[str, date | None], prev_version: str | None,
-           settings: dict | None = None) -> tuple[str, date | None, str]:
+           settings: dict | None = None, run_date: date | None = None) -> tuple[str, date | None, str]:
     """(mode, since, reason). since is the high-water mark the incremental run rewrites after.
-    --mode incremental refuses (SystemExit) where auto falls back to a full rebuild."""
+    run_date: the day the run is for (the DAG's run date; default today, UTC), whose weekday picks
+    the weekly full rebuild. --mode incremental refuses (SystemExit) where auto falls back to a
+    full rebuild."""
     if requested not in MODES:
         raise ValueError(f"mode {requested!r}: one of {MODES}")
     if requested == "full":
@@ -70,8 +73,9 @@ def choose(requested: str, as_of: date, marks: dict[str, date | None], prev_vers
     if requested == "auto":
         if not inc.get("enabled"):
             return "full", None, "incremental.enabled is off"
-        if as_of.strftime("%A").lower() == str(inc.get("full_rebuild_weekday", "")).lower():
-            return "full", None, f"weekly full rebuild (as_of is a {as_of:%A})"
+        run_date = run_date or datetime.now(timezone.utc).date()
+        if run_date.strftime("%A").lower() == str(inc.get("full_rebuild_weekday", "")).lower():
+            return "full", None, f"weekly full rebuild (run date {run_date} is a {run_date:%A})"
     if prev_version is not None and str(prev_version) != version:
         return full(f"generator.version {version} differs from the previous run's {prev_version}")
     missing = sorted(t for t, d in marks.items() if d is None)
@@ -84,9 +88,9 @@ def choose(requested: str, as_of: date, marks: dict[str, date | None], prev_vers
     return "incremental", since, f"rows dated after {since}"
 
 
-def resolve(spark: SparkSession, requested: str, as_of: date, marks: dict[str, date | None]
-            ) -> tuple[str, date | None, str]:
-    mode, since, reason = choose(requested, as_of, marks, previous_version(spark, as_of))
+def resolve(spark: SparkSession, requested: str, as_of: date, marks: dict[str, date | None],
+            run_date: date | None = None) -> tuple[str, date | None, str]:
+    mode, since, reason = choose(requested, as_of, marks, previous_version(spark, as_of), run_date=run_date)
     logger.info("mode %s as of %s: %s (high-water marks %s)", mode, as_of, reason,
                 {t: str(d) for t, d in marks.items()})
     return mode, since, reason

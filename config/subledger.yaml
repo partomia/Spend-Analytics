@@ -168,11 +168,12 @@ settlement:
 
 # Incremental writes (Phase 4c, docs/SUBLEDGER_SIZING.md): with --mode auto (the default), a stage
 # that supports it recomputes only a lookback window and rewrites the rows dated after its tables'
-# high-water mark. Auto runs in full when this is off, on the full-rebuild weekday of the as_of,
-# when a table is missing or ahead of the as_of, or when the previous run's generator.version differs.
+# high-water mark. Auto runs in full when this is off, when the DAG run date is the full-rebuild
+# weekday, when a table is missing or ahead of the as_of, or when the previous run's
+# generator.version differs.
 incremental:
   enabled: true
-  full_rebuild_weekday: Sunday      # of the as_of (the DAG run two days later rebuilds in full)
+  full_rebuild_weekday: Sunday      # of the DAG run date (Sunday 01:00 UTC rebuilds Friday's as_of in full)
 
 # Injected break rates (ground truth in subl_ref.break_truth, read by evaluation only)
 breaks:

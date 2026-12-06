@@ -27,6 +27,7 @@ Writes:  <prefix>_subl_bronze.{stl_npci_upi, stl_card_network, stl_atm_switch, s
 
 Usage:
   spark-submit generate_settlement.py [--as-of YYYY-MM-DD] [--run-id ID] [--mode auto|full|incremental]
+                                      [--run-date YYYY-MM-DD]
 """
 
 from __future__ import annotations
@@ -72,6 +73,8 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--db-prefix", default=None, help="Spend's database prefix (default: config/subledger.yaml)")
     p.add_argument("--mode", default="auto", choices=incremental.MODES,
                    help="auto: incremental unless config incremental says full (default)")
+    p.add_argument("--run-date", default=None,
+                   help="the DAG run's date, whose weekday picks the weekly full rebuild (default: today, UTC)")
     args, _ = p.parse_known_args(argv)
     return args
 
@@ -419,9 +422,10 @@ def high_water_marks(spark: SparkSession) -> dict:
             for k, col in WINDOW.items()}
 
 
-def run(spark: SparkSession, as_of: date | None, run_id: str | None, mode: str = "auto") -> dict:
+def run(spark: SparkSession, as_of: date | None, run_id: str | None, mode: str = "auto",
+        run_date: date | None = None) -> dict:
     as_of, run_id = spark_io.resolve_run(spark, as_of, run_id)
-    mode, since, reason = incremental.resolve(spark, mode, as_of, high_water_marks(spark))
+    mode, since, reason = incremental.resolve(spark, mode, as_of, high_water_marks(spark), run_date)
     src = spark_io.read_sources(spark, spark_io.read_pins(spark, run_id))
     t = config.table
     frames = build(spark, src, as_of, run_id, spark.table(t("card_account")), spark.table(t("onus_vpa_account")),
@@ -453,7 +457,8 @@ def main(argv=None, spark: SparkSession | None = None) -> dict:
     own = spark is None
     spark = spark or SparkSession.builder.appName("subl-generate-settlement").getOrCreate()
     try:
-        return run(spark, date.fromisoformat(args.as_of) if args.as_of else None, args.run_id, args.mode)
+        return run(spark, date.fromisoformat(args.as_of) if args.as_of else None, args.run_id, args.mode,
+                   date.fromisoformat(args.run_date) if args.run_date else None)
     finally:
         if own:
             spark.stop()
