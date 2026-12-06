@@ -80,10 +80,10 @@ SUBLEDGER = Profile(
     jobs=[
         {"name": "subl-sync-code", "script": "cai/jobs/sync_code.py", "cpu": 2, "memory": 8},
         {"name": "subl-feature-engineering", "script": "cai/subledger/jobs/feature_engineering.py", "cpu": 2,
-         "memory": 16, "addons": [SPARK_ADDON]},
+         "memory": 24, "addons": [SPARK_ADDON]},
         {"name": "subl-model-training", "script": "cai/subledger/jobs/train_models.py", "cpu": 2, "memory": 16,
          "parent": "subl-feature-engineering"},
-        {"name": "subl-model-evaluation", "script": "cai/subledger/jobs/evaluate_models.py", "cpu": 2, "memory": 16,
+        {"name": "subl-model-evaluation", "script": "cai/subledger/jobs/evaluate_models.py", "cpu": 2, "memory": 24,
          "parent": "subl-model-training", "addons": [SPARK_ADDON]},
         {"name": "subl-register-champion", "script": "cai/subledger/jobs/register_champion.py", "cpu": 2,
          "memory": 8, "parent": "subl-model-evaluation"},
