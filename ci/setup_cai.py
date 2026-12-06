@@ -123,14 +123,19 @@ def ensure_jobs(wb: Workbench, project: dict, dry_run: bool, profile: Profile = 
             have = existing[job["name"]]
             ids[job["name"]] = have["id"]
             size = {"cpu": job["cpu"], "memory": job["memory"]}
-            if {k: have.get(k) for k in size} == size:
+            addons = list(job.get("addons") or [])
+            if {k: have.get(k) for k in size} == size and set(addons) <= set(have.get("runtime_addon_identifiers") or []):
                 print(f"job {job['name']}: exists ({have['id']})")
             elif dry_run:
-                print(f"job {job['name']}: would resize to {job['cpu']} vCPU / {job['memory']} GB")
+                print(f"job {job['name']}: would resize to {job['cpu']} vCPU / {job['memory']} GB"
+                      + (f", add-ons {addons}" if addons else ""))
             else:
-                # CAI 2.1: a PATCH without runtime_identifier fails the jobs table's engine_or_runtime check (HTTP 500)
-                wb("PATCH", f"/projects/{project['id']}/jobs/{have['id']}",
-                   body={**size, "runtime_identifier": have.get("runtime_identifier") or RUNTIME})
+                # CAI 2.1: a PATCH without runtime_identifier fails the jobs table's engine_or_runtime check (HTTP 500);
+                # a PATCH also replaces the runtime add-ons, so a job with add-ons sends them again
+                body = {**size, "runtime_identifier": have.get("runtime_identifier") or RUNTIME}
+                if addons:
+                    body["runtime_addon_identifiers"] = addons
+                wb("PATCH", f"/projects/{project['id']}/jobs/{have['id']}", body=body)
                 print(f"job {job['name']}: resized to {job['cpu']} vCPU / {job['memory']} GB ({have['id']})")
             continue
         if dry_run:

@@ -306,6 +306,23 @@ def test_subledger_profile_chains_its_own_jobs_with_its_own_keys(monkeypatch, ca
     assert "secret" not in out
 
 
+def test_a_resize_keeps_the_runtime_addons(monkeypatch):
+    """A CAI PATCH replaces the job's add-ons: the resize of a Spark job sends them again."""
+    from ci import cai_profiles, setup_cai
+    from ci.cai_profiles import SPARK_ADDON
+    p, wb = cai_profiles.SUBLEDGER, FakeWorkbench()
+    project = setup_cai.ensure_project(wb, dry_run=False, profile=p)
+    setup_cai.ensure_jobs(wb, project, dry_run=False, profile=p)
+    fe = next(j for j in wb.jobs if j["name"] == "subl-feature-engineering")
+    fe["memory"], fe["runtime_addon_identifiers"] = 1, ["hadoop-cli"]
+    setup_cai.ensure_jobs(wb, project, dry_run=False, profile=p)
+    assert wb.calls[-1][2]["runtime_addon_identifiers"] == [SPARK_ADDON]
+    n = len(wb.calls)
+    fe["runtime_addon_identifiers"] = ["hadoop-cli", SPARK_ADDON]
+    setup_cai.ensure_jobs(wb, project, dry_run=False, profile=p)
+    assert not [c for c in wb.calls[n:] if c[0] == "PATCH"]
+
+
 def test_airflow_variables_upsert_only_the_spend_keys_and_never_print_values(capsys):
     import urllib.error
     av = _load(ROOT / "cde" / "scripts" / "set_airflow_variables.py")
