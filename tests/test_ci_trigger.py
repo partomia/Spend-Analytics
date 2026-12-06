@@ -288,7 +288,9 @@ def test_subledger_profile_chains_its_own_jobs_with_its_own_keys(monkeypatch, ca
         "SUBL_IMPALA_USER": "u", "SUBL_IMPALA_PASSWORD": "pw-secret", "SUBL_ENDPOINT_API_KEY": "mkey-secret"})
     assert writes[0][2]["name"] == "rsingh-subledger" and SUBLEDGER.key_env == "SUBL_CAI_API_KEY"
     jobs = {b["name"]: b for m, p, b in writes if p == "/projects/p1/jobs"}
-    assert list(jobs) == ["subl-sync-code", "subl-feature-engineering", "subl-model-training", "subl-model-evaluation"]
+    assert list(jobs) == ["subl-sync-code", "subl-feature-engineering", "subl-model-training", "subl-model-evaluation",
+                          "subl-register-champion"]
+    assert jobs["subl-register-champion"]["parent_job_id"] == "j3"
     ids = {b["name"]: f"j{i}" for i, b in enumerate(jobs.values())}
     assert "parent_job_id" not in jobs["subl-sync-code"] and "parent_job_id" not in jobs["subl-feature-engineering"]
     assert jobs["subl-model-training"]["parent_job_id"] == ids["subl-feature-engineering"]

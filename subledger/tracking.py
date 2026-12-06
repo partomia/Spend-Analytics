@@ -52,7 +52,7 @@ def log_training(params: dict, metrics: dict, model, files: list[Path]) -> str:
         mlflow.log_params({k: str(v) for k, v in params.items()})
         mlflow.log_metrics({k: float(v) for k, v in metrics.items() if v is not None})
         import mlflow.sklearn
-        mlflow.sklearn.log_model(model, name="model", serialization_format="cloudpickle")
+        mlflow.sklearn.log_model(model, "model", serialization_format="cloudpickle")   # positional: MLflow 2 and 3
         for f in files:
             mlflow.log_artifact(str(f))
         return run.info.run_id
