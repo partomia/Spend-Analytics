@@ -9,6 +9,9 @@ The CAI projects ci/setup_cai.py builds, one profile each (docs/SUBLEDGER_SPEC.m
              model subledger-scorer. No application yet (Phase 6). Its own API v2 and Model API
              keys (SUBL_CAI_API_KEY, SUBL_ENDPOINT_API_KEY), so either project rotates alone.
 
+A CAI job run takes no arguments: SUBL_AS_OF / SUBL_RUN_ID in the project environment pin the
+run the chain reads (default: the latest run for Spend's last txn_date).
+
 The sub-ledger jobs run Spark (subledger/features.py over the silver lines): they take the CAI
 Spark 3.5.4 runtime add-on, the CDE vcluster's Spark version. Pure Python, no cmlapi.
 """

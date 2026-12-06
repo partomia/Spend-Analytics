@@ -53,8 +53,8 @@ logger = logging.getLogger(__name__)
 
 def parse_args(argv=None) -> argparse.Namespace:
     p = argparse.ArgumentParser()
-    p.add_argument("--as-of", default=None, help="default: the latest prepared folder")
-    p.add_argument("--run-id", default=None, help="accepted for the runner; the folder carries it")
+    p.add_argument("--as-of", default=os.environ.get("SUBL_AS_OF") or None, help="default: the latest prepared folder")
+    p.add_argument("--run-id", default=os.environ.get("SUBL_RUN_ID") or None, help="accepted for the runner; the folder carries it")
     args, _ = p.parse_known_args(argv)
     return args
 

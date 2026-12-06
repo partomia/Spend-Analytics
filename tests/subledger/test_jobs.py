@@ -711,3 +711,16 @@ def test_sample_keeps_whole_customers(world):
     assert s["atm_location"] is world["atm_location"]
     again = spark_io.sample(world, frac)
     assert again["spend_event"].exceptAll(s["spend_event"]).count() == 0
+
+
+@pytest.mark.parametrize("job", ["feature_engineering", "train_models", "evaluate_models", "score_breaks"])
+def test_cai_jobs_take_the_pinned_run_from_the_environment(job, monkeypatch):
+    """A CAI job run takes no arguments: SUBL_AS_OF / SUBL_RUN_ID pin the run the chain reads."""
+    mod = _load(ROOT / "cai" / "subledger" / "jobs" / f"{job}.py")
+    monkeypatch.delenv("SUBL_AS_OF", raising=False)
+    monkeypatch.delenv("SUBL_RUN_ID", raising=False)
+    assert (mod.parse_args([]).as_of, mod.parse_args([]).run_id) == (None, None)
+    monkeypatch.setenv("SUBL_AS_OF", "2026-12-04")
+    monkeypatch.setenv("SUBL_RUN_ID", "subl-x")
+    assert (mod.parse_args([]).as_of, mod.parse_args([]).run_id) == ("2026-12-04", "subl-x")
+    assert mod.parse_args(["--as-of", "2026-12-01"]).as_of == "2026-12-01"

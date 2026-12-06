@@ -47,8 +47,8 @@ logger = logging.getLogger(__name__)
 
 def parse_args(argv=None) -> argparse.Namespace:
     p = argparse.ArgumentParser()
-    p.add_argument("--as-of", default=None)
-    p.add_argument("--run-id", default=None)
+    p.add_argument("--as-of", default=os.environ.get("SUBL_AS_OF") or None)
+    p.add_argument("--run-id", default=os.environ.get("SUBL_RUN_ID") or None)
     args, _ = p.parse_known_args(argv)
     return args
 
