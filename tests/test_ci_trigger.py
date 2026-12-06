@@ -1,7 +1,10 @@
 """GitHub -> CAI: the job definitions, the trigger against a fake CAI API v2, the
 sync-code job on a throwaway git repo, and the cai-pipeline workflow job."""
 
+import json
 import subprocess
+import urllib.error
+from datetime import datetime, timezone
 
 import pytest
 
@@ -64,6 +67,86 @@ def test_a_failed_job_stops_the_chain(capsys):
 def test_a_run_that_never_ends_times_out():
     api = FakeApi({"spend-sync-code": "ENGINE_RUNNING"})
     assert trig.run_job(api, "spend-sync-code", "id-0", {}, poll_s=0, deadline_s=0.05) == "timedout"
+
+
+class TimeoutApi(FakeApi):
+    """FakeApi whose first `timeouts` POSTs time out on read; with `creates`, each one has created
+    its run first, as CAI did on 2026-12-05. The run list carries the project's credentials in
+    each run's environment (a JSON string), as CAI returns it."""
+
+    def __init__(self, timeouts=1, creates=True, lookup_times_out=False):
+        super().__init__()
+        self.timeouts, self.creates, self.lookup_times_out = timeouts, creates, lookup_times_out
+        self.posts, self.runs = 0, {}
+
+    def __call__(self, method, path, body=None, params=None):
+        name = next((n for n, i in self.jobs.items() if f"/jobs/{i}/" in path), None)
+        if method == "POST":
+            self.posts += 1
+            if self.posts <= self.timeouts:
+                if self.creates:
+                    self._create(name, body["environment"], f"run-{name}-{self.posts}")
+                raise TimeoutError("The read operation timed out")
+            return self._create(name, body["environment"], f"run-{name}-{self.posts}")
+        if method == "GET" and path.endswith("/runs"):
+            if self.lookup_times_out:
+                raise urllib.error.URLError(TimeoutError("timed out"))
+            assert params == {"page_size": 20, "sort": "-created_at"}
+            old = {"id": "old", "created_at": "2026-01-01T00:00:00Z", "environment": "{}"}
+            return {"job_runs": list(self.runs.get(name, [])) + [old]}
+        return super().__call__(method, path, body, params)
+
+    def _create(self, name, env, run_id):
+        created = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        self.started.append((name, env))
+        self.runs.setdefault(name, []).insert(0, {"id": run_id, "created_at": created, "environment": json.dumps(
+            {**env, "SPEND_IMPALA_PASSWORD": "s3cret-value"})})
+        return {"id": run_id}
+
+
+def test_a_post_that_times_out_after_creating_the_run_is_followed_not_retried(capsys):
+    api = TimeoutApi(timeouts=1, creates=True)
+    env = {"EXPECTED_GIT_SHA": SHA[:12]}
+    assert trig.run_job(api, "spend-sync-code", "id-0", env, poll_s=0) == "succeeded"
+    assert api.posts == 1 and [r["id"] for r in api.runs["spend-sync-code"]] == ["run-spend-sync-code-1"]
+    out = capsys.readouterr().out
+    assert "created run run-spend-sync-code-1; following it" in out and "s3cret-value" not in out
+
+
+def test_a_post_that_times_out_without_a_run_is_retried():
+    api = TimeoutApi(timeouts=2, creates=False)
+    assert trig.run_job(api, "spend-sync-code", "id-0", {"EXPECTED_GIT_SHA": SHA[:12]}, poll_s=0) == "succeeded"
+    assert api.posts == 3 and len(api.started) == 1
+
+
+def test_a_run_from_an_older_attempt_or_other_environment_is_not_taken_for_the_new_one():
+    api = TimeoutApi(timeouts=1, creates=True)
+    api.runs["spend-sync-code"] = [{"id": "other-sha", "created_at": datetime.now(timezone.utc).isoformat(),
+                                    "environment": json.dumps({"EXPECTED_GIT_SHA": "feedface"})}]
+    run = trig.start_run(api, "spend-sync-code", "id-0", {"EXPECTED_GIT_SHA": SHA[:12]}, retry_s=0)
+    assert run["id"] == "run-spend-sync-code-1"
+    since = datetime.now(timezone.utc).timestamp() + trig.CLOCK_SKEW_S + 60
+    assert trig.created_run(api, "id-0", {"EXPECTED_GIT_SHA": SHA[:12]}, since) is None
+
+
+def test_the_retry_stops_rather_than_risk_a_second_run():
+    with pytest.raises(SystemExit, match="so did the lookup"):
+        trig.start_run(TimeoutApi(timeouts=1, lookup_times_out=True), "spend-sync-code", "id-0", {}, retry_s=0)
+    api = TimeoutApi(timeouts=9, creates=False)
+    with pytest.raises(SystemExit, match="timed out 3 times and created no run"):
+        trig.start_run(api, "spend-sync-code", "id-0", {}, retry_s=0)
+    assert api.posts == trig.START_ATTEMPTS
+
+
+def test_other_http_errors_are_not_retried():
+    def api(method, path, body=None, params=None):
+        raise urllib.error.HTTPError(path, 500, "server error", {}, None)
+    with pytest.raises(urllib.error.HTTPError):
+        trig.start_run(api, "spend-sync-code", "id-0", {}, retry_s=0)
+
+
+def test_the_read_timeout_is_raised_above_60_s():
+    assert trig.READ_TIMEOUT_S >= 180
 
 
 def test_missing_jobs_are_named():
