@@ -8,7 +8,8 @@ workbench.
   2. Starts them one at a time, each with its environment (github_env): sync-code
      to the pushed commit, then feature engineering and training into
      artifacts/github/, then evaluation as a dry run (the KPI gate; writes
-     nothing).
+     nothing). A start request that times out on read is retried only when
+     the job has no run it created (CAI often creates the run, then times out).
   3. Follows each run to the end; stops at the first job that does not succeed
      and fails the check, naming the KPI gate when that is what stopped it. The
      published run stays live either way; the nightly DAG is what publishes.
@@ -28,8 +29,10 @@ import os
 import ssl
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -38,6 +41,9 @@ from ci.cai_jobs import DEADLINE_MIN, GATE_JOB, GITHUB_CHAIN, MODEL, github_env,
 OK = {"succeeded"}
 BAD = {"failed", "stopped", "timedout", "killed"}
 POLL_S = 20
+READ_TIMEOUT_S = 180     # the POST that starts a run has taken over 60 s (2026-12-01, -04, -05)
+START_ATTEMPTS = 3
+CLOCK_SKEW_S = 120       # runner clock vs CAI's created_at, when looking for a run a timed-out POST made
 
 
 def status_of(run: dict) -> str:
@@ -55,9 +61,53 @@ class Api:
         url = self.base + path + (f"?{urllib.parse.urlencode(params)}" if params else "")
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(url, data=data, headers=self.headers, method=method)
-        with urllib.request.urlopen(req, timeout=60, context=self.ctx) as r:
+        with urllib.request.urlopen(req, timeout=READ_TIMEOUT_S, context=self.ctx) as r:
             text = r.read().decode()
         return json.loads(text) if text else {}
+
+
+def is_timeout(e: BaseException) -> bool:
+    return isinstance(e, TimeoutError) or (isinstance(e, urllib.error.URLError)
+                                           and isinstance(e.reason, TimeoutError))
+
+
+def created_run(api, job_id: str, env: dict, since: float) -> dict | None:
+    """The run of job_id created at or after `since` (epoch s, less the clock skew) whose environment
+    carries every override in env: what a POST that timed out on read may have started anyway.
+    The run's environment also holds the project's credentials, so it is compared, never printed."""
+    runs = api("GET", f"/jobs/{job_id}/runs", params={"page_size": 20, "sort": "-created_at"}).get("job_runs", [])
+    for run in runs:
+        created = datetime.fromisoformat(run.get("created_at", "").replace("Z", "+00:00")).timestamp()
+        run_env = run.get("environment") or {}
+        run_env = json.loads(run_env) if isinstance(run_env, str) else run_env
+        if created >= since - CLOCK_SKEW_S and all(run_env.get(k) == v for k, v in env.items()):
+            return run
+    return None
+
+
+def start_run(api, name: str, job_id: str, env: dict, attempts: int = START_ATTEMPTS,
+              retry_s: float = POLL_S) -> dict:
+    """POST a run, retried on a timeout only after checking that the timed-out POST created none."""
+    since = time.time()
+    for attempt in range(1, attempts + 1):
+        try:
+            return api("POST", f"/jobs/{job_id}/runs", body={"environment": env})
+        except (TimeoutError, urllib.error.URLError) as e:
+            if not is_timeout(e):
+                raise
+            print(f"{name}: starting the run timed out (attempt {attempt} of {attempts})", flush=True)
+        time.sleep(retry_s)
+        try:
+            run = created_run(api, job_id, env, since)
+        except (TimeoutError, urllib.error.URLError) as e:
+            if not is_timeout(e):
+                raise
+            raise SystemExit(f"::error::{name}: starting the run timed out and so did the lookup for it; "
+                             f"not retrying, which could start a second run") from e
+        if run:
+            print(f"{name}: the timed-out request created run {run['id']}; following it", flush=True)
+            return run
+    raise SystemExit(f"::error::{name}: starting the run timed out {attempts} times and created no run")
 
 
 def job_ids(api) -> dict:
@@ -71,7 +121,7 @@ def job_ids(api) -> dict:
 
 def run_job(api, name: str, job_id: str, env: dict, poll_s: float = POLL_S,
             deadline_s: float = DEADLINE_MIN * 60) -> str:
-    run = api("POST", f"/jobs/{job_id}/runs", body={"environment": env})
+    run = start_run(api, name, job_id, env, retry_s=poll_s)
     print(f"{name}: started run {run['id']} with environment {env}", flush=True)
     t_end, last = time.time() + deadline_s, None
     while time.time() < t_end:
