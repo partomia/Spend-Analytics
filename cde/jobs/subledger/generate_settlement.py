@@ -15,6 +15,10 @@ A line depends only on its item and the keyed draws, and a file's lines all come
 on or before its settle_date, so adding days changes no earlier line (R17). stl_line_id is an
 opaque hash, so a truth row can name a line that has not settled yet.
 
+Incremental (Phase 4c, subledger/incremental.py): --mode auto (default) or incremental recomputes
+only the items dated within settlement_window_days() before the tables' high-water mark and
+replaces the rows dated after it (WINDOW names each table's date); --mode full rebuilds it all.
+
 Reads:   the pinned Spend sources, <prefix>_subl_ref.{card_account, onus_vpa_account},
          <prefix>_subl_bronze.generated_leg (generate_legs' leg types)
 Writes:  <prefix>_subl_bronze.{stl_npci_upi, stl_card_network, stl_atm_switch, stl_bbps,
@@ -22,7 +26,7 @@ Writes:  <prefix>_subl_bronze.{stl_npci_upi, stl_card_network, stl_atm_switch, s
          <prefix>_subl_silver.settlement_line, <prefix>_subl_ref.break_truth
 
 Usage:
-  spark-submit generate_settlement.py [--as-of YYYY-MM-DD] [--run-id ID]
+  spark-submit generate_settlement.py [--as-of YYYY-MM-DD] [--run-id ID] [--mode auto|full|incremental]
 """
 
 from __future__ import annotations
@@ -41,7 +45,7 @@ if str(ROOT) not in sys.path:
 from pyspark.sql import DataFrame, SparkSession, Window  # noqa: E402
 from pyspark.sql import functions as F  # noqa: E402
 
-from subledger import config, keyed, posting, recon, sources, spark_io  # noqa: E402
+from subledger import config, incremental, keyed, posting, recon, sources, spark_io  # noqa: E402
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -52,6 +56,8 @@ FILES = {"npci_upi": "stl_npci_upi", "card_network": "stl_card_network", "atm_sw
 # what run_subl_local.py verify compares by date (the truth table is named only here and in evaluation)
 VERIFY_TABLES = {**{t: "settle_date" for t in FILES.values()}, "settlement_line": "settle_date",
                  "break_truth": "known_on"}
+# every table the job writes -> the date an incremental run replaces it after
+WINDOW = {**VERIFY_TABLES, "generated_leg": "value_date"}
 # the primary break of an item: fixed ranges of one keyed uniform, in this order (Decision 37)
 BREAKS = [("REVERSAL", "reversal_rate"), ("CHARGEBACK", "chargeback_rate"), ("TIMING", "timing_rate"),
           ("MISSING_IN_SETTLEMENT", "missing_in_settlement_rate"), ("DUPLICATE", "duplicate_rate"),
@@ -64,6 +70,8 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--as-of", default=None, help="default: the as_of of --run-id, else the last txn_date")
     p.add_argument("--run-id", default=None)
     p.add_argument("--db-prefix", default=None, help="Spend's database prefix (default: config/subledger.yaml)")
+    p.add_argument("--mode", default="auto", choices=incremental.MODES,
+                   help="auto: incremental unless config incremental says full (default)")
     args, _ = p.parse_known_args(argv)
     return args
 
@@ -158,9 +166,14 @@ def _line(df: DataFrame, seed: int, kind, **cols) -> DataFrame:
 
 
 def build(spark: SparkSession, src: dict[str, DataFrame], as_of: date, run_id: str, card_account: DataFrame,
-          onus_vpa_account: DataFrame, legs: DataFrame) -> dict[str, DataFrame]:
+          onus_vpa_account: DataFrame, legs: DataFrame, since: date | None = None) -> dict[str, DataFrame]:
+    """since (incremental): only the rows dated after it, from the items of the lookback window."""
     s = config.settings()
     st, seed = s["settlement"], int(s["generator"]["seed"])
+    if since is not None:
+        start = F.lit(incremental.window_start(since, incremental.settlement_window_days()))
+        src = {**src, "spend_event": src["spend_event"].where(F.col("txn_date") >= start)}
+        legs = legs.where(F.col("value_date") >= start)
     it = assign_breaks(items(spark, src, as_of, card_account, onus_vpa_account, legs)).cache()
     bt = F.col("break_type")
 
@@ -261,6 +274,8 @@ def build(spark: SparkSession, src: dict[str, DataFrame], as_of: date, run_id: s
     frames = {"settlement_line": settlement_line, **_files(settlement_line, lines, as_of)}
     frames["generated_leg"] = _legs(rev, cb, as_of, run_id)
     frames["break_truth"] = _truth(it, lines, rev, cb, combined_items, split_items, as_of, run_id)
+    if since is not None:
+        frames = {k: df.where(F.col(WINDOW[k]) > F.lit(since)) for k, df in frames.items()}
     return frames
 
 
@@ -398,15 +413,28 @@ def _truth(it: DataFrame, lines: DataFrame, rev: DataFrame, cb: DataFrame, combi
             .withColumn("run_id", F.lit(run_id)))
 
 
-def run(spark: SparkSession, as_of: date | None, run_id: str | None) -> dict:
+def high_water_marks(spark: SparkSession) -> dict:
+    own = F.col("leg_type").isin(*recon.SETTLEMENT_LEG_TYPES)
+    return {k: incremental.high_water(spark, k, col, own if k == "generated_leg" else None)
+            for k, col in WINDOW.items()}
+
+
+def run(spark: SparkSession, as_of: date | None, run_id: str | None, mode: str = "auto") -> dict:
     as_of, run_id = spark_io.resolve_run(spark, as_of, run_id)
+    mode, since, reason = incremental.resolve(spark, mode, as_of, high_water_marks(spark))
     src = spark_io.read_sources(spark, spark_io.read_pins(spark, run_id))
     t = config.table
     frames = build(spark, src, as_of, run_id, spark.table(t("card_account")), spark.table(t("onus_vpa_account")),
-                   spark.table(t("generated_leg")))
-    spark_io.write_table(spark, frames.pop("generated_leg"), "generated_leg", delete_scope=recon.owned_legs("settlement"))
-    for name, df in frames.items():
-        spark_io.write_table(spark, df, name)
+                   spark.table(t("generated_leg")), since=since)
+    if since is None:
+        spark_io.write_table(spark, frames.pop("generated_leg"), "generated_leg",
+                             delete_scope=recon.owned_legs("settlement"))
+        for name, df in frames.items():
+            spark_io.write_table(spark, df, name)
+    else:
+        for name, df in frames.items():
+            incremental.write_window(spark, df, name, WINDOW[name], since,
+                                     recon.owned_legs("settlement") if name == "generated_leg" else None)
     sl = spark.table(t("settlement_line"))
     sl.groupBy("stl_file", "record_type").agg(F.count("*").alias("lines"), F.sum("amount").alias("amount")).orderBy(
         "stl_file", "record_type").show(40, truncate=False)
@@ -414,9 +442,9 @@ def run(spark: SparkSession, as_of: date | None, run_id: str | None) -> dict:
     by_type = {r[0]: r[1] for r in truth.groupBy("break_type").count().collect()}
     legs = {r[0]: r[1] for r in spark.table(t("generated_leg")).where(
         F.col("leg_type").isin(*recon.SETTLEMENT_LEG_TYPES)).groupBy("leg_type").count().collect()}
-    logger.info("run %s as of %s: %d settlement lines, breaks %s, legs %s", run_id, as_of, sl.count(),
-                dict(sorted(by_type.items())), legs)
-    return {"run_id": run_id, "as_of": as_of, "breaks": by_type, "legs": legs}
+    logger.info("run %s as of %s (%s, %s): %d settlement lines, breaks %s, legs %s", run_id, as_of, mode, reason,
+                sl.count(), dict(sorted(by_type.items())), legs)
+    return {"run_id": run_id, "as_of": as_of, "mode": mode, "since": since, "breaks": by_type, "legs": legs}
 
 
 def main(argv=None, spark: SparkSession | None = None) -> dict:
@@ -425,7 +453,7 @@ def main(argv=None, spark: SparkSession | None = None) -> dict:
     own = spark is None
     spark = spark or SparkSession.builder.appName("subl-generate-settlement").getOrCreate()
     try:
-        return run(spark, date.fromisoformat(args.as_of) if args.as_of else None, args.run_id)
+        return run(spark, date.fromisoformat(args.as_of) if args.as_of else None, args.run_id, args.mode)
     finally:
         if own:
             spark.stop()

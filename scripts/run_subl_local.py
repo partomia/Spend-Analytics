@@ -9,6 +9,7 @@ written) and write only <prefix>_subl_*.
   python scripts/run_subl_local.py dq
   python scripts/run_subl_local.py verify --smoke --as-of 2026-09-25 --prefix-as-of 2026-06-29   # after each fix
   python scripts/run_subl_local.py verify --full --as-of 2026-09-25 --prefix-as-of 2026-06-29    # before a commit
+  python scripts/run_subl_local.py verify-incremental --smoke --as-of 2026-09-25 --prefix-as-of 2026-09-24
 
 R35: the laptop runs unit tests and smoke runs. --sample (default 0.10) keeps a keyed share of
 Spend's customers (sha256(seed, cif)) with their accounts, events, cards and ATM transactions,
@@ -171,9 +172,41 @@ def verify(spark, as_of: str, prefix_as_of: str) -> bool:
     return ok
 
 
+def verify_incremental(spark, as_of: str, prefix_as_of: str) -> bool:
+    """Phase 4c: settlement in full as of --prefix-as-of, then incremental as of --as-of, gives the
+    same rows (run ids aside) as a full rebuild as of --as-of."""
+    stl = load_job("generate_settlement.py")
+    legs = load_job("generate_legs.py")
+    tables = [*stl.WINDOW]
+
+    def settle(d: str, mode: str) -> dict:
+        run_id = legs.main(["--as-of", d], spark=spark)["run_id"]
+        spark.catalog.clearCache()
+        out = stl.main(["--run-id", run_id, "--mode", mode], spark=spark)
+        spark.catalog.clearCache()
+        print(f"settlement as of {d}: {out['mode']} (since {out['since']})", flush=True)
+        return out
+
+    print(f"\n--- verify-incremental: full as of {prefix_as_of}, incremental then full as of {as_of}", flush=True)
+    settle(prefix_as_of, "full")
+    inc = settle(as_of, "incremental")
+    snap_i = _snapshots(spark, tables)
+    settle(as_of, "full")
+    snap_f = _snapshots(spark, tables)
+    ok = inc["mode"] == "incremental"
+    for t in tables:
+        a, b = _diff(spark, t, snap_i[t], snap_f[t])
+        same = a == 0 and b == 0
+        print(f"{'PASS' if same else 'FAIL'}  {t}: incremental as of {as_of} = full rebuild: {a} rows only in the "
+              f"incremental, {b} only in the full{'' if snap_i[t] != snap_f[t] else ' (no new snapshot)'}", flush=True)
+        ok &= same
+    return ok
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("stages", nargs="+", choices=["legs", *STAGE_JOBS, *CAI_STAGES, "dq", "checks", "evaluate", "verify"])
+    p.add_argument("stages", nargs="+", choices=["legs", *STAGE_JOBS, *CAI_STAGES, "dq", "checks", "evaluate", "verify",
+                                                 "verify-incremental"])
     p.add_argument("--as-of", default=None)
     p.add_argument("--prefix-as-of", default=None, help="verify: the earlier as_of")
     p.add_argument("--run-id", default=None, help="settlement .. evaluate: the generate_legs run (default: latest)")
@@ -186,9 +219,10 @@ def main() -> None:
     mode.add_argument("--smoke", action="store_true", help="verify on the --sample (minutes; after each fix)")
     mode.add_argument("--full", action="store_true", help="verify on the full book (once before a commit)")
     args = p.parse_args()
-    if "verify" in args.stages and not (args.as_of and args.prefix_as_of):
+    verifying = {"verify", "verify-incremental"} & set(args.stages)
+    if verifying and not (args.as_of and args.prefix_as_of):
         sys.exit("verify needs --as-of and --prefix-as-of")
-    if "verify" in args.stages and not (args.smoke or args.full):
+    if verifying and not (args.smoke or args.full):
         sys.exit("verify needs --smoke (the sample) or --full (the full book)")
     if not 0 < args.sample <= 1:
         sys.exit("--sample must be in (0, 1]")
@@ -225,6 +259,8 @@ def main() -> None:
                 ok &= run_evaluate(spark, args.as_of, run_id)
             elif stage == "verify":
                 ok &= verify(spark, args.as_of, args.prefix_as_of)
+            elif stage == "verify-incremental":
+                ok &= verify_incremental(spark, args.as_of, args.prefix_as_of)
             print(f"--- {stage} took {time.time() - started:.0f}s", flush=True)
     finally:
         spark.stop()

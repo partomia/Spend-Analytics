@@ -46,6 +46,20 @@ def _tblproperties(table: str) -> str:
             + ", ".join(f"'write.{op}.mode'='{mode}'" for op in ("merge", "update", "delete")) + ")")
 
 
+def sync_columns(spark: SparkSession, target: str, table: str) -> None:
+    """Bring an existing table's columns to schema.py's."""
+    have = set(spark.table(target).columns)
+    added = [(c, t) for c, t in schema.TABLES[table] if c not in have]
+    if added:   # additive schema change: new columns, NULL in existing rows
+        spark.sql(f"ALTER TABLE {target} ADD COLUMNS ("
+                  + ", ".join(f"{c} {schema.SPARK_TYPE[t]}" for c, t in added) + ")")
+        logger.info("added columns %s to %s", [c for c, _ in added], target)
+    gone = sorted(have - {c for c, _ in schema.TABLES[table]})
+    if gone:    # a column schema.py no longer has: dropped, so no row keeps its old values
+        spark.sql(f"ALTER TABLE {target} DROP COLUMNS ({', '.join(gone)})")
+        logger.info("dropped columns %s from %s", gone, target)
+
+
 def write_table(spark: SparkSession, df: DataFrame, table: str, delete_missing: bool = True,
                 delete_scope: str | None = None) -> None:
     """delete_scope: a predicate on the target row (alias t) limiting which rows the run owns and
@@ -56,16 +70,7 @@ def write_table(spark: SparkSession, df: DataFrame, table: str, delete_missing: 
     conform(df, table).createOrReplaceTempView(view)
     keys = schema.MERGE_KEYS[table]
     if spark.catalog.tableExists(target):
-        have = set(spark.table(target).columns)
-        added = [(c, t) for c, t in schema.TABLES[table] if c not in have]
-        if added:   # additive schema change: new columns, NULL in existing rows
-            spark.sql(f"ALTER TABLE {target} ADD COLUMNS ("
-                      + ", ".join(f"{c} {schema.SPARK_TYPE[t]}" for c, t in added) + ")")
-            logger.info("added columns %s to %s", [c for c, _ in added], target)
-        gone = sorted(have - {c for c, _ in schema.TABLES[table]})
-        if gone:    # a column schema.py no longer has: dropped, so no row keeps its old values
-            spark.sql(f"ALTER TABLE {target} DROP COLUMNS ({', '.join(gone)})")
-            logger.info("dropped columns %s from %s", gone, target)
+        sync_columns(spark, target, table)
         every = [c for c, _ in schema.TABLES[table]]
         cols = [c for c in every if c not in keys and c not in RUN_COLUMNS]
         on = " AND ".join(f"t.{c} <=> s.{c}" for c in keys)   # trial_balance_daily keys can be NULL

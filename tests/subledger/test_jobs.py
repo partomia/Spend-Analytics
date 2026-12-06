@@ -325,6 +325,31 @@ def test_an_earlier_as_of_gives_the_same_earlier_rows(spark, jobs, world, run_fu
         assert early_frames[t].count() and rows(early_frames[t], col) == rows(frames[t], col, EARLIER), t
 
 
+@pytest.mark.parametrize("days_back", [1, 25])
+def test_incremental_settlement_gives_the_full_builds_new_rows(spark, jobs, world, run_full, days_back):
+    """Phase 4c: from the lookback window only, the rows dated after since are the full build's
+    (25 days back puts chargebacks and their recovery lines across the window's start)."""
+    stl = jobs[1]
+    frames, _, _ = run_full
+    since = AS_OF - timedelta(days=days_back)
+    inc = stl.build(spark, world, AS_OF, f"t-{AS_OF}", frames["card_account"], frames["onus_vpa_account"],
+                    frames["generated_leg"], since=since)
+    full = {**frames, "generated_leg": frames["generated_leg"].where(
+        F.col("leg_type").isin(*recon.SETTLEMENT_LEG_TYPES))}
+
+    def rows(df, col):
+        cols = sorted(c for c in df.columns if c != "run_id")
+        return sorted(map(tuple, df.where(F.col(col) > F.lit(since)).select(*cols).collect()), key=str)
+
+    assert set(inc) == set(stl.WINDOW)
+    for t, col in stl.WINDOW.items():
+        assert inc[t].where(F.col(col) <= F.lit(since)).count() == 0, t
+        assert rows(inc[t], col) == rows(full[t], col), t
+    assert rows(inc["settlement_line"], "settle_date"), "no new lines: the test proves nothing"
+    if days_back == 25:
+        assert inc["generated_leg"].where(F.col("leg_type").startswith("CHARGEBACK")).count()
+
+
 def test_settlement_files_and_breaks(run_full):
     frames, lines, _ = run_full
     truth, sl = frames["break_truth"], frames["settlement_line"]

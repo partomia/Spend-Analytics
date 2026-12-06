@@ -55,6 +55,13 @@ def test_every_run_repeats_the_db_prefix_and_the_as_of():
     assert '"--pipeline-run", "{{ run_id }}"' in DAG
 
 
+def test_only_settlement_takes_the_incremental_mode():
+    """Phase 4c: the other jobs parse their own arguments and do not know --mode."""
+    assert re.findall(r'stage\("(\w+)", "[\w-]+", "--mode", MODE\)', DAG) == ["generate_settlement"]
+    assert DAG.count('"--mode"') == 1
+    assert "MODE = \"{{ params.mode or 'auto' }}\"" in DAG and 'params={"as_of": "", "mode": ""}' in DAG
+
+
 def test_schedule_window_and_paused_registration():
     assert 'DAILY = "0 1 * * *"' in DAG and 'dag_id="subledger_pipeline"' in DAG
     assert "is_paused_upon_creation=True" in DAG and "catchup=False" in DAG and "max_active_runs=1" in DAG

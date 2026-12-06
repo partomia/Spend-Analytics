@@ -166,6 +166,14 @@ settlement:
   mismatch_partial_max: 0.9
   split_lines_max: 3                # a one-to-many item splits into 2 .. this lines
 
+# Incremental writes (Phase 4c, docs/SUBLEDGER_SIZING.md): with --mode auto (the default), a stage
+# that supports it recomputes only a lookback window and rewrites the rows dated after its tables'
+# high-water mark. Auto runs in full when this is off, on the full-rebuild weekday of the as_of,
+# when a table is missing or ahead of the as_of, or when the previous run's generator.version differs.
+incremental:
+  enabled: true
+  full_rebuild_weekday: Sunday      # of the as_of (the DAG run two days later rebuilds in full)
+
 # Injected break rates (ground truth in subl_ref.break_truth, read by evaluation only)
 breaks:
   timing_rate: 0.015

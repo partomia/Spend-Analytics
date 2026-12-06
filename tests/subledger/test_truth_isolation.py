@@ -22,6 +22,7 @@ READERS = {
     "cde/jobs/subledger/generate_legs.py",           # writes anomaly_truth
     "cde/jobs/subledger/generate_ops_actions.py",    # writes ops_resolution from break_truth (R19)
     "cai/subledger/jobs/evaluate_models.py",
+    "scripts/subl_r2_oos.py",                        # R41 out-of-sample check: scores R2 against break_truth
 }
 SUBLEDGER_TREES = ("subledger/", "cde/jobs/subledger/", "cai/subledger/", "app/subledger/")
 FEATURE_PARTS = ("feature", "train", "model", "scor", "predict", "match", "recon", "anomal", "forecast", "triage")

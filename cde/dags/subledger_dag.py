@@ -22,6 +22,10 @@ Scheduled daily at 01:00 UTC (06:30 IST, R39): after Collections (00:30, ~21 min
 A scheduled run's as_of is the interval end - 2 days: the run at 01:00 on D+2 processes D, which
 Spend's 21:00 run on D+1 built. Manual trigger (Trigger DAG w/ config): {"as_of": "2026-12-02"};
 empty = two days ago.
+
+Incremental writes (Phase 4c): generate_settlement runs --mode auto, incremental unless config
+incremental (config/subledger.yaml) says full: switched off, or the as_of's full_rebuild_weekday
+(Sunday), a first run or a new generator.version. {"mode": "full"} forces a full rebuild.
 """
 
 from datetime import date, datetime, time, timedelta, timezone
@@ -38,6 +42,7 @@ SPEND_LOGICAL_HOUR = 21                         # spend_dag.py DAILY
 AS_OF = ("{{ params.as_of or ((data_interval_end - macros.timedelta(days=2)).strftime('%Y-%m-%d') "
          "if dag_run.run_type == 'scheduled' else (macros.datetime.utcnow() - macros.timedelta(days=2))"
          ".strftime('%Y-%m-%d')) }}")
+MODE = "{{ params.mode or 'auto' }}"            # incremental stages only (generate_settlement)
 DAILY = "0 1 * * *"
 STAGE_TIMEOUT = timedelta(minutes=60)           # settlement, the slowest, ~23 min plus queueing
 SENSOR_TIMEOUT = timedelta(hours=2)             # Spend's dq_silver normally ends ~21:17 UTC
@@ -80,7 +85,7 @@ with DAG(
     # stages MERGE into the same tables: two runs at once would collide
     max_active_runs=1,
     dagrun_timeout=DAGRUN_TIMEOUT,
-    params={"as_of": ""},
+    params={"as_of": "", "mode": ""},
     tags=["subledger", "iceberg", "great-expectations", "reconciliation"],
 ) as dag:
 
@@ -110,7 +115,7 @@ with DAG(
     pins = stage("check_pins", "check-pins")
     pins.retries = 0
     legs = stage("generate_legs", "generate-legs")
-    settlement = stage("generate_settlement", "generate-settlement")
+    settlement = stage("generate_settlement", "generate-settlement", "--mode", MODE)
     ops = stage("generate_ops_actions", "generate-ops-actions")
     journal = stage("build_journal", "build-journal")
     balances = stage("build_balances", "build-balances")
