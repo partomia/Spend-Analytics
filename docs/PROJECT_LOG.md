@@ -1800,3 +1800,44 @@ Cluster work 05:26-06:40 UTC, scope project only.
   Sunday. The first one is the run on Sunday 2026-12-13 01:00 UTC (as_of 2026-12-11).
 - Next: the other stages of the design (legs, ops, journal, balances / gl, recon) one at a time,
   each proven the same way; R41 out-of-sample nights 2 and 3.
+
+## 2026-12-06: Sub-ledger Phase 5b steps 1-2 (CAI project rsingh-subledger), branch `feature/subledger`
+
+- Step 1: `ci/setup_cai.py --profile spend|subledger`, per-project config in `ci/cai_profiles.py`.
+  The spend plan is unchanged (a test pins the old hard-coded values; the live dry run is
+  byte-identical to the pre-profile script). subledger: project rsingh-subledger
+  (gi8v-5se0-5rv5-j6ds) on feature/subledger, jobs subl-sync-code, then subl-feature-engineering
+  -> subl-model-training -> subl-model-evaluation -> subl-register-champion through CAI job
+  dependencies, the Spark 3.5.4 add-on (spark354-26.1-h2) on the Spark jobs, model
+  subledger-scorer (step 3), no application. Its own API v2 key (R37, comment "rsingh-subledger
+  (R37)", in .env as SUBL_CAI_API_KEY); Impala as the same workload user (SUBL_IMPALA_*).
+- On CAI the jobs read the Iceberg tables through the Hive metastore (`subledger/cai_spark.py`)
+  and write their log to `artifacts/subledger/logs/` in the project (the console log is not
+  readable with an API v2 key). A job run takes no arguments: SUBL_AS_OF / SUBL_RUN_ID in the
+  project environment pin the run (2026-12-04, subl-20261204-529cc1df).
+- Registration: the CAI Registry registers only runs of CAI's own experiment tracking, so
+  `subl-register-champion` copies the gated champion from the in-project file store into a run
+  of the CAI experiment `subledger` and registers it as `subledger-match` (cmlapi
+  create_registered_model, as spend/registry.py does).
+- A CAI job PATCH replaces the runtime add-ons: a resize dropped the Spark add-on once (that run
+  was stopped while scheduling); setup_cai now sends the add-ons with a resize.
+- Feature engineering, first run on the cluster book (08:08, 2 vCPU / 16 GB driver, 8 executors of
+  2 vCPU / 8 GB): failed after 19.9 min, one executor OOMKilled, no outputs written. Fix attempt 1:
+  executors 12 GB + 2 GB overhead, 800 shuffle partitions, driver JVM 12 GB in a 24 GB engine.
+- For the platform admin: engines stuck in ENGINE_SCHEDULING with the user quota almost empty.
+  subl-sync-code run bx60uqv6wiq8ug92 created 08:33:00 UTC, still scheduling at 08:53 (20.1 min),
+  stopped at 09:04. Usage meanwhile 4 vCPU / 16 GB of 100 vCPU / 500 GiB (about 4%: the Spend app
+  and the run). Today's other runs scheduled in 0.2-0.3 min (07:48, 08:07, 08:08, 08:29, 08:31);
+  the next one (09:04:32) in 0.5 min.
+
+### Design debt (Phase 5b): the sub-ledger CAI jobs collect onto the driver
+
+- Feature engineering collects every candidate pair onto the driver (`toPandas` of all pairs and
+  breaks into one parquet file): ~0.47M pairs locally, ~5M at the cluster's 11x, and it grows
+  with the book. It does not scale.
+- Training should read only the labelled pairs (the ops_resolution label) in the training
+  windows, not every pair.
+- Scoring should run per partition (mapInPandas or similar) with the champion broadcast, writing
+  back to gold, with nothing collected to the driver.
+- Rule for today: if feature engineering fix attempt 1 fails with memory errors again, attempt 2
+  is this redesign, not more memory.
