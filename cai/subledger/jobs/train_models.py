@@ -15,7 +15,8 @@ No answer key here: the labels are the team's.
 
 Writes:  artifacts/subledger/model/<as_of>/{model.pkl, scored.parquet, triage.parquet, train.json}
 
-Local only for now (scripts/run_subl_local.py train); not deployed to CAI.
+CAI job subl-model-training (ci/cai_profiles.py, after feature engineering), or locally:
+scripts/run_subl_local.py train.
 """
 
 from __future__ import annotations

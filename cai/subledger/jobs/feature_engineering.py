@@ -11,7 +11,8 @@ Reads:   <prefix>_subl_silver.{journal_line, settlement_line},
          <prefix>_subl_gold.{recon_match_exact, recon_match, ops_resolution}
 Writes:  artifacts/subledger/model/<as_of>/{pairs, breaks}.parquet, features.json
 
-Local only for now (scripts/run_subl_local.py features); not deployed to CAI.
+CAI job subl-feature-engineering (ci/cai_profiles.py, Spark add-on), or locally:
+scripts/run_subl_local.py features.
 """
 
 from __future__ import annotations
@@ -38,7 +39,7 @@ if str(ROOT) not in sys.path:
 
 from pyspark.sql import SparkSession  # noqa: E402
 
-from subledger import features, labels, match_model, spark_io  # noqa: E402
+from subledger import cai_spark, features, labels, match_model, spark_io  # noqa: E402
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -73,7 +74,7 @@ def run(spark: SparkSession, as_of: date | None, run_id: str | None) -> dict:
 def main(argv=None, spark: SparkSession | None = None) -> dict:
     args = parse_args(argv)
     own = spark is None
-    spark = spark or SparkSession.builder.appName("subl-feature-engineering").getOrCreate()
+    spark = spark or cai_spark.session("subl-feature-engineering")
     try:
         return run(spark, date.fromisoformat(args.as_of) if args.as_of else None, args.run_id)
     finally:

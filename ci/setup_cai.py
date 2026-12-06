@@ -1,23 +1,29 @@
 #!/usr/bin/env python3
 """
 One-off CAI setup over the API v2, from a laptop or a CAI session. Idempotent:
-each step finds by name first and only creates what is missing.
+each step finds by name first and only creates what is missing. --profile picks the
+project (ci/cai_profiles.py): spend (default, rsingh-spend-analytics) or subledger
+(rsingh-subledger).
 
-  1. Project CAI_PROJECT_NAME from this GitHub repo, if absent; waits for the clone.
-  2. Project environment variables: HF_HOME, SPEND_IMPALA_USER and
-     SPEND_IMPALA_PASSWORD (from the caller's environment, never printed).
-  3. The jobs in ci/cai_jobs.py (script, vCPU, memory, runtime, manual schedule, no
-     arguments, no dependencies); an existing job is resized to match.
-  4. Model spend-scorer (authentication on), built and deployed once; its URL and
-     access key become SPEND_ENDPOINT_URL / _ACCESS_KEY in the project environment,
-     with SPEND_ENDPOINT_API_KEY (a Model API key) when the caller sets it.
-  5. Application Spend Insights Console, once SPEND_ENDPOINT_API_KEY is set.
+  1. The profile's project from this GitHub repo, if absent; waits for the clone.
+  2. Project environment variables: the profile's (HF_HOME; GIT_BRANCH for the sub-ledger)
+     and its Impala user and password (SPEND_IMPALA_* / SUBL_IMPALA_*, from the caller's
+     environment, never printed).
+  3. The profile's jobs (script, vCPU, memory, runtime, runtime add-ons, no arguments); a job
+     with a parent runs after it (a CAI job dependency), the others are manual; an existing
+     job is resized to match.
+  4. The profile's model (authentication on), built and deployed once; its URL and access key
+     become <PREFIX>_URL / _ACCESS_KEY in the project environment, with <PREFIX>_API_KEY (a
+     Model API key) when the caller sets it (SPEND_ENDPOINT_* / SUBL_ENDPOINT_*).
+  5. The profile's application (Spend Insights Console; none for the sub-ledger yet), once
+     <PREFIX>_API_KEY is set.
 
 Prints the project and job IDs for the Airflow Variables. Standard library only.
 
   set -a; source .env; set +a
   python ci/setup_cai.py              # SPEND_CAI_HOST, SPEND_CAI_API_KEY, SPEND_IMPALA_*
   python ci/setup_cai.py --dry-run    # what would be created
+  python ci/setup_cai.py --profile subledger --dry-run   # SUBL_CAI_API_KEY, SUBL_IMPALA_*
 """
 from __future__ import annotations
 
@@ -29,15 +35,16 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ci.cai_jobs import JOBS, MODEL, RUNTIME, model_build_body  # noqa: E402
+from ci.cai_jobs import RUNTIME  # noqa: E402
+from ci.cai_profiles import PROFILES, SPEND, Profile  # noqa: E402
 from ci.trigger_cai_pipeline import Api  # noqa: E402
 
-CAI_PROJECT_NAME = "rsingh-spend-analytics"
-GIT_URL = "https://github.com/partomia/Spend-Analytics"
-PROJECT_ENV_FROM_CALLER = ("SPEND_IMPALA_USER", "SPEND_IMPALA_PASSWORD")
-PROJECT_ENV = {"HF_HOME": "/home/cdsw/.hf_cache"}
-APP = {"name": "Spend Insights Console", "subdomain": "rsingh-spend-insights", "script": "app/run.py",
-       "cpu": 2, "memory": 4, "description": "Streamlit console over the published spend run"}
+# the spend profile's values under their old names
+CAI_PROJECT_NAME = SPEND.name
+GIT_URL = SPEND.git_url
+PROJECT_ENV_FROM_CALLER = SPEND.env_from_caller
+PROJECT_ENV = SPEND.project_env
+APP = SPEND.app
 
 
 class Workbench(Api):
@@ -53,19 +60,18 @@ def find_project(wb: Workbench, name: str) -> dict | None:
     return next((p for p in found.get("projects", []) if p["name"] == name), None)
 
 
-def ensure_project(wb: Workbench, dry_run: bool) -> dict | None:
-    project = find_project(wb, CAI_PROJECT_NAME)
+def ensure_project(wb: Workbench, dry_run: bool, profile: Profile = SPEND) -> dict | None:
+    project = find_project(wb, profile.name)
     if project:
-        print(f"project {CAI_PROJECT_NAME}: exists ({project['id']})")
+        print(f"project {profile.name}: exists ({project['id']})")
         return project
     if dry_run:
-        print(f"project {CAI_PROJECT_NAME}: would create from {GIT_URL}")
+        print(f"project {profile.name}: would create from {profile.git_url}")
         return None
     project = wb("POST", "/projects", body={
-        "name": CAI_PROJECT_NAME, "template": "git", "git_url": GIT_URL, "visibility": "private",
-        "default_project_engine_type": "ml_runtime",
-        "description": "Spend Analytics: categorise, personas, forecast, signals (github.com/partomia/Spend-Analytics)"})
-    print(f"project {CAI_PROJECT_NAME}: created ({project['id']}), cloning", end="", flush=True)
+        "name": profile.name, "template": "git", "git_url": profile.git_url, "visibility": "private",
+        "default_project_engine_type": "ml_runtime", "description": profile.description})
+    print(f"project {profile.name}: created ({project['id']}), cloning", end="", flush=True)
     for _ in range(60):
         status = str(wb("GET", f"/projects/{project['id']}").get("creation_status", "")).lower()
         if status in ("success", "succeeded", ""):
@@ -78,12 +84,13 @@ def ensure_project(wb: Workbench, dry_run: bool) -> dict | None:
     return project
 
 
-def ensure_env(wb: Workbench, project: dict, dry_run: bool, extra: dict | None = None) -> None:
-    missing = [k for k in PROJECT_ENV_FROM_CALLER if not os.environ.get(k)]
+def ensure_env(wb: Workbench, project: dict, dry_run: bool, extra: dict | None = None,
+               profile: Profile = SPEND) -> None:
+    missing = [k for k in profile.env_from_caller if not os.environ.get(k)]
     if missing:
         raise SystemExit(f"set {missing} in the environment (source .env) first")
     current = json.loads(wb("GET", f"/projects/{project['id']}").get("environment") or "{}")
-    wanted = {**PROJECT_ENV, **{k: os.environ[k] for k in PROJECT_ENV_FROM_CALLER}, **(extra or {})}
+    wanted = {**profile.project_env, **{k: os.environ[k] for k in profile.env_from_caller}, **(extra or {})}
     changed = sorted(k for k, v in wanted.items() if current.get(k) != v)
     if not changed:
         print("project environment: up to date")
@@ -95,11 +102,23 @@ def ensure_env(wb: Workbench, project: dict, dry_run: bool, extra: dict | None =
     print(f"project environment: set {changed}")
 
 
-def ensure_jobs(wb: Workbench, project: dict, dry_run: bool) -> dict:
+def _job_body(job: dict, ids: dict) -> dict:
+    body = {"name": job["name"], "script": job["script"], "cpu": job["cpu"], "memory": job["memory"],
+            "runtime_identifier": RUNTIME, "arguments": "", "kill_on_timeout": True}
+    if job.get("addons"):
+        body["runtime_addon_identifiers"] = list(job["addons"])
+    if job.get("parent"):
+        body["parent_job_id"] = ids[job["parent"]]
+    return body
+
+
+def ensure_jobs(wb: Workbench, project: dict, dry_run: bool, profile: Profile = SPEND) -> dict:
+    """In list order, so a parent exists before its dependants."""
     existing = {j["name"]: j for j in wb("GET", f"/projects/{project['id']}/jobs",
                                          params={"page_size": 200}).get("jobs", [])}
     ids = {}
-    for job in JOBS:
+    for job in profile.jobs:
+        after = f", after {job['parent']}" if job.get("parent") else ""
         if job["name"] in existing:
             have = existing[job["name"]]
             ids[job["name"]] = have["id"]
@@ -115,87 +134,114 @@ def ensure_jobs(wb: Workbench, project: dict, dry_run: bool) -> dict:
                 print(f"job {job['name']}: resized to {job['cpu']} vCPU / {job['memory']} GB ({have['id']})")
             continue
         if dry_run:
-            print(f"job {job['name']}: would create ({job['script']}, {job['cpu']} vCPU / {job['memory']} GB)")
+            addons = f", add-ons {job['addons']}" if job.get("addons") else ""
+            print(f"job {job['name']}: would create ({job['script']}, {job['cpu']} vCPU / {job['memory']} GB"
+                  f"{addons}{after})")
+            ids[job["name"]] = f"<{job['name']}>"
             continue
-        created = wb("POST", f"/projects/{project['id']}/jobs", body={
-            "name": job["name"], "script": job["script"], "cpu": job["cpu"], "memory": job["memory"],
-            "runtime_identifier": RUNTIME, "arguments": "", "kill_on_timeout": True})
+        created = wb("POST", f"/projects/{project['id']}/jobs", body=_job_body(job, ids))
         ids[job["name"]] = created["id"]
-        print(f"job {job['name']}: created ({created['id']})")
+        print(f"job {job['name']}: created ({created['id']}{after})")
     return ids
 
 
-def ensure_model(wb: Workbench, project: dict, dry_run: bool) -> dict | None:
+def ensure_model(wb: Workbench, project: dict, dry_run: bool, profile: Profile = SPEND) -> dict | None:
     """The model, with a first build that deploys itself once built (cdsw-build.sh installs requirements.txt)."""
-    pid = project["id"]
-    model = next((m for m in wb("GET", f"/projects/{pid}/models", params={"page_size": 100}).get("models", [])
-                  if m["name"] == MODEL["name"] and not m.get("deletion_status")), None)
+    m, pid = profile.model, project["id"]
+    model = next((x for x in wb("GET", f"/projects/{pid}/models", params={"page_size": 100}).get("models", [])
+                  if x["name"] == m["name"] and not x.get("deletion_status")), None)
     if model:
-        print(f"model {MODEL['name']}: exists ({model['id']})")
+        print(f"model {m['name']}: exists ({model['id']})")
         return model
     if dry_run:
-        print(f"model {MODEL['name']}: would create, build and deploy ({MODEL['cpu']} vCPU / {MODEL['memory']} GB)")
+        print(f"model {m['name']}: would create, build and deploy ({m['cpu']} vCPU / {m['memory']} GB)")
         return None
     model = wb("POST", f"/projects/{pid}/models", body={
-        "project_id": pid, "name": MODEL["name"], "description": MODEL["description"],
-        "disable_authentication": False})
-    build = wb("POST", f"/projects/{pid}/models/{model['id']}/builds", body=model_build_body(pid, model["id"]))
-    print(f"model {MODEL['name']}: created ({model['id']}), build {build['id']} deploys when built")
+        "project_id": pid, "name": m["name"], "description": m["description"], "disable_authentication": False})
+    build = wb("POST", f"/projects/{pid}/models/{model['id']}/builds", body=profile.build_body(pid, model["id"]))
+    print(f"model {m['name']}: created ({model['id']}), build {build['id']} deploys when built")
     return wb("GET", f"/projects/{pid}/models/{model['id']}")
 
 
-def endpoint_env(wb: Workbench, model: dict | None) -> dict:
-    """SPEND_ENDPOINT_URL and _ACCESS_KEY from the model; _API_KEY (a Model API key) only from the caller."""
+def endpoint_env(wb: Workbench, model: dict | None, profile: Profile = SPEND) -> dict:
+    """<PREFIX>_URL and _ACCESS_KEY from the model; _API_KEY (a Model API key) only from the caller."""
     if not model:
         return {}
+    p = profile.endpoint_prefix
     host = wb.base.split("://", 1)[1].split("/", 1)[0]
-    env = {"SPEND_ENDPOINT_URL": f"https://modelservice.{host}/model",
-           "SPEND_ENDPOINT_ACCESS_KEY": model["access_key"]}
-    if os.environ.get("SPEND_ENDPOINT_API_KEY"):
-        env["SPEND_ENDPOINT_API_KEY"] = os.environ["SPEND_ENDPOINT_API_KEY"]
+    env = {f"{p}_URL": f"https://modelservice.{host}/model", f"{p}_ACCESS_KEY": model["access_key"]}
+    if os.environ.get(f"{p}_API_KEY"):
+        env[f"{p}_API_KEY"] = os.environ[f"{p}_API_KEY"]
     return env
 
 
-def ensure_app(wb: Workbench, project: dict, ready: bool, dry_run: bool) -> None:
-    pid = project["id"]
+def ensure_app(wb: Workbench, project: dict, ready: bool, dry_run: bool, profile: Profile = SPEND) -> None:
+    app_spec, pid = profile.app, project["id"]
+    if app_spec is None:
+        print(f"application: none in the {profile.name} profile")
+        return
     app = next((a for a in wb("GET", f"/projects/{pid}/applications", params={"page_size": 100})
-                .get("applications", []) if a["name"] == APP["name"]), None)
+                .get("applications", []) if a["name"] == app_spec["name"]), None)
     if app:
-        print(f"application {APP['name']}: exists ({app['id']})")
+        print(f"application {app_spec['name']}: exists ({app['id']})")
     elif not ready:
-        print(f"application {APP['name']}: waiting for SPEND_ENDPOINT_API_KEY (without the endpoint "
-              f"it runs the models in-app and needs more than {APP['memory']} GB)")
+        print(f"application {app_spec['name']}: waiting for {profile.endpoint_prefix}_API_KEY (without the endpoint "
+              f"it runs the models in-app and needs more than {app_spec['memory']} GB)")
     elif dry_run:
-        print(f"application {APP['name']}: would create ({APP['script']}, {APP['cpu']} vCPU / {APP['memory']} GB)")
+        print(f"application {app_spec['name']}: would create ({app_spec['script']}, {app_spec['cpu']} vCPU / "
+              f"{app_spec['memory']} GB)")
     else:
         app = wb("POST", f"/projects/{pid}/applications", body={
-            "project_id": pid, "name": APP["name"], "subdomain": APP["subdomain"], "script": APP["script"],
-            "cpu": APP["cpu"], "memory": APP["memory"], "kernel": "python3", "runtime_identifier": RUNTIME,
-            "description": APP["description"]})
-        print(f"application {APP['name']}: created ({app['id']}), subdomain {APP['subdomain']}")
+            "project_id": pid, "name": app_spec["name"], "subdomain": app_spec["subdomain"],
+            "script": app_spec["script"], "cpu": app_spec["cpu"], "memory": app_spec["memory"], "kernel": "python3",
+            "runtime_identifier": RUNTIME, "description": app_spec["description"]})
+        print(f"application {app_spec['name']}: created ({app['id']}), subdomain {app_spec['subdomain']}")
+
+
+def host(profile: Profile) -> str:
+    url = next((os.environ[k] for k in profile.host_env if os.environ.get(k)), "")
+    if not url:
+        raise SystemExit(f"set one of {list(profile.host_env)} (source .env) first")
+    return url
+
+
+def plan_new(profile: Profile, skip_serving: bool) -> None:
+    """The dry run of a project that does not exist yet: everything it would get."""
+    for job in profile.jobs:
+        extra = "".join([f", add-ons {job['addons']}" if job.get("addons") else "",
+                         f", after {job['parent']}" if job.get("parent") else ""])
+        print(f"job {job['name']}: would create ({job['script']}, {job['cpu']} vCPU / {job['memory']} GB{extra})")
+    if profile.model and not skip_serving:
+        m = profile.model
+        print(f"model {m['name']}: would create, build and deploy ({m['file']}, {m['cpu']} vCPU / {m['memory']} GB)")
+    print(f"project environment: would set {sorted([*profile.project_env, *profile.env_from_caller])}")
+    if not skip_serving:
+        print(f"application: {'would create ' + profile.app['name'] if profile.app else 'none'}")
 
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--profile", choices=sorted(PROFILES), default="spend")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--skip-serving", action="store_true",
                    help="no model or application yet (they serve the published run, so a new cluster needs one first)")
     args, _ = p.parse_known_args()
-    wb = Workbench(os.environ["SPEND_CAI_HOST"], os.environ["SPEND_CAI_API_KEY"])
-    project = ensure_project(wb, args.dry_run)
+    profile = PROFILES[args.profile]
+    if not os.environ.get(profile.key_env):
+        raise SystemExit(f"set {profile.key_env} (source .env) first")
+    wb = Workbench(host(profile), os.environ[profile.key_env])
+    project = ensure_project(wb, args.dry_run, profile)
     if project is None:
+        plan_new(profile, args.skip_serving)
         return 0
-    ids = ensure_jobs(wb, project, args.dry_run)
-    model = None if args.skip_serving else ensure_model(wb, project, args.dry_run)
-    endpoint = endpoint_env(wb, model)
-    ensure_env(wb, project, args.dry_run, endpoint)
+    ids = ensure_jobs(wb, project, args.dry_run, profile)
+    model = None if args.skip_serving or not profile.model else ensure_model(wb, project, args.dry_run, profile)
+    endpoint = endpoint_env(wb, model, profile)
+    ensure_env(wb, project, args.dry_run, endpoint, profile)
     if not args.skip_serving:
-        ensure_app(wb, project, "SPEND_ENDPOINT_API_KEY" in endpoint, args.dry_run)
-    print(f"\nSPEND_CAI_PROJECT_ID = {project['id']}")
-    for name, var in (("spend-categorise", "SPEND_CAI_CATEGORISE_JOB_ID"),
-                      ("spend-feature-engineering", "SPEND_CAI_FEATURES_JOB_ID"),
-                      ("spend-model-training", "SPEND_CAI_TRAIN_JOB_ID"),
-                      ("spend-model-evaluation", "SPEND_CAI_EVALUATE_JOB_ID")):
+        ensure_app(wb, project, f"{profile.endpoint_prefix}_API_KEY" in endpoint, args.dry_run, profile)
+    print(f"\n{'SPEND' if profile is SPEND else 'SUBL'}_CAI_PROJECT_ID = {project['id']}")
+    for name, var in profile.id_vars:
         print(f"{var} = {ids.get(name, '(not created)')}")
     return 0
 

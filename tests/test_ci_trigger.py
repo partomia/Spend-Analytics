@@ -234,6 +234,76 @@ def test_setup_cai_deploys_the_model_then_the_app_once_the_model_key_is_set(monk
     assert "model-key-value" not in out and "mk-123" not in out
 
 
+def _plan(monkeypatch, capsys, profile: str, env: dict) -> tuple[list, str]:
+    """setup_cai's calls and output for a profile against an empty workbench."""
+    from ci import cai_profiles, setup_cai
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    p, wb = cai_profiles.PROFILES[profile], FakeWorkbench()
+    project = setup_cai.ensure_project(wb, dry_run=False, profile=p)
+    setup_cai.ensure_jobs(wb, project, dry_run=False, profile=p)
+    model = setup_cai.ensure_model(wb, project, dry_run=False, profile=p)
+    setup_cai.ensure_env(wb, project, dry_run=False, extra=setup_cai.endpoint_env(wb, model, p), profile=p)
+    setup_cai.ensure_app(wb, project, True, dry_run=False, profile=p)
+    return [c for c in wb.calls if c[0] in ("POST", "PATCH")], capsys.readouterr().out
+
+
+SPEND_ENV = {"SPEND_IMPALA_USER": "u", "SPEND_IMPALA_PASSWORD": "pw-secret", "SPEND_ENDPOINT_API_KEY": "mkey-secret"}
+
+
+def test_spend_profile_writes_exactly_the_pre_profile_setup(monkeypatch, capsys):
+    """The values setup_cai.py hard-coded before --profile, written out: the spend plan must not move."""
+    import json
+    writes, out = _plan(monkeypatch, capsys, "spend", SPEND_ENV)
+    rt = cai_jobs.RUNTIME
+    job = lambda n, s, c, m: ("POST", "/projects/p1/jobs", {"name": n, "script": s, "cpu": c, "memory": m,  # noqa: E731
+                                                            "runtime_identifier": rt, "arguments": "",
+                                                            "kill_on_timeout": True})
+    assert writes[0] == ("POST", "/projects", {
+        "name": "rsingh-spend-analytics", "template": "git", "git_url": "https://github.com/partomia/Spend-Analytics",
+        "visibility": "private", "default_project_engine_type": "ml_runtime",
+        "description": "Spend Analytics: categorise, personas, forecast, signals (github.com/partomia/Spend-Analytics)"})
+    assert writes[1:1 + len(cai_jobs.JOBS)] == [job(j["name"], j["script"], j["cpu"], j["memory"])
+                                                for j in cai_jobs.JOBS]
+    model, build, env, app = writes[1 + len(cai_jobs.JOBS):]
+    assert model[2] == {"project_id": "p1", "name": "spend-scorer", "description": cai_jobs.MODEL["description"],
+                        "disable_authentication": False}
+    assert build[2] == cai_jobs.model_build_body("p1", "m0")
+    assert json.loads(env[2]["environment"]) == {
+        "HF_HOME": "/home/cdsw/.hf_cache", "SPEND_IMPALA_USER": "u", "SPEND_IMPALA_PASSWORD": "pw-secret",
+        "SPEND_ENDPOINT_URL": "https://modelservice.ml-x.example/model", "SPEND_ENDPOINT_ACCESS_KEY": "mk-123",
+        "SPEND_ENDPOINT_API_KEY": "mkey-secret"}
+    assert app[2] == {"project_id": "p1", "name": "Spend Insights Console", "subdomain": "rsingh-spend-insights",
+                      "script": "app/run.py", "cpu": 2, "memory": 4, "kernel": "python3", "runtime_identifier": rt,
+                      "description": "Streamlit console over the published spend run"}
+    assert "secret" not in out
+
+
+def test_subledger_profile_chains_its_own_jobs_with_its_own_keys(monkeypatch, capsys):
+    import json
+    from ci.cai_profiles import SPARK_ADDON, SUBLEDGER
+    for k in SPEND_ENV:
+        monkeypatch.delenv(k, raising=False)
+    writes, out = _plan(monkeypatch, capsys, "subledger", {
+        "SUBL_IMPALA_USER": "u", "SUBL_IMPALA_PASSWORD": "pw-secret", "SUBL_ENDPOINT_API_KEY": "mkey-secret"})
+    assert writes[0][2]["name"] == "rsingh-subledger" and SUBLEDGER.key_env == "SUBL_CAI_API_KEY"
+    jobs = {b["name"]: b for m, p, b in writes if p == "/projects/p1/jobs"}
+    assert list(jobs) == ["subl-sync-code", "subl-feature-engineering", "subl-model-training", "subl-model-evaluation"]
+    ids = {b["name"]: f"j{i}" for i, b in enumerate(jobs.values())}
+    assert "parent_job_id" not in jobs["subl-sync-code"] and "parent_job_id" not in jobs["subl-feature-engineering"]
+    assert jobs["subl-model-training"]["parent_job_id"] == ids["subl-feature-engineering"]
+    assert jobs["subl-model-evaluation"]["parent_job_id"] == ids["subl-model-training"]
+    assert [n for n, b in jobs.items() if b.get("runtime_addon_identifiers") == [SPARK_ADDON]] == [
+        "subl-feature-engineering", "subl-model-evaluation"]
+    build = next(b for m, p, b in writes if p.endswith("/builds"))
+    assert build["file_path"] == "cai/subledger/model/predict.py"
+    env = json.loads(next(b for m, p, b in writes if m == "PATCH")["environment"])
+    assert env["GIT_BRANCH"] == "feature/subledger" and env["SUBL_ENDPOINT_API_KEY"] == "mkey-secret"
+    assert not [k for k in env if k.startswith("SPEND_")]                     # R37: no Spend key or login
+    assert not [p for m, p, b in writes if "applications" in p]               # no application yet
+    assert "secret" not in out
+
+
 def test_airflow_variables_upsert_only_the_spend_keys_and_never_print_values(capsys):
     import urllib.error
     av = _load(ROOT / "cde" / "scripts" / "set_airflow_variables.py")

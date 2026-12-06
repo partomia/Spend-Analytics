@@ -34,12 +34,12 @@ def test_no_script_shadows_a_stdlib_module():
 
 def test_config_names_match_the_deploy_scripts():
     from ci.cai_jobs import JOBS, MODEL
+    from ci.cai_profiles import SPEND
     from ci.deploy_registered_model import WORKBENCH_MODEL
 
     p = _load()
     prj = p.PRJ
-    assert prj["cai_project"] == re.search(r'^CAI_PROJECT_NAME = "([\w-]+)"',
-                                           (ROOT / "ci" / "setup_cai.py").read_text(), re.M).group(1)
+    assert prj["cai_project"] == SPEND.name
     assert all(j["name"].startswith(prj["cai_job_prefix"]) for j in JOBS)
     assert {MODEL["name"], WORKBENCH_MODEL["name"]} == set(prj["cai_models"])
     deploy = (ROOT / "cde" / "scripts" / "deploy_jobs.sh").read_text()

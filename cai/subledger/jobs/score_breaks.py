@@ -26,7 +26,7 @@ Reads:   <prefix>_subl_gold.{break_queue, recon_match, recon_match_exact, ops_re
          lines; the champion from the local MLflow registry
 Writes:  <prefix>_subl_gold.{model_match, break_triage} as_of partitions
 
-Local only for now (scripts/run_subl_local.py score); not deployed to CAI.
+Local only for now (scripts/run_subl_local.py score); a CAI job in Phase 5b step 3.
 """
 
 from __future__ import annotations
@@ -54,7 +54,7 @@ import pandas as pd  # noqa: E402
 from pyspark.sql import DataFrame, SparkSession  # noqa: E402
 from pyspark.sql import functions as F  # noqa: E402
 
-from subledger import config, features, match_model, schema, scoring, spark_io, triage  # noqa: E402
+from subledger import cai_spark, config, features, match_model, schema, scoring, spark_io, triage  # noqa: E402
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -167,7 +167,7 @@ def run(spark: SparkSession, as_of: date | None, run_id: str | None) -> dict:
 def main(argv=None, spark: SparkSession | None = None) -> dict:
     args = parse_args(argv)
     own = spark is None
-    spark = spark or SparkSession.builder.appName("subl-score-breaks").getOrCreate()
+    spark = spark or cai_spark.session("subl-score-breaks")
     try:
         return run(spark, date.fromisoformat(args.as_of) if args.as_of else None, args.run_id)
     finally:

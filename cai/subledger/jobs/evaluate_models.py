@@ -20,7 +20,8 @@ Reads:   artifacts/subledger/model/<as_of>/ (train_models), subl_ref.break_truth
 Writes:  <prefix>_subl_gold.subl_model_run, artifacts/subledger/model/<as_of>/{gate.json, pr_curve.json,
          pr_curve.svg, decisions.parquet, model.pkl (the thresholds)}
 
-Local only for now (scripts/run_subl_local.py gate); not deployed to CAI.
+CAI job subl-model-evaluation (ci/cai_profiles.py, Spark add-on), or locally:
+scripts/run_subl_local.py gate.
 """
 
 from __future__ import annotations
@@ -50,7 +51,7 @@ if str(ROOT) not in sys.path:
 import pandas as pd  # noqa: E402
 from pyspark.sql import SparkSession  # noqa: E402
 
-from subledger import config, evaluation, features, gate, match_model, schema, spark_io, tracking  # noqa: E402
+from subledger import cai_spark, config, evaluation, features, gate, match_model, schema, spark_io, tracking  # noqa: E402
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -167,7 +168,7 @@ def run(spark: SparkSession, as_of: date | None, run_id: str | None) -> dict:
 def main(argv=None, spark: SparkSession | None = None) -> dict:
     args = parse_args(argv)
     own = spark is None
-    spark = spark or SparkSession.builder.appName("subl-evaluate-models").getOrCreate()
+    spark = spark or cai_spark.session("subl-evaluate-models")
     try:
         return run(spark, date.fromisoformat(args.as_of) if args.as_of else None, args.run_id)
     finally:
