@@ -1729,3 +1729,73 @@ Step 4 of the session (platform_ctl restart) was already done in PR #3 (85ad5d5)
     `deploy_registry_model` redeploys the last good build on failure.
 - Next: step 3 (incremental writes) tomorrow in the window; report R2's out-of-sample false
   matches and prefix stability for the 2026-12-06 run.
+
+## 2026-12-06: Sub-ledger Phase 4c step 3 (incremental settlement), Spend PR #4, branch `feature/subledger`
+
+Cluster work 05:26-06:40 UTC, scope project only.
+
+- **First scheduled run on generator_version 2** (CDE run 1502, 2026-12-06 01:00-01:56, as_of
+  2026-12-04): all 10 stages succeeded, 56.6 min (4b's DAG run: 60.7).
+  - dq 30 of 30 (`scheduled__2026-12-05T01:00:00+00:00`); check 5 recomputed in Impala 0.00 on
+    all six clearing GLs.
+  - Prefix stability against the version 2 baseline (2% account sample, rows dated before
+    2026-12-03, hash over every column except run_id): generated_leg 229,360 rows, journal_line
+    3,120,209, account_balance_daily 2,669,826; counts and hash sums equal, 0 differing rows.
+  - **R41 out of sample, night 1** (`scripts/subl_r2_oos.py --as-of 2026-12-04`): 4,728 new R2
+    pairs (1,945 normalised, 2,783 truncated reference), **0 false**. Same result after the
+    validation rerun below. Nights 2 and 3: as_of 2026-12-05 and -06.
+- **Spend [PR #4](https://github.com/partomia/Spend-Analytics/pull/4), merged 04:54 as 87a3836.**
+  `ci/trigger_cai_pipeline.py`: read timeout 60 to 180 s; a start request that times out is
+  retried only after the job's latest runs show none created since the first attempt with the
+  same overrides; a lookup that times out stops the check rather than risk a second run.
+  6 stub-API tests (23 in the file, 246 in Spend's suite). Spend CDE repository synced to 87a3836
+  (main-merge rule). Main CI green, cai-pipeline included (sync-code, feature engineering,
+  training, evaluation, KPI gate passed); no start request timed out this time, so the retry
+  path was not exercised live.
+- **Step 3, incremental generate-settlement (0413573).** `subledger/incremental.py`:
+  - window `settlement_window_days()` = chargeback_days_max + chargeback_recovery_days_max +
+    timing_lag_days_max + 1 = 75 days (a recovery line is at most 71 days after its item);
+  - high-water mark = the earliest of the stage's tables' latest dates (settle_date, known_on,
+    value_date of its own leg types), so a missed night or a half-written run recomputes from
+    where the tables really end;
+  - write: `DELETE ... WHERE date > mark` then an append, both pruned by the month partitions;
+  - `--mode auto|full|incremental`; auto is full when `incremental.enabled` is off, on the as_of's
+    `full_rebuild_weekday` (Sunday), on a first run, a table ahead of the as_of, or a new
+    generator.version. The DAG passes `--mode {{ params.mode or 'auto' }}` to settlement only.
+  - Tests: mode choice (7), the window, the DAG argument, and on the synthetic world the
+    incremental build's rows equal the full build's 1 and 25 days back (chargebacks across the
+    window's start). Full suite 404 passed (`test_truth_isolation` now lists
+    `scripts/subl_r2_oos.py` as an answer-key reader, missed yesterday).
+  - Local equivalence (sample book, `run_subl_local.py verify-incremental --smoke`): full as of
+    2026-09-24 then incremental as of 2026-09-25 equals a full rebuild on all 8 tables (0 rows
+    either way); the same with a 4-day gap (full as of 2026-09-21). `verify --smoke` all PASS
+    with auto mode.
+  - Cluster: subl repository synced to 0413573 and the DAG updated. Settlement rolled back with
+    one full run as of 2026-12-03 (CDE run 1513, 19.8 min), then a manual DAG trigger as of
+    2026-12-04 (run 1514, 05:49-06:34): settlement took the incremental path (rows after
+    2026-12-03) and every table matched last night's full rebuild row for row: settlement_line
+    37,163,372, stl_npci_upi 23,130,031, stl_card_network 6,837,302, stl_atm_switch 1,149,329,
+    stl_bbps 2,112,699, stl_neft_inward 3,934,011, break_truth 4,401,329, settlement legs 68,895
+    (counts, hash sums, 0 differing rows on the key). dq 30 of 30, check 5 0.00 on six GLs.
+
+| Stage | 1514 (incremental settlement) | 1502 (full) |
+|---|---:|---:|
+| check-pins | 1.1 | 3.05 |
+| legs | 6.5 | 7.8 |
+| settlement | **5.1** | 15.2 |
+| ops | 4.5 | 4.2 |
+| journal | 4.4 | 4.2 |
+| balances (gl in parallel) | 5.0 | 4.2 |
+| reconcile | 7.8 | 7.25 |
+| match-candidates | 3.5 | 3.2 |
+| dq | 4.6 | 4.8 |
+| **DAG run** | **~45** | 56.6 |
+
+  The design expects ~3.3 min for settlement; 5.1 includes the fixed start-up and reading the
+  high-water marks. The whole run is ~45 min against the design's ~22, because only settlement
+  is incremental so far.
+- DAG live in incremental mode: tonight (as_of 2026-12-05, a Saturday) settlement runs
+  incrementally from 2026-12-04; the first weekly full rebuild is as_of 2026-12-06 (Sunday), in
+  the run on 2026-12-08 01:00.
+- Next: the other stages of the design (legs, ops, journal, balances / gl, recon) one at a time,
+  each proven the same way; R41 out-of-sample nights 2 and 3.
