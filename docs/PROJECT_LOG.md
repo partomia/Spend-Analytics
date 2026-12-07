@@ -1957,3 +1957,34 @@ pushed change gets a cluster run the same day, smallest unit first (one stage, t
     joins (the amount block spreads each break over 3 buckets x 15 days) rather than the pool. Count the
     blocked pairs per block in Impala before the next run. Replace localCheckpoint with checkpoints to
     the warehouse or plain table writes, so a lost executor costs a retry, not the run.
+- **R45 attempt 3: month-chunked backfill passes on the cluster; the 6-month lookback fails the local gate.**
+  - Blocking counts (Impala, as_of 2026-12-05): the amount block over the whole history (~723M pairs,
+    settlement breaks) made the ~12 GB per task, not the blocking itself, which is match-candidates'.
+    R45 (37c1e25): point-in-time rows in match_training_set by break_month, one month per run
+    (`--break-month`) or the nightly days after the latest; labels in match_training_labelled;
+    `training.lookback_months` 6; intermediates in gold scratch tables, no localCheckpoint.
+  - Run 1550 (2026-12, 08:09-08:19, 9.3 min, 12 x 2 cores, 20g + 4g): 94,782 rows, 18,971 breaks.
+  - DAG `subledger_trainset_backfill` (job rsingh-spend-anl-subl-trainset-backfill, no schedule), run
+    1551 for as_of 2026-12-05, 08:21-09:02, every month succeeded, no lost executors, no spill:
+
+    | month | run | runtime | rows | breaks | peak heap / exec GiB | stage 1 (129 tasks) dur median / max |
+    |---|---|---|---|---|---|---|
+    | 2026-06 | 1552 | 6.4 min | 306,622 | 61,422 | 16.7 / 4.1 | 5.7 / 40.4 s |
+    | 2026-07 | 1553 | 6.3 min | 310,671 | 62,243 | 16.9 / 3.4 | 10.4 / 36.6 s |
+    | 2026-08 | 1554 | 6.7 min | 315,585 | 63,226 | 17.2 / 4.8 | 6.5 / 39.7 s |
+    | 2026-09 | 1555 | 6.4 min | 310,565 | 62,210 | 17.6 / 4.4 | 10.6 / 33.4 s |
+    | 2026-10 | 1556 | 6.3 min | 326,920 | 65,509 | 16.5 / 3.3 | 6.5 / 40.8 s |
+    | 2026-11 | 1557 | 6.7 min | 325,532 | 65,215 | 13.0 / 1.1 | 6.3 / 41.1 s |
+
+    Peak task execution memory 676 MB (stage 82, shuffle read 56 / 61 MB) against 11.8-19.7 GB in runs
+    1548/1549. match_training_set: 7 partitions, 1,990,677 rows, all row_ids distinct, no tmp_ tables.
+  - Local gate, sample book as of 2026-09-25 (book starts 2025-04):
+    - full history (17 months) with the R45 code: identical to Phase 5.1 (PASS; AUTO_MATCH 1,999
+      matches, 1 false, precision 0.9995, Wilson LB 0.9972, automation 0.0447, combined 0.999998,
+      triage F1 0.890). The redesign is equivalent.
+    - 6 months: FAIL. Windows are cut from the lookback, so the test window is 2026-08-11..09-25
+      (2,078 test positives against 5,352) and validation has at most 715 matches at truth precision
+      0.995, short of the 765 a zero-false Wilson LB needs: AUTO_MATCH 0 matches, automation 0,
+      combined 1.000, triage F1 0.902.
+  - Stopped before steps c-e (scoring set, DAG, CAI chain): the 6-month gate does not hold. The nightly
+    DAG still runs without build-training-set; its DAG edit is not committed.
