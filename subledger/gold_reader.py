@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import math
+import time
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -173,6 +174,8 @@ class ImpalaGold(Gold):
         return f"{t} FOR SYSTEM_VERSION AS OF {snapshot}" if snapshot is not None else t
 
     def query(self, sql: str) -> pd.DataFrame:
+        started = time.time()
+        logger.info("impala: %s", " ".join(sql.split())[:300])
         cur = self.st._connect().cursor()
         try:
             if hasattr(cur, "set_arraysize"):
@@ -181,7 +184,9 @@ class ImpalaGold(Gold):
             if cur.description is None:
                 return pd.DataFrame()
             cols = [c[0].split(".")[-1] for c in cur.description]
-            return pd.DataFrame(cur.fetchall(), columns=cols)
+            df = pd.DataFrame(cur.fetchall(), columns=cols)
+            logger.info("impala: %d rows x %d columns in %.1f s", len(df), len(cols), time.time() - started)
+            return df
         finally:
             cur.close()
 

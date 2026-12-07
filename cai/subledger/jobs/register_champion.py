@@ -36,7 +36,7 @@ if str(ROOT) not in sys.path:
 import mlflow  # noqa: E402
 
 from spend.registry import MODEL_PATH, _get, all_versions, find_model  # noqa: E402
-from subledger import config, tracking  # noqa: E402
+from subledger import config, job_log, tracking  # noqa: E402
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -101,4 +101,5 @@ def main() -> dict:
 
 
 if __name__ == "__main__":
+    job_log.start("subl-register-champion")
     main()
