@@ -553,6 +553,47 @@ def test_point_in_time(run_full):
         assert later.exceptAll(altered.where(F.col("score_date") > F.lit(d) + timedelta(days=3))).count() > 0
 
 
+def _old_pool(x, as_of):
+    """features.pool before 2026-12-07: one row per item and open day."""
+    h = int(config.settings()["model"]["pool_horizon_days"])
+    end = F.least(F.coalesce(F.date_sub("closed_on", 1), F.lit(features.FAR)), F.coalesce("taken_on", F.lit(features.FAR)),
+                  F.date_add("txn_date", h), F.lit(as_of))
+    return x.withColumn("_end", end).where(F.col("_end") >= F.col("avail")).withColumn(
+        "score_date", F.explode(F.sequence("avail", "_end"))).drop("_end")
+
+
+def _old_blocked(brk, pl):
+    """features._blocked before 2026-12-07: joins on the pool row's day."""
+    window = int(config.settings()["recon"]["candidate_window_days"])
+    b = brk.select("score_date", *[F.col(c).alias(f"b_{c}") for c in features.COLS])
+    o = pl.select(F.col("score_date").alias("_d"), *[F.col(c).alias(f"o_{c}") for c in features.COLS])
+    day = (F.col("score_date") == F.col("_d")) & (F.col("b_gl_code") == F.col("o_gl_code"))
+    by_amount = (b.withColumn("_jb", F.explode(F.sequence(F.col("b_bkt") - 1, F.col("b_bkt") + 1)))
+                 .join(o, day & (F.col("b_sign") == F.col("o_sign")) & (F.col("_jb") == F.col("o_bkt")))
+                 .where(F.abs(F.datediff("o_txn_date", "b_txn_date")) <= window).drop("_jb"))
+    by_ref = b.join(o, day & (F.col("b_ref_norm") == F.col("o_ref_norm")) & (F.col("b_ref_norm") != ""))
+    by_batch = b.join(o, day & (F.col("b_sign") == F.col("o_sign")) & (F.col("b_batch") == F.col("o_batch"))
+                      & (F.col("b_counterparty") == F.col("o_counterparty")))
+    cols = by_ref.columns
+    return (by_amount.select(*cols).unionByName(by_ref.select(*cols)).unionByName(by_batch.select(*cols))
+            .dropDuplicates(["b_id", "o_id", "score_date"]).drop("_d"))
+
+
+def test_candidates_equal_the_day_by_day_pool(run_full, monkeypatch):
+    """The pool as open spans (the break's day tested in the join) gives exactly the candidates and
+    features of the pool exploded to one row per item and open day (OOM / disk on the cluster book)."""
+    frames, lines, _ = run_full
+    jl, sl, rm, ops = _model_inputs(frames, lines)
+    new = _cols(features.build(jl, sl, rm, ops, AS_OF)[0]).localCheckpoint()
+    with monkeypatch.context() as m:
+        m.setattr(features, "pool", _old_pool)
+        m.setattr(features, "_blocked", _old_blocked)
+        old = _cols(features.build(jl, sl, rm, ops, AS_OF)[0]).localCheckpoint()
+    n = old.count()
+    assert n > 100 and new.count() == n
+    assert old.exceptAll(new).count() == 0 and new.exceptAll(old).count() == 0
+
+
 @pytest.fixture(scope="module")
 def model_run(run_full):
     frames, lines, _ = run_full

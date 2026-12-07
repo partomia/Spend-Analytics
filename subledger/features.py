@@ -108,13 +108,14 @@ def breaks(x: DataFrame, as_of: date) -> DataFrame:
 
 
 def pool(x: DataFrame, as_of: date) -> DataFrame:
-    """One row per item and day it is open: arrived, not rule-matched yet, not taken before the day,
-    and within pool_horizon_days of its txn date (blocking needs txn dates within the window)."""
+    """The items with the days they are open, avail to open_end: arrived, not rule-matched yet, not
+    taken before the day, and within pool_horizon_days of its txn date. One row per item: the
+    blocking joins test the break's day against the span (one row per item and open day was ~727M
+    rows on the cluster book, CDE run 1547)."""
     h = int(config.settings()["model"]["pool_horizon_days"])
     end = F.least(F.coalesce(F.date_sub("closed_on", 1), F.lit(FAR)), F.coalesce("taken_on", F.lit(FAR)),
                   F.date_add("txn_date", h), F.lit(as_of))
-    return x.withColumn("_end", end).where(F.col("_end") >= F.col("avail")).withColumn(
-        "score_date", F.explode(F.sequence("avail", "_end"))).drop("_end")
+    return x.withColumn("open_end", end).where(F.col("open_end") >= F.col("avail"))
 
 
 COLS = ["id", "gl_code", "sign", "bkt", "ref_norm", "ref", "amount", "txn_date", "avail", "network",
@@ -122,20 +123,25 @@ COLS = ["id", "gl_code", "sign", "bkt", "ref_norm", "ref", "amount", "txn_date",
 
 
 def _blocked(brk: DataFrame, pl: DataFrame) -> DataFrame:
-    """Break x open other-side items of the same day: b_* the break, o_* the candidate."""
+    """Break x other-side items open on the break's day: b_* the break, o_* the candidate. The amount
+    block joins on the exact txn date, the break side spread over its +-window days and buckets."""
     window = int(config.settings()["recon"]["candidate_window_days"])
     b = brk.select("score_date", *[F.col(c).alias(f"b_{c}") for c in COLS])
-    o = pl.select(F.col("score_date").alias("_d"), *[F.col(c).alias(f"o_{c}") for c in COLS])
-    day = (F.col("score_date") == F.col("_d")) & (F.col("b_gl_code") == F.col("o_gl_code"))
+    o = pl.select(F.col("open_end").alias("_o_end"), *[F.col(c).alias(f"o_{c}") for c in COLS])
+    day = ((F.col("b_gl_code") == F.col("o_gl_code")) & (F.col("o_avail") <= F.col("score_date"))
+           & (F.col("score_date") <= F.col("_o_end")))
     by_amount = (b.withColumn("_jb", F.explode(F.sequence(F.col("b_bkt") - 1, F.col("b_bkt") + 1)))
-                 .join(o, day & (F.col("b_sign") == F.col("o_sign")) & (F.col("_jb") == F.col("o_bkt")))
-                 .where(F.abs(F.datediff("o_txn_date", "b_txn_date")) <= window).drop("_jb"))
+                 .withColumn("_jt", F.explode(F.sequence(F.date_sub("b_txn_date", window),
+                                                         F.date_add("b_txn_date", window))))
+                 .join(o, day & (F.col("b_sign") == F.col("o_sign")) & (F.col("_jb") == F.col("o_bkt"))
+                       & (F.col("_jt") == F.col("o_txn_date")))
+                 .drop("_jb", "_jt"))
     by_ref = b.join(o, day & (F.col("b_ref_norm") == F.col("o_ref_norm")) & (F.col("b_ref_norm") != ""))
     by_batch = b.join(o, day & (F.col("b_sign") == F.col("o_sign")) & (F.col("b_batch") == F.col("o_batch"))
                       & (F.col("b_counterparty") == F.col("o_counterparty")))
     cols = by_ref.columns
     return (by_amount.select(*cols).unionByName(by_ref.select(*cols)).unionByName(by_batch.select(*cols))
-            .dropDuplicates(["b_id", "o_id", "score_date"]).drop("_d"))
+            .dropDuplicates(["b_id", "o_id", "score_date"]).drop("_o_end"))
 
 
 def candidates(led: DataFrame, stl: DataFrame, as_of: date, brk_led: DataFrame | None = None,
@@ -146,10 +152,7 @@ def candidates(led: DataFrame, stl: DataFrame, as_of: date, brk_led: DataFrame |
     k = int(config.settings()["recon"]["top_k"])
     brk_led = breaks(led, as_of) if brk_led is None else brk_led
     brk_stl = breaks(stl, as_of) if brk_stl is None else brk_stl
-    days_l = brk_led.select("score_date").distinct()
-    days_s = brk_stl.select("score_date").distinct()
-    pool_s = pool(stl, as_of).join(F.broadcast(days_l), "score_date")
-    pool_l = pool(led, as_of).join(F.broadcast(days_s), "score_date")
+    pool_s, pool_l = pool(stl, as_of), pool(led, as_of)
 
     def side(df, ledger_break):
         lpre, spre = ("b_", "o_") if ledger_break else ("o_", "b_")

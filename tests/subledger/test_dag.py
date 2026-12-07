@@ -18,7 +18,7 @@ NOT_SCHEDULED = {"build-training-set"}
 
 
 def _deployed() -> dict[str, str]:
-    return dict(re.findall(r"^create_job (\S+)\s+(\S+)$", DEPLOY, re.M))
+    return dict(re.findall(r"^create_job (\S+)\s+(\S+)", DEPLOY, re.M))
 
 
 def test_every_stage_job_is_deployed_from_an_existing_file():

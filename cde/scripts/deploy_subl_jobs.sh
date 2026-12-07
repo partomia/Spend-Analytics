@@ -40,6 +40,16 @@ RESOURCES=("${SIZING[@]}"
            --conf spark.sql.adaptive.enabled=true
            --conf spark.sql.adaptive.coalescePartitions.enabled=true
            --conf spark.driver.maxResultSize=4g)
+# build-training-set (R44): one core per executor so a task has the whole heap, a 24 GB container
+# (20g + 4g overhead), 12 executors; CDE run 1547 at the shared sizing lost an executor at 20 min
+TRAINSET_RESOURCES=(--driver-cores 4 --driver-memory 16g --executor-cores 1 --executor-memory 20g
+                    --min-executors 1 --initial-executors 2 --max-executors 12
+                    --conf spark.executor.memoryOverhead=4g
+                    --conf spark.sql.shuffle.partitions=800
+                    --conf spark.sql.adaptive.enabled=true
+                    --conf spark.sql.adaptive.skewJoin.enabled=true
+                    --conf spark.sql.adaptive.coalescePartitions.enabled=true
+                    --conf spark.driver.maxResultSize=4g)
 
 CREATED=() UPDATED=() UNCHANGED=()
 
@@ -93,13 +103,17 @@ fi
 
 # Create a missing job; recreate only a job whose spec differs (job_spec_diff.py). `cde job update`
 # merges --conf into the old conf, so a removed key would stay: a changed job is deleted and created.
+# create_job STAGE FILE [RESOURCE ARGS...]: the shared RESOURCES unless a job passes its own
 create_job() {
   local stage=$1 file=$2
+  shift 2
+  local res=("${RESOURCES[@]}")
+  [[ $# -gt 0 ]] && res=("$@")
   local name="${JOB_PREFIX}-${stage}" job_json verdict
   echo "==> Job ${name} (${file})"
   if job_json="$(cde job describe --name "${name}" 2>/dev/null)"; then
     if verdict="$(python3 "${HERE}/scripts/job_spec_diff.py" --file "${file}" --repo "${REPO_NAME}" \
-                  --python-env "${PYTHON_ENV}" "${RESOURCES[@]}" \
+                  --python-env "${PYTHON_ENV}" "${res[@]}" \
                   --arg=--db-prefix --arg="${DB_PREFIX}" <<< "${job_json}")"; then
       echo "    unchanged"
       UNCHANGED+=("job ${name}")
@@ -115,7 +129,7 @@ create_job() {
     --mount-1-resource "${REPO_NAME}" \
     --application-file "${file}" \
     --python-env-resource-name "${PYTHON_ENV}" \
-    "${RESOURCES[@]}" \
+    "${res[@]}" \
     --arg=--db-prefix --arg="${DB_PREFIX}"
 }
 
@@ -130,7 +144,7 @@ create_job build-balances       cde/jobs/subledger/build_balances.py
 create_job gl-rollup            cde/jobs/subledger/gl_rollup.py
 create_job reconcile            cde/jobs/subledger/reconcile_rules.py
 create_job match-candidates     cde/jobs/subledger/match_candidates.py
-create_job build-training-set   cde/jobs/subledger/build_training_set.py
+create_job build-training-set   cde/jobs/subledger/build_training_set.py "${TRAINSET_RESOURCES[@]}"
 create_job dq-check             cde/jobs/subledger/dq_check_subl.py
 
 echo ""
