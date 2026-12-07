@@ -2025,3 +2025,41 @@ pushed change gets a cluster run the same day, smallest unit first (one stage, t
     run (2/16) and cxr-05-nightly-worklist (created 10:00, 2/8) both scheduling. Workspace
     federal-cml-ws: mlcpu-38b5 4 of max 8 m5.8xlarge, mlcpu-d697 1 of max 10 m5.2xlarge: no
     scale-up. Same symptom as 2026-12-06 08:33.
+  - 36w8vxbr3zd5p5m6 ENGINE_FAILED at 10:52 after 60 min in scheduling, never ran (failed cluster run 1
+    of 2); cxr-05-nightly-worklist (10:00) failed the same way. Resubmitted once on Ravi's "continue":
+    hrs2lxokj4eth5fn 12:07:08, scheduled 0.3 min, ran 1.2 min, succeeded.
+  - subl-model-evaluation f593konz9hpigq1k (12:09:15, 2 vCPU / 24 GB): scheduled 0.2 min, ran 4.2 min.
+    **Gate PASS on the cluster book with the 6-month lookback** (subl_model_run 2026-12-05,
+    subl-20261205-47675aba, test window 2026-10-31..2026-12-05, 20,120 test positives):
+
+    | KPI | Phase 5.1 (sample book) | cluster, 6 months |
+    |---|---|---|
+    | AUTO_MATCH threshold | 0.979 | 0.917 (noise gap 0.005) |
+    | AUTO_MATCH matches / false | 1,999 / 1 | 7,935 / 5 (ONE_TO_MANY 2, TIMING 3) |
+    | AUTO_MATCH precision (Wilson LB) | 0.9995 (0.9972) | 0.9994 (0.9985) |
+    | combined rules + AUTO_MATCH | 0.999998 | 0.999998 |
+    | automation AUTO_MATCH / SUGGEST | 0.0447 / 0.0031 | 0.0461 / 0.0027 |
+    | SUGGEST (REVIEW_RANKED, R34) | 168, precision 0.762 | 752, precision 0.654 |
+    | triage macro F1 | 0.890 | 0.837 (< 0.85: classifier due, R26) |
+    | candidate coverage | 0.225 | 0.246 |
+    | recall AUTO / with SUGGEST | 0.151 / 0.161 | 0.137 / 0.145 |
+
+    Gaps over 1 pp, explained (not tuned):
+    - SUGGEST precision -10.8 pp: not gated, never posted. Its validation threshold is lower (0.608
+      against 0.813); 179 of its 260 false pairs are TIMING breaks, which have no true pair in the
+      candidates (2 of 37,709), so any SUGGEST pair on them is false.
+    - Triage F1 -5.2 pp: rules-based triage, independent of the lookback. Every label but
+      CUSTOMER_CREDIT drops (MATCH 0.790 -> 0.729, WRITE_OFF 0.933 -> 0.826, CLAIM 0.860 -> 0.815);
+      the cluster book's test breaks hold more MATCH (40% against 37%) and ONE_TO_MANY.
+    - Coverage +2.0 pp, recall -1.4 pp: book mix. ONE_TO_MANY is 17% of the true pairs on the cluster
+      (63% in candidates, AUTO recall 4.1%) against 7.5% on the sample book (94%, 11.0%).
+    Snapshot ids: match_training_labelled 1426785767722807100 (training and evaluation),
+    journal_line 1964299249303302462, settlement_line 4799480258759866540, break_truth
+    1497351248754246435, recon_match 324835253255874883, recon_match_exact 3977921802797990539,
+    ops_resolution 7278621369244695297. Local champion: file-store version 1, MLflow run
+    60aac1bf55c14859963188ee55779881.
+  - subl-register-champion quxm0dq5qmb2rxo1 (12:13:44): scheduled 0.2 min, ENGINE_FAILED after 0.3 min
+    (failed cluster run 2 of 2: stopped, not rerun). Nothing registered (CAI Registry has no
+    subledger-match). Cause unknown: its project log has 91 bytes (the header) and the API v2 key
+    can list but not download project files (HTTP 404 on :download); the engine console log needs
+    the UI. Step 3 (subledger-scorer) not started.
