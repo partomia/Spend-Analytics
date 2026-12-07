@@ -12,9 +12,9 @@ DAG = (ROOT / "cde" / "dags" / "subledger_dag.py").read_text()
 SPEND_DAG = (ROOT / "cde" / "dags" / "spend_dag.py").read_text()
 DEPLOY = (ROOT / "cde" / "scripts" / "deploy_subl_jobs.sh").read_text()
 DEPLOY_DAG = (ROOT / "cde" / "scripts" / "deploy_subl_dag.sh").read_text()
-ORDER = ["wait_spend", "pins", "legs", "settlement", "ops", "journal", "[balances, gl]", "recon", "candidates", "dq"]
-# deployed but not in the DAG until it passes on the cluster book (OOM on 2026-12-07, CDE run 1547)
-NOT_SCHEDULED = {"build-training-set"}
+ORDER = ["wait_spend", "pins", "legs", "settlement", "ops", "journal", "[balances, gl]", "recon", "candidates", "training",
+         "dq"]
+NOT_SCHEDULED: set[str] = set()
 
 
 def _deployed() -> dict[str, str]:
