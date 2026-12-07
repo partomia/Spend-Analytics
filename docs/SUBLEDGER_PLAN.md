@@ -128,7 +128,7 @@ train -> evaluate (gate) -> register -> endpoint refresh. A sub-ledger failure n
 | **3 Settlement + rules recon** | `generate_settlement` with breaks and truth, `reconcile_rules` R1–R4, `break_queue`, `match_candidate` + features | rules-only close rate and per-break-type recall reported |
 | **4 CDE deploy + DAG** | deploy scripts, DAG with snapshot sensor, the Decision 1 rollout (scheduled with Ravi) | one green DAG run on the cluster, row counts logged |
 | **5 CAI project + ML** | `ci/setup_cai.py --profile spend\|subledger`; jobs, MLflow, gate, registry, `subledger-scorer` | gate decisions logged with real KPIs; endpoint answers all three actions |
-| **5.2 SUGGEST band** (CAI, after the cutover) | global one-to-one assignment, settlement-lag and competing-candidate features, TIMING false matches (Decision 54) | SUGGEST band precision ≥ 0.97 on the test window; then it is released |
+| **5.2 SUGGEST band + triage** (CAI, after the cutover) | no SUGGEST for breaks younger than their file's max settlement lag ("awaiting settlement" in triage); the triage classifier (R26, F1 0.837 < 0.85 on the cluster book); global one-to-one assignment, settlement-lag and competing-candidate features, TIMING false matches (Decision 54; SPEC R34) | SUGGEST band precision ≥ 0.97 on the test window, then it is released; triage macro F1 ≥ 0.85 |
 | **6 Cockpit app** | recon summary, break queue with ageing, trial balance, GL -> journal -> event drill-down, balance explainer | runs locally on parquet and on CAI |
 | **7 Hardening** | anomaly + forecast models, CI for both suites, `platform_ctl.py --project subledger` + Cursor rule, `docs/SUBLEDGER_RUNBOOK.md`, optional Databricks export of gold | CI green, runbook demo done end to end |
 

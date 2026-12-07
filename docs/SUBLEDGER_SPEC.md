@@ -566,6 +566,14 @@ Phase 5.1 is accepted (verify 40/40, gate PASS).
   approval. Phase 5.2 scope: allow each settlement line only one match across all items (global
   assignment); add settlement-lag and competing-candidate features; target the TIMING false
   matches. 5.2 runs on CAI after the cluster cutover.
+  - Phase 5.2 scope as of 2026-12-07 (after the first cluster gate, 6-month lookback: SUGGEST 752
+    matches at precision 0.654, 179 of its 260 false pairs on TIMING breaks; triage macro F1 0.837):
+    1. Suppress SUGGEST for a break younger than its file's maximum settlement lag (its true
+       line may not have arrived yet); triage labels such a break "awaiting settlement" instead
+       of offering a candidate.
+    2. The triage classifier on ops_resolution (R26), now due: rules-based triage F1 0.837 < 0.85.
+    3. The earlier items: global one-to-one assignment (each settlement line matched once across
+       all items), settlement-lag and competing-candidate features, the TIMING false matches.
 - **R35 Laptop scope.** The laptop is for unit tests and a smoke run only.
   scripts/run_subl_local.py gets `--sample` (default 0.10 of customers, deterministic by cif
   hash). verify splits into `verify --smoke` (the sample, a few minutes, run after each fix) and
