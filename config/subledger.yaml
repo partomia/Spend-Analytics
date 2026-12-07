@@ -38,6 +38,7 @@ tables:
   anomaly_truth: "{ref}.anomaly_truth"
   dq_results: "{ref}.dq_results"
   source_snapshot: "{ref}.source_snapshot"
+  job_errors: "{ref}.job_errors"
   # subl_bronze
   generated_leg: "{bronze}.generated_leg"
   stl_npci_upi: "{bronze}.stl_npci_upi"

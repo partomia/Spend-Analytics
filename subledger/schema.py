@@ -112,6 +112,13 @@ TABLES = {
         ("snapshot_ts", "TIMESTAMP"), ("row_count", "BIGINT"), ("pinned_at", "TIMESTAMP"),
         ("generator_version", "STRING"),
     ],
+    # a CAI job's crash (subledger/job_log.run), append-only: the console log and the project files
+    # are not readable with an API v2 key
+    "job_errors": [
+        ("error_ts", "TIMESTAMP"), ("app", "STRING"), ("job_run_id", "STRING"), ("engine_id", "STRING"),
+        ("as_of", "STRING"), ("run_id", "STRING"), ("error_type", "STRING"), ("message", "STRING"),
+        ("traceback", "STRING"), ("memory", "STRING"), ("python", "STRING"),
+    ],
     # ---------------------------------------------------------------- subl_bronze
     "generated_leg": [
         ("leg_id", "STRING"), ("leg_type", "STRING"), ("account_id", "STRING"), ("card_account_id", "STRING"),
@@ -295,7 +302,7 @@ TABLES = {
 LAYER = {
     **{t: "ref" for t in ("gl_chart", "posting_rules", "card_account", "onus_vpa_account", "atm_custodian",
                           "break_truth",
-                          "anomaly_truth", "dq_results", "source_snapshot")},
+                          "anomaly_truth", "dq_results", "source_snapshot", "job_errors")},
     **{t: "bronze" for t in ("generated_leg", "stl_npci_upi", "stl_card_network", "stl_atm_switch", "stl_bbps",
                              "stl_neft_inward")},
     **{t: "silver" for t in ("journal_line", "account_balance_daily", "card_account_balance_daily",
@@ -311,7 +318,7 @@ PARTITION = {
     "gl_chart": None, "posting_rules": None, "card_account": None, "onus_vpa_account": None,
     "atm_custodian": None,
     "break_truth": ("month", "txn_date"), "anomaly_truth": ("month", "posting_date"), "dq_results": None,
-    "source_snapshot": None,
+    "source_snapshot": None, "job_errors": None,
     "generated_leg": ("month", "value_date"),
     **{t: ("month", "settle_date") for t in ("stl_npci_upi", "stl_card_network", "stl_atm_switch", "stl_bbps",
                                              "stl_neft_inward", "settlement_line")},
@@ -343,7 +350,8 @@ def write_mode(table: str) -> str:
     return "merge-on-read" if table in MERGE_ON_READ else "copy-on-write"
 
 
-# Natural keys: every write is an idempotent MERGE on these (ground rule 5). dq_results is append-only.
+# Natural keys: every write is an idempotent MERGE on these (ground rule 5). dq_results and job_errors
+# are append-only.
 MERGE_KEYS = {
     "gl_chart": ["gl_code"],
     "posting_rules": ["event_type", "leg", "line_no"],
@@ -354,6 +362,7 @@ MERGE_KEYS = {
     "anomaly_truth": ["anomaly_id"],
     "dq_results": None,
     "source_snapshot": ["run_id", "source_table"],
+    "job_errors": None,
     "generated_leg": ["leg_id"],
     "stl_npci_upi": ["file_id", "line_no"],
     "stl_card_network": ["file_id", "line_no"],

@@ -18,7 +18,9 @@ tests/subledger/test_truth_isolation.py).
   - the gate (subledger/gate.py, spend.gate's form); a PASS registers the run's model in the
     in-project MLflow registry (the new champion; register_champion copies it to CAI's), a FAIL
     keeps the previous one;
-  - one row in subl_gold.subl_model_run with the PASS / FAIL detail and the snapshot ids read.
+  - one row in subl_gold.subl_model_run with the PASS / FAIL detail and the snapshot ids read;
+  - --register (or SUBL_EVAL_REGISTER=1): on a PASS, the champion into the CAI Registry in this
+    process (subledger/cai_registry.py), after subl_model_run is written.
 
 Reads:   artifacts/subledger/model/<as_of>/ (train_models), <prefix>_subl_gold.match_training_labelled,
          subl_ref.break_truth and the recon tables (Impala on CAI, Spark SQL locally; pinned)
@@ -55,6 +57,8 @@ if str(ROOT) not in sys.path:
 
 import pandas as pd  # noqa: E402
 
+# cai_registry reads CAI's experiment tracking URI at import: before tracking points MLflow at the file store
+from subledger import cai_registry  # noqa: E402,I001
 from subledger import config, evaluation_pd, gate, gold_reader, job_log, match_model, tracking, triage  # noqa: E402
 from subledger.feature_names import FEATURES, feature_hash  # noqa: E402
 from subledger.gold_reader import d  # noqa: E402
@@ -67,6 +71,10 @@ def parse_args(argv=None) -> argparse.Namespace:
     p = argparse.ArgumentParser()
     p.add_argument("--as-of", default=os.environ.get("SUBL_AS_OF") or None)
     p.add_argument("--run-id", default=os.environ.get("SUBL_RUN_ID") or None)
+    p.add_argument("--register", action="store_true",
+                   default=os.environ.get("SUBL_EVAL_REGISTER", "").lower() in ("1", "true", "yes"),
+                   help="on a PASS, register the champion in the CAI Registry in this process "
+                        "(subledger/cai_registry.py; the standalone subl-register-champion stays)")
     args, _ = p.parse_known_args(argv)
     return args
 
@@ -100,7 +108,7 @@ def triaged(breaks: pd.DataFrame, pairs: pd.DataFrame) -> pd.DataFrame:
     return tb
 
 
-def run(g: gold_reader.Gold, as_of: date | None, run_id: str | None) -> dict:
+def run(g: gold_reader.Gold, as_of: date | None, run_id: str | None, register: bool = False) -> dict:
     started = time.time()
     as_of = g.resolve(SET, as_of, run_id)
     folder = match_model.model_dir(as_of)
@@ -193,14 +201,20 @@ def run(g: gold_reader.Gold, as_of: date | None, run_id: str | None) -> dict:
     for line in lines:
         print(line, flush=True)
     logger.info("gate as of %s: %s", as_of, "PASS" if passed else "FAIL")
-    return {**out, "ok": True}
+    registry = None
+    if register and passed and out["champion"] is not None and config.sample_fraction() >= 1:
+        registry = cai_registry.register_champion()
+    elif register:
+        logger.info("--register: nothing to register (gate %s, champion %s)", "PASS" if passed else "FAIL",
+                    out["champion"])
+    return {**out, "registry": registry, "ok": True}
 
 
 def main(argv=None, spark=None) -> dict:
     args = parse_args(argv)
-    return run(gold_reader.connect(spark), date.fromisoformat(args.as_of) if args.as_of else None, args.run_id)
+    return run(gold_reader.connect(spark), date.fromisoformat(args.as_of) if args.as_of else None, args.run_id,
+               args.register)
 
 
 if __name__ == "__main__":
-    job_log.start("subl-model-evaluation")
-    main()
+    job_log.run("subl-model-evaluation", main)

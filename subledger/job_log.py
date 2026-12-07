@@ -3,10 +3,15 @@ v2 key): artifacts/subledger/logs/<app>-<utc>.log, read over the API v2 files en
 job runs. Each record is flushed as written; a heartbeat thread adds the process's resident memory
 and the engine's cgroup memory every `every_s` seconds; an uncaught exception's traceback goes
 in too. Only on CAI (CDSW_PROJECT_ID set): local runs and tests keep their own logging.
+
+The API v2 key can list the project files but not download them, so run() is the jobs' entry point:
+unbuffered stdout, faulthandler, and a traceback printed to stdout and recorded in subl_ref.job_errors
+through Impala, where it can be read.
 """
 
 from __future__ import annotations
 
+import faulthandler
 import logging
 import os
 import sys
@@ -86,3 +91,56 @@ def start(app: str, every_s: int = 60) -> Path | None:
 
     threading.Thread(target=beat, name="memory-heartbeat", daemon=True).start()
     return path
+
+
+def record_error(app: str, exc: BaseException, tb: str, gold=None) -> bool:
+    """One row in subl_ref.job_errors through Impala (or the given Gold). Never raises: a failure to
+    record is printed, and the job still fails with its own error."""
+    try:
+        import pandas as pd
+
+        from subledger import gold_reader
+        g = gold or gold_reader.ImpalaGold()
+        g.ensure("job_errors")
+        g._insert("job_errors", pd.DataFrame([{
+            "error_ts": datetime.now(timezone.utc).replace(tzinfo=None), "app": app,
+            "job_run_id": os.environ.get("CDSW_JOB_RUN_ID") or os.environ.get("JOB_RUN_ID"),
+            "engine_id": os.environ.get("CDSW_ENGINE_ID"),
+            "as_of": os.environ.get("SUBL_AS_OF"), "run_id": os.environ.get("SUBL_RUN_ID"),
+            "error_type": type(exc).__name__, "message": str(exc)[:2000], "traceback": tb[-30000:],
+            "memory": memory_line(), "python": sys.version.split()[0]}]))
+        print(f"{app}: traceback recorded in subl_ref.job_errors", flush=True)
+        return True
+    except Exception as e:  # noqa: BLE001 - the job's own error is the one to surface
+        print(f"{app}: could not record the error in subl_ref.job_errors: {type(e).__name__}: {e}", flush=True)
+        return False
+
+
+def run(app: str, fn, *args, **kwargs):
+    """A CAI job's entry point: unbuffered output (python -u), faulthandler (a hard crash dumps every
+    thread's stack to stdout), the project log (start), and a top-level handler that prints the
+    traceback to stdout and, on CAI, records it in subl_ref.job_errors before the job fails."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(line_buffering=True, write_through=True)
+        except (AttributeError, ValueError):
+            pass
+    os.environ["PYTHONUNBUFFERED"] = "1"
+    try:
+        faulthandler.enable(file=sys.__stdout__, all_threads=True)
+    except (AttributeError, ValueError, OSError):   # no file descriptor (a captured stdout)
+        pass
+    start(app)
+    print(f"{app}: started, python {sys.version.split()[0]}, {memory_line()}", flush=True)
+    try:
+        out = fn(*args, **kwargs)
+    except BaseException as e:
+        if isinstance(e, SystemExit) and e.code in (None, 0):
+            raise
+        tb = traceback.format_exc()
+        print(tb, flush=True)
+        if on_cai():
+            record_error(app, e, tb)
+        raise
+    print(f"{app}: finished, {memory_line()}", flush=True)
+    return out
