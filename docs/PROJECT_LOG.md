@@ -1930,3 +1930,30 @@ pushed change gets a cluster run the same day, smallest unit first (one stage, t
     own hadoop-cli add-on aside) and deletes a profile's `retired_jobs`. Dry run first, then applied to
     rsingh-subledger: Spark add-on removed from subl-model-evaluation, subl-feature-engineering deleted;
     a second dry run shows no change. The spend dry run shows no change.
+- **R44 retry: two more attempts, both failed; build-training-set stays out of the DAG.**
+  - DAG without build-training-set (db2baaf, the 10-stage graph of ca3ed16) deployed 06:14 UTC, so
+    tonight's 01:00 run does not include it. The job stays deployed, run by hand only.
+  - Own sizing for build-training-set: 12 executors x 1 core, 20g + 4g overhead, 800 shuffle
+    partitions, AQE with skew join (deploy_subl_jobs.sh `TRAINSET_RESOURCES`; job recreated 06:17).
+  - Run 1548 (06:18-06:43, 25.6 min, repository at db2baaf, old day-by-day pool): executors 9 and 3
+    OOMKilled (exit 137) at 06:43, then "Checkpoint block rdd_56_2 not found". Skewed: stage 49,
+    63 tasks, duration median 3.2 s / max 235.5 s, peak execution memory 487 MB / 19.7 GB, spill
+    0 / 4.9 GB; stage 42 the same shape (3.6 s / 189 s, 474 MB / 18.2 GB). Peak executor heap 18.1 GB.
+  - 15b1960: the pool is one row per item with its open span (avail..open_end) and the blocking joins
+    test the break's day against the span; the amount block joins on the exact txn date.
+    `test_candidates_equal_the_day_by_day_pool` checks the candidates and features equal the old
+    pool's. Full suite 434 passed. Impala estimate on the cluster book (as_of 2026-12-05): 12.6M pool
+    rows (ledger 12.3M, settlement 0.3M) against 23.5M for the day-by-day pool, so the ~727M of run
+    1547 was not the pool itself.
+  - Run 1549 (07:06-07:28, 22.3 min, repository at 15b1960, last attempt of the day): the skew is
+    gone, the memory is not. Heaviest stage 43 (67 tasks, 8.9 min): duration median 70.0 s / max
+    110.7 s, peak execution memory 11.8 / 14.2 GB, spill 157 / 364 MB, shuffle read 60 / 61 MB; stage
+    36 (64 tasks) 27.0 / 43.7 s, 4.7 / 5.7 GB. Peak executor heap 19.1 GB of 20g. It failed on disk,
+    not heap: at 07:27:53 the node of executor 5 ran low on ephemeral storage (9.4 GB free against a
+    10.7 GB eviction threshold) and Kubernetes evicted it (exit 137). Its local-checkpoint blocks
+    went with it, and stage 44 aborted with "Checkpoint block rdd_27_34 not found".
+  - match_training_set and match_scoring_set not written; the CAI chain not run. Not resubmitted.
+  - Next: a 60 MB shuffle read growing to ~12 GB of execution memory per task points at the blocking
+    joins (the amount block spreads each break over 3 buckets x 15 days) rather than the pool. Count the
+    blocked pairs per block in Impala before the next run. Replace localCheckpoint with checkpoints to
+    the warehouse or plain table writes, so a lost executor costs a retry, not the run.
