@@ -15,6 +15,7 @@ cde repository sync --name rsingh-spend-anl-pipeline
 cde repository describe --name rsingh-spend-anl-pipeline   # signature must equal origin/main
 ```
 
-- Cluster work, so only inside the 04:00-13:00 UTC window; outside it, report the pending sync instead.
+- Cluster work, so only inside the cluster window (cluster-window.mdc: 02:15-19:45 UTC, never during
+ the 19:45-02:15 nightly runs); outside it, report the pending sync instead.
 - The sub-ledger repository `rsingh-spend-anl-subl-pipeline` tracks `feature/subledger` and is synced
   on its own schedule, not by this rule.

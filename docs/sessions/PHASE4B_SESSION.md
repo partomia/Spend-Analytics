@@ -5,8 +5,9 @@ docs/SUBLEDGER_SIZING.md, docs/PROJECT_LOG.md (the Phase 4a and R1 entries), and
 .cursor/rules/start-stop-project.mdc.
 
 Rules for this session:
-- Cluster work only inside the 04:00-13:00 UTC window. Do not start a stage that cannot
-  finish before 12:45 UTC; stop and report instead.
+- Cluster work only inside the cluster window (.cursor/rules/cluster-window.mdc: 02:15-19:45
+  UTC, not 05:45-06:45 on the 1st). Do not start a stage expected to still be running at
+  19:45 UTC; stop and report instead.
 - Write only to rsingh_spend_anl_subl_* databases and rsingh-spend-anl-subl-* CDE resources.
   Spend tables are read-only, through pinned snapshots.
 - Dry-run before every create or write.

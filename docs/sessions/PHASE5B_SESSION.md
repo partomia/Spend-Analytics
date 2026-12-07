@@ -5,7 +5,8 @@ Phase 5, 5.1 and 4c entries in docs/PROJECT_LOG.md, ci/setup_cai.py, cai/jobs/sy
 and .cursor/rules/*.mdc.
 
 Rules for this session:
-- Cluster work only in the 04:00-13:00 UTC window.
+- Cluster work only in the cluster window (.cursor/rules/cluster-window.mdc: 02:15-19:45 UTC, not
+  05:45-06:45 on the 1st; no run started that would still be running at 19:45 UTC).
 - Create only the rsingh-subledger CAI project and its own jobs, model and keys. Never
   stop, restart or modify Spend's CAI app, jobs or models.
 - Dry-run before every create.

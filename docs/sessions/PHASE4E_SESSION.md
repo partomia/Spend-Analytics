@@ -16,7 +16,8 @@ Order of the day: Step 0 (checks 0.1 / 0.2) -> Steps 1-5 (this phase) -> Step 6 
 dev) -> Step 7 (R44 promoted to prod subl) -> Step 8 (the CAI chain, Phase 5b step 2 items 1-5).
 
 Rules for this session:
-- Cluster work only in the 04:00-13:00 UTC window; start no stage that cannot finish by 12:45.
+- Cluster work only in the cluster window (.cursor/rules/cluster-window.mdc: 02:15-19:45 UTC, not
+  05:45-06:45 on the 1st); start no stage expected to still be running at 19:45 UTC.
 - Dev writes only to rsingh_spend_anl_subldev_{bronze,silver,gold,ref} and
   rsingh-spend-anl-subldev-* CDE resources. Dev never writes to any subl_* database or
   rsingh-spend-anl-subl-* resource. Spend tables are read-only, through pinned snapshots.
@@ -113,7 +114,7 @@ gate runs (PASS or FAIL is reported, not required, on a 10% sample).
 1. feature/subledger at the green dev commit; sync rsingh-spend-anl-subl-pipeline.
 2. deploy_subl_jobs.sh (build-training-set) and deploy_subl_dag.sh, dry runs first.
 3. Trigger subledger_pipeline once manually for as_of 2026-12-05 (or the latest dq-green
-   as_of); the run must finish before 12:45 UTC, else defer to the 01:00 run.
+   as_of); the run must finish before 19:45 UTC, else defer to the 01:00 run.
 
 ## Step 8 - The CAI chain on prod subl (Phase 5b step 2 items 1-5)
 

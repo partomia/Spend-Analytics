@@ -1,0 +1,21 @@
+---
+description: When manual cluster runs, syncs and deploys are allowed, and who approves them
+alwaysApply: true
+---
+
+# Cluster window
+
+Manual cluster work (CDE or CAI runs, repository syncs, deploys) is allowed
+**02:15-19:45 UTC** (07:45-01:15 IST), except on the **1st of the month from 05:45 to
+06:45 UTC** (CASA).
+
+- Do not START a run that is expected to still be running at 19:45 UTC, or inside the
+  CASA hour on the 1st. Judge it by the measured runtime (PROJECT_LOG, the last runs) or,
+  for a first run, an estimate stated in the report.
+- 19:45-02:15 UTC is reserved for the nightly runs (Mule, Spend, Churn, Collections, subl):
+  no manual CDE or CAI runs, no repository syncs, no deploys. Work that falls there is
+  reported as pending, with the run it still needs, and done first in the next window.
+- Approvals come from Ravi. If a step needs a "go" and he is not available, stop and wait;
+  do not proceed.
+- This replaces the earlier 04:00-13:00 UTC window and its 12:30 / 12:45 UTC cutoffs,
+  wherever a session file or an older instruction still names them.

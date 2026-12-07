@@ -8,7 +8,8 @@ docs/SUBLEDGER_SIZING.md (the incremental-writes design) and the Phase 4b entry 
 docs/PROJECT_LOG.md.
 
 Same rules as Phase 4b:
-- Cluster work only in the 04:00-13:00 UTC window.
+- Cluster work only in the cluster window (.cursor/rules/cluster-window.mdc: 02:15-19:45 UTC, not
+  05:45-06:45 on the 1st; no run started that would still be running at 19:45 UTC).
 - Write only to subl_* databases and rsingh-spend-anl-subl-* resources.
 - Dry-run before writes; never --scope platform.
 - Check progress every 5 minutes at most.

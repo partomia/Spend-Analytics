@@ -3,8 +3,8 @@
 Read first: docs/R1_ROLLOUT_RUNBOOK.md, docs/SUBLEDGER_SPEC.md (rulings R1 and R36-R39),
 and .cursor/rules/start-stop-project.mdc.
 
-Work only inside the 04:00-13:00 UTC window. If a step cannot finish before 12:30 UTC,
-do not start it.
+Work only inside the cluster window (.cursor/rules/cluster-window.mdc: 02:15-19:45 UTC, not
+05:45-06:45 on the 1st). If a step is expected to still be running at 19:45 UTC, do not start it.
 
 ## Step 0 - Push the branch
 

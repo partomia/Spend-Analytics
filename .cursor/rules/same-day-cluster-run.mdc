@@ -10,7 +10,8 @@ run to be tested.
 
 - Start with the smallest unit that proves the change: one stage or one job run on its own,
   then the chain (the DAG trigger or the CAI job dependencies).
-- The run happens inside the 04:00-13:00 UTC cluster window. A change pushed outside it is
+- The run happens inside the cluster window (cluster-window.mdc: 02:15-19:45 UTC, no run
+  started that would still be running at 19:45). A change pushed too late for that is
   reported as untested, with the run it still needs, and is run first in the next window.
 - Report the run's result (exit status, runtime, the check it proves) next to the change.
   A change whose cluster run failed or was not done is not reported as done.
