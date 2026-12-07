@@ -2063,3 +2063,20 @@ pushed change gets a cluster run the same day, smallest unit first (one stage, t
     subledger-match). Cause unknown: its project log has 91 bytes (the header) and the API v2 key
     can list but not download project files (HTTP 404 on :download); the engine console log needs
     the UI. Step 3 (subledger-scorer) not started.
+- **Registration made observable (2b2f7f0; full suite 446 passed).** No console log was available for
+  quxm0dq5qmb2rxo1. `subledger/job_log.run` is now the CAI jobs' entry point: unbuffered stdout,
+  faulthandler to stdout, and a top-level handler that prints the traceback and records it in
+  `subl_ref.job_errors` through Impala (created 12:28 UTC). Registration moved to
+  `subledger/cai_registry.py` with a pre-flight (on CAI, cmlapi importable, CAI tracking URI not the file
+  store, registry and experiment names set) that fails fast with the problems named;
+  `subl-model-evaluation --register` (or SUBL_EVAL_REGISTER=1) registers in the same process on a PASS;
+  the standalone subl-register-champion stays.
+  - subl-sync-code 02xypsgocdh15h7z (12:30:05, to bring the project to 2b2f7f0): still
+    ENGINE_SCHEDULING at 13:07 (37 min). Not resubmitted; the approved registration run waits for it.
+  - For the platform admin, the quota is not the cause: Site Administration shows the default user quota
+    100 vCPU / 500 GB (no custom quotas) and rsingh at 5 vCPU / 17 GB reserved, 0 jobs running.
+    Workspace federal-cml-ws reports healthy; mlcpu-38b5 4 of max 8 m5.8xlarge, mlcpu-d697 1 of max 10
+    m5.2xlarge, no scale-up. Stalls today: 08:33 (sync, stopped at 20 min, 2026-12-06), 09:52
+    (training, ENGINE_FAILED at 60 min), 10:00 (cxr-05-nightly-worklist, the same), 12:30 (sync);
+    meanwhile 09:44, 12:07, 12:09 and 12:13 scheduled in 0.2-0.3 min. Intermittent, across projects:
+    the engine pods' Pending events in the workspace's Kubernetes would show why.
