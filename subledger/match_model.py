@@ -16,13 +16,16 @@ pandas and sklearn only: the frames are the breaks' candidates, small enough for
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import HistGradientBoostingClassifier
 
 from subledger import config
 from subledger.feature_names import FEATURES
+
+if TYPE_CHECKING:
+    from sklearn.ensemble import HistGradientBoostingClassifier
 
 ADJUST_GL = {"charges": "5200", "income": "4400"}     # the team's ADJUST_CHARGES / ADJUST_INCOME contras
 
@@ -66,6 +69,8 @@ def window(df: pd.DataFrame, s: dict, name: str) -> pd.DataFrame:
 
 
 def train(df: pd.DataFrame) -> HistGradientBoostingClassifier:
+    from sklearn.ensemble import HistGradientBoostingClassifier   # not in the CDE python env (build-training-set)
+
     m = config.settings()["model"]
     lab = df[df["label"].notna()]
     clf = HistGradientBoostingClassifier(max_iter=int(m["max_iter"]), learning_rate=float(m["learning_rate"]),
