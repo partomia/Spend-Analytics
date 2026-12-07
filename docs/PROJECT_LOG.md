@@ -2080,3 +2080,14 @@ pushed change gets a cluster run the same day, smallest unit first (one stage, t
     (training, ENGINE_FAILED at 60 min), 10:00 (cxr-05-nightly-worklist, the same), 12:30 (sync);
     meanwhile 09:44, 12:07, 12:09 and 12:13 scheduled in 0.2-0.3 min. Intermittent, across projects:
     the engine pods' Pending events in the workspace's Kubernetes would show why.
+  - Ravi's go at 13:16: 02xypsgocdh15h7z stopped (ENGINE_STOPPING until its 60-min limit, ENGINE_STOPPED
+    13:32; a 13:17 submit was ENGINE_SKIPPED behind it). Fresh sync g7hk30ck7ndo9gmx (13:32:16): engine
+    in 0.2 min, ENGINE_SUCCEEDED in 0.1 min; project files match 2b2f7f0, pins 2026-12-05 /
+    subl-20261205-47675aba.
+  - subl-register-champion omdvftstsu13axfs (13:33:03, the approved third run): the start POST timed out
+    at 60 s but created the run; ENGINE_SCHEDULING for 60 min, ENGINE_FAILED 14:33 without an engine.
+    `rsingh_spend_anl_subl_ref.job_errors` has 0 rows: the job never ran. Nothing registered; not
+    resubmitted today. Every 60-min stall today began with a start POST that timed out; the quick
+    POSTs (12:07, 13:32) got engines in seconds: the workspace control plane, not the job's resources.
+  - Next (2026-12-08, after the 01:00 UTC run's checks): register through
+    `subl-model-evaluation --register` instead of the standalone job (one engine fewer), then step 3.
