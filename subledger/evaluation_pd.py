@@ -3,7 +3,7 @@
 evaluation.TruthLabels and evaluation.model_kpis, ported: the answer key, the window's rule
 matches and the team's confirmations come from SQL (subledger/gold_reader.py: Impala on CAI, Spark
 SQL locally), the joins to the ledger items run in the engine, and the KPIs are computed in pandas
-on the frames match_training_set gives. tests/subledger/test_jobs.py checks that both give the same
+on the frames match_training_labelled gives. tests/subledger/test_jobs.py checks that both give the same
 KPIs on the same world. The only module besides evaluation.py that reads subl_ref.break_truth.
 """
 

@@ -60,7 +60,8 @@ tables:
   ops_resolution: "{gold}.ops_resolution"
   model_match: "{gold}.model_match"
   break_triage: "{gold}.break_triage"
-  match_training_set: "{gold}.match_training_set"   # build_training_set (R44)
+  match_training_set: "{gold}.match_training_set"   # build_training_set: point-in-time rows by break_month (R45)
+  match_training_labelled: "{gold}.match_training_labelled"   # the as_of snapshot training reads (R45)
   match_scoring_set: "{gold}.match_scoring_set"
   posting_anomaly_score: "{gold}.posting_anomaly_score"
   cash_forecast: "{gold}.cash_forecast"
@@ -263,6 +264,11 @@ model:
   forecaster: amazon/chronos-2
   device: ""
   local_dir: ""
+
+training:
+  # R45: the match model's training history, score dates from the first day of the month this
+  # many months before as_of's month; build_training_set backfills it one month per CDE run
+  lookback_months: 6
 
 endpoint:
   url: ""                           # SUBL_ENDPOINT_URL (subledger-scorer)

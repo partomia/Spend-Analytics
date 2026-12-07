@@ -523,7 +523,7 @@ def test_point_in_time(run_full):
     matches) dated after the scoring date."""
     frames, lines, _ = run_full
     jl, sl, rm, ops = _model_inputs(frames, lines)
-    full = _cols(features.build(jl, sl, rm, ops, AS_OF)[0]).localCheckpoint()
+    full = _cols(features.build(jl, sl, rm, ops, AS_OF)[0]).cache()
     days = (full.where((F.col("score_date") > F.lit(START + timedelta(days=45))) & (F.col("score_date") < F.lit(EARLIER)))
             .groupBy("score_date").count().orderBy(F.col("count").desc(), "score_date").limit(2).collect())
     assert days, "no breaks to score"
@@ -584,11 +584,11 @@ def test_candidates_equal_the_day_by_day_pool(run_full, monkeypatch):
     features of the pool exploded to one row per item and open day (OOM / disk on the cluster book)."""
     frames, lines, _ = run_full
     jl, sl, rm, ops = _model_inputs(frames, lines)
-    new = _cols(features.build(jl, sl, rm, ops, AS_OF)[0]).localCheckpoint()
+    new = _cols(features.build(jl, sl, rm, ops, AS_OF)[0]).cache()
     with monkeypatch.context() as m:
         m.setattr(features, "pool", _old_pool)
         m.setattr(features, "_blocked", _old_blocked)
-        old = _cols(features.build(jl, sl, rm, ops, AS_OF)[0]).localCheckpoint()
+        old = _cols(features.build(jl, sl, rm, ops, AS_OF)[0]).cache()
     n = old.count()
     assert n > 100 and new.count() == n
     assert old.exceptAll(new).count() == 0 and new.exceptAll(old).count() == 0
@@ -719,17 +719,16 @@ def train_set(spark, run_full):
     jl, sl, rm, ops = _model_inputs(frames, lines)
     rows, s = training_set.training(jl, sl, rm, ops, AS_OF)
     sc = training_set.scoring(jl, sl, rm, ops, frames["break_queue"], AS_OF)
-    tables = {"match_training_set": training_set.conformed(spark, rows, "match_training_set", AS_OF, "t-set")
-              .localCheckpoint(),
-              "match_scoring_set": training_set.conformed(spark, sc, "match_scoring_set", AS_OF, "t-set")
-              .localCheckpoint(),
+    tables = {"match_training_labelled": training_set.conformed(spark, rows, "match_training_labelled", AS_OF,
+                                                                "t-set").cache(),
+              "match_scoring_set": training_set.conformed(spark, sc, "match_scoring_set", AS_OF, "t-set").cache(),
               "break_truth": frames["break_truth"], "journal_line": lines,
               "settlement_line": frames["settlement_line"], "recon_match": frames["recon_match"],
               "recon_match_exact": frames["recon_match_exact"], "ops_resolution": frames["ops_resolution"]}
     g = gold_reader.SparkGold(spark, tables)
     where = f"t.as_of = DATE'{AS_OF}'"
-    return {"split": s, "g": g, "pairs": g.read("match_training_set", f"{where} AND row_kind = 'PAIR'"),
-            "breaks": g.read("match_training_set", f"{where} AND row_kind = 'BREAK'"),
+    return {"split": s, "g": g, "pairs": g.read("match_training_labelled", f"{where} AND row_kind = 'PAIR'"),
+            "breaks": g.read("match_training_labelled", f"{where} AND row_kind = 'BREAK'"),
             "scoring": g.read("match_scoring_set", where)}
 
 
@@ -775,6 +774,65 @@ def test_training_set_equals_the_old_path(train_set, model_run, run_full):
     for c in ("amount", "record_type", "has_twin", "open_at_triage", "gl_code"):
         a, b = mb[f"{c}_old"].astype(object), mb[c].astype(object)
         assert all((x == y) or (pd_isna(x) and pd_isna(y)) for x, y in zip(a, b)), c
+
+
+def _row_hashes(spark, rows):
+    """One sha per match_training_set row over every column but as_of and run_id."""
+    from subledger import schema, training_set
+    cols = [c for c, _ in schema.TABLES["match_training_set"] if c not in ("as_of", "run_id")]
+    conf = training_set.conformed(spark, rows, "match_training_set", AS_OF, "t")
+    return conf.select("row_id", F.sha2(F.concat_ws("|", *[F.coalesce(F.col(c).cast("string"), F.lit("<null>"))
+                                                          for c in cols]), 256).alias("h"))
+
+
+def test_chunked_backfill_plus_nights_equals_the_one_shot(spark, run_full):
+    """R45: match_training_set built month by month on an earlier book, then night by night (each
+    night on the book as it stood that night), has the one-shot build's rows, hash for hash."""
+    from subledger import training_set
+    frames, lines, _ = run_full
+    jl, sl, rm, ops = _model_inputs(frames, lines)
+    first = training_set.lookback_start(AS_OF)
+    one = _row_hashes(spark, training_set.pit(jl, sl, rm, ops, AS_OF, first, AS_OF)).cache()
+
+    def upto(d):
+        return (jl.where(F.col("posting_date") <= F.lit(d)), sl.where(F.col("settle_date") <= F.lit(d)),
+                rm.where(F.col("matched_on") <= F.lit(d)), ops.where(F.col("action_date") <= F.lit(d)))
+
+    base = AS_OF - timedelta(days=3)
+    months = training_set.months(training_set.lookback_start(base), base)
+    assert len(months) >= 5 and months[-1] == base.strftime("%Y-%m")
+    parts = [training_set.pit(*upto(base), base, *training_set.month_span(m, base)) for m in months]
+    nights = [base + timedelta(days=i) for i in (1, 2, 3)]
+    parts += [training_set.pit(*upto(d), d, d, d) for d in nights]
+    chunked = parts[0]
+    for p in parts[1:]:
+        chunked = chunked.unionByName(p)
+    assert chunked.where(F.col("break_month") != F.date_format("score_date", "yyyy-MM")).count() == 0
+    two = _row_hashes(spark, chunked).cache()
+    n = one.count()
+    assert n > 100 and two.count() == n and two.select("row_id").distinct().count() == n
+    assert one.exceptAll(two).count() == 0 and two.exceptAll(one).count() == 0
+
+
+def test_lookback_bounds_the_training_history(spark, run_full, monkeypatch):
+    """R45: training.lookback_months keeps the breaks scored from the first day of the month that
+    many months before as_of's month; the split is taken on those alone."""
+    from subledger import training_set
+    assert training_set.lookback_start(date(2026, 12, 5)) == date(2026, 6, 1)
+    assert training_set.months(date(2026, 6, 1), date(2026, 12, 5))[::6] == ["2026-06", "2026-12"]
+    assert training_set.month_span("2026-12", date(2026, 12, 5)) == (date(2026, 12, 1), date(2026, 12, 5))
+    assert training_set.month_span("2026-02", date(2026, 12, 5)) == (date(2026, 2, 1), date(2026, 2, 28))
+    frames, lines, _ = run_full
+    jl, sl, rm, ops = _model_inputs(frames, lines)
+    monkeypatch.setitem(config.settings()["training"], "lookback_months", 2)
+    rows, s = training_set.training(jl, sl, rm, ops, AS_OF)
+    first = date(2025, 6, 1)
+    got = rows.groupBy("row_kind").agg(F.min("score_date").alias("d"), F.count("*").alias("n")).collect()
+    assert {r["row_kind"] for r in got} == {"PAIR", "BREAK"} and all(r["d"] >= first for r in got)
+    assert s["train_end"] >= first
+    full = features.build(jl, sl, rm, ops, AS_OF)[0].where(F.col("score_date") >= F.lit(first))
+    kept = rows.where("row_kind = 'PAIR' AND split_window != 'train'").select("pair_id")
+    assert kept.exceptAll(full.select("pair_id")).count() == 0 and kept.count() > 0
 
 
 def pd_dates(s):
@@ -904,10 +962,10 @@ def test_pandas_jobs_train_and_gate_on_the_training_set(train_set, tmp_path, mon
     tr = load(ROOT / "cai" / "subledger" / "jobs" / "train_models.py").run(g, None, "t-set")
     s = train_set["split"]
     assert tr["ok"] and tr["train_end"] == str(s["train_end"]) and tr["val_end"] == str(s["val_end"])
-    assert set(tr["source_snapshots"]) == {"match_training_set"}
+    assert set(tr["source_snapshots"]) == {"match_training_labelled"}
     out = load(ROOT / "cai" / "subledger" / "jobs" / "evaluate_models.py").run(g, AS_OF, None)
     assert out["ok"] and isinstance(out["gate_passed"], bool) and out["kpis"]["model_matches"] >= 0
-    assert {"match_training_set", "break_truth", "journal_line", "settlement_line", "recon_match",
+    assert {"match_training_labelled", "break_truth", "journal_line", "settlement_line", "recon_match",
             "recon_match_exact", "ops_resolution"} <= set(out["source_snapshots"])
     run = g.frames["subl_model_run"].toPandas()
     assert len(run) == 1 and run["run_id"].iloc[0] == "t-set" and run["triggered_by"].iloc[0] == "local"

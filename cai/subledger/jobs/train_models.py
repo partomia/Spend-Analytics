@@ -2,7 +2,7 @@
 """
 Sub-ledger CAI job 1 of 3 (Phase 5, R23; pandas only, R44): train the match model.
 
-From <prefix>_subl_gold.match_training_set (CDE build_training_set) as of --as-of:
+From <prefix>_subl_gold.match_training_labelled (CDE build_training_set) as of --as-of:
   - the split (model.split on the labelled and positive pairs per break date, the test window
     widened to gate.min_test_positives ops-confirmed pairs), checked against the windows the
     CDE stage wrote;
@@ -13,7 +13,7 @@ picks it on the validation window and writes it to the model's metadata. Logs th
 (subledger/tracking.py; not registered: evaluate_models gates first). No answer key here: the
 labels are the team's.
 
-Reads:   <prefix>_subl_gold.match_training_set (Impala on CAI, Spark SQL locally; pinned snapshot)
+Reads:   <prefix>_subl_gold.match_training_labelled (Impala on CAI, Spark SQL locally; pinned snapshot)
 Writes:  artifacts/subledger/model/<as_of>/{model.pkl, train.json}
 
 CAI job subl-model-training (ci/cai_profiles.py, the chain's head), or locally:
@@ -52,13 +52,13 @@ from subledger.gold_reader import d  # noqa: E402
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-SET = "match_training_set"
+SET = "match_training_labelled"
 
 
 def parse_args(argv=None) -> argparse.Namespace:
     p = argparse.ArgumentParser()
     p.add_argument("--as-of", default=os.environ.get("SUBL_AS_OF") or None,
-                   help="default: the latest as_of of match_training_set")
+                   help="default: the latest as_of of match_training_labelled")
     p.add_argument("--run-id", default=os.environ.get("SUBL_RUN_ID") or None,
                    help="accepted for the runner; the training set carries the CDE run's id")
     args, _ = p.parse_known_args(argv)

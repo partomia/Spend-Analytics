@@ -649,6 +649,43 @@ Phase 5.1 is accepted (verify 40/40, gate PASS).
     plus every month-end; older partitions are dropped by the run that writes a new as_of
     (Iceberg expire_snapshots then frees the files).
 
+### Ruling R45 (Phase 5b, 2026-12-07). Recorded as Decision 65 in SUBLEDGER_PLAN.md
+
+- **R45 The training set is built incrementally, in month chunks, from a bounded history.**
+  R44's one-shot build failed four times on the cluster book (CDE runs 1546-1549): every break
+  since the start of the book in one Spark job, with lost executors taking their localCheckpoint
+  blocks with them.
+  - Blocking: build-training-set keeps match-candidates' blocking (same GL and sign with amounts
+    within one log-bucket and txn dates within the window, or the same normalised reference, or
+    the same batch and counterparty), plus the point-in-time test that the candidate is open on
+    the break's day. Counted in Impala on the cluster book, as_of 2026-12-05
+    (`scripts/subl_blocking_counts.py`): the amount block gives 723M pairs over 1.23M breaks of
+    20 months (ledger breaks median 195 / p99 821 / max 1,037 per break; settlement breaks
+    1,048 / 8,043 / 9,000); reference 0.2M, batch 3.4M. One night of match-candidates gives the
+    same shape per item (ledger 136 / 729 / 953, settlement lines 202 / 6,854 / 8,536; 8.9M amount
+    pairs). The blocking is not the cause; the volume is: 30-45M amount pairs per break month.
+  - History: training.lookback_months (default 6) bounds it. The training rows are the breaks
+    from the first day of the month lookback_months before as_of's month up to as_of.
+  - match_training_set holds the point-in-time rows only: every candidate of every break with its
+    features and both sides' raw references, no label. Partitioned by break_month (yyyy-MM of the
+    score date), merge key (break_month, row_id). A row depends only on data dated on or before
+    its score date, so it is written once:
+    - backfill: `--break-month YYYY-MM`, one month per CDE run, overwrites that month's rows;
+      a failure costs one month;
+    - nightly (incremental): the score dates after the table's latest, up to as_of, overwrite
+      those dates' rows. A missed night is caught up by the next.
+  - match_training_labelled is what training and evaluation read (R44's match_training_set,
+    same columns): an as_of snapshot of the lookback's rows with the team's labels as of as_of,
+    the train / validate / test windows, the train window's labelled pairs only, and the test
+    window's BREAK rows. It is rebuilt each night from match_training_set (no blocking).
+    Retention as R22.
+  - match_scoring_set: unchanged (the as_of breaks, score date as_of).
+  - No localCheckpoint: an intermediate that must survive a lost executor is written to a gold
+    scratch table (`tmp_trainset_*`, dropped at the end of the run).
+  - Tests: a chunked backfill plus incremental nights equals the one-shot build on the sample
+    book, row hash for row hash; the point-in-time and truth-isolation tests still pass. The gate
+    is reported locally with the 6-month lookback against the full history.
+
 ### Volume notes
 
 About 31.5M events give roughly 70–100M journal lines and about 120M account-day balances.

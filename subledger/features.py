@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import functools
 import math
-from datetime import date
+from datetime import date, timedelta
 
 import pandas as pd
 from pyspark.sql import DataFrame, Window
@@ -253,9 +253,35 @@ def break_frame(led: DataFrame, stl: DataFrame, as_of: date) -> DataFrame:
     return side(led, "LEDGER").unionByName(side(stl, "SETTLEMENT"))
 
 
-def build(jl: DataFrame, sl: DataFrame, rule_matches: DataFrame, ops: DataFrame, as_of: date
-          ) -> tuple[DataFrame, DataFrame]:
-    """(every break up to as_of with its point-in-time candidates and features, the breaks)."""
+def cached(df: DataFrame, name: str) -> DataFrame:
+    """The default stage: Spark's cache, which a lost executor's blocks recompute from the lineage."""
+    return df.cache()
+
+
+def in_days(df: DataFrame, start: date | None, end: date) -> DataFrame:
+    """The rows whose score_date is in [start, end] (start None: from the first)."""
+    keep = F.col("score_date") <= F.lit(end)
+    return df.where(keep if start is None else keep & (F.col("score_date") >= F.lit(start)))
+
+
+def chunk_candidates(led: DataFrame, stl: DataFrame, as_of: date, start: date | None, end: date) -> DataFrame:
+    """candidates() of the breaks scored in [start, end] only. The pool keeps the items open on some
+    day of the span, so a break's candidates are those of the one-shot build (R45)."""
+    h = timedelta(days=int(config.settings()["model"]["pool_horizon_days"]))
+
+    def near(x):   # an item leaves the pool pool_horizon_days after its txn date
+        return x if start is None else x.where(F.col("txn_date") >= F.lit(start - h))
+
+    return candidates(near(led), near(stl), as_of, in_days(breaks(led, as_of), start, end),
+                      in_days(breaks(stl, as_of), start, end))
+
+
+def build(jl: DataFrame, sl: DataFrame, rule_matches: DataFrame, ops: DataFrame, as_of: date,
+          start: date | None = None, end: date | None = None, stage=cached) -> tuple[DataFrame, DataFrame]:
+    """(the breaks scored in [start, end] (default: every break up to as_of) with their point-in-time
+    candidates and features, the breaks). stage(df, name) keeps the items for both: the cache by
+    default, a gold scratch table in the CDE job (R45; never localCheckpoint)."""
     led, stl = items(jl, sl, rule_matches, ops, as_of)
-    led, stl = led.localCheckpoint(), stl.localCheckpoint()
-    return candidates(led, stl, as_of), break_frame(led, stl, as_of)
+    led, stl = stage(led, "led"), stage(stl, "stl")
+    end = as_of if end is None else min(end, as_of)
+    return chunk_candidates(led, stl, as_of, start, end), in_days(break_frame(led, stl, as_of), start, end)

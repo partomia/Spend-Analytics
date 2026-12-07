@@ -14,7 +14,7 @@ A CAI job run takes no arguments: SUBL_AS_OF / SUBL_RUN_ID in the project enviro
 run the chain reads (default: the latest run for Spend's last txn_date).
 
 The sub-ledger jobs are pandas only (R44, Decision 64): the CDE stage build-training-set builds the
-point-in-time features in Spark (gold match_training_set, match_scoring_set) and the jobs read them
+point-in-time features in Spark (gold match_training_labelled, match_scoring_set; R45) and the jobs read them
 through Impala (subledger/gold_reader.py), so none takes the Spark runtime add-on. Profiles still
 carry add-ons (addons: [...]) for any job that needs one; setup_cai removes add-ons a job has beyond
 those (CAI's own hadoop-cli add-on aside) and deletes the profile's retired_jobs. Pure Python, no cmlapi.

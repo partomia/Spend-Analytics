@@ -722,3 +722,19 @@ only, misses included, and the generator is never tuned to make a model pass.
     dates plus every month-end; spark_io.write_snapshot and gold_reader.Gold.write_snapshot share
     gold_reader.retention_predicate (tests/subledger/test_retention.py). At about 3.5M rows per
     as_of on the cluster book, that bounds match_training_set to roughly 8 to 10 partitions.
+65. **Incremental, month-chunked training set from a bounded history (R45, Phase 5b).** The
+    one-shot build of R44 failed on the cluster book (CDE runs 1546-1549: OOM, then an eviction
+    for node disk; each lost executor took its localCheckpoint blocks). Impala counts on the book
+    (`scripts/subl_blocking_counts.py`): 723M amount-block pairs over 20 months, the same shape per
+    break as one night of match-candidates. So the blocking stays and the volume is cut:
+    - `training.lookback_months` (6) bounds the history.
+    - `match_training_set`: point-in-time PAIR rows, partitioned by `break_month`, no labels.
+      `build_training_set --break-month YYYY-MM` backfills one month per CDE run (a small manual
+      DAG, `cde/dags/subledger_trainset_backfill_dag.py`, runs the months in sequence); the nightly
+      run (no `--break-month`) appends the score dates after the table's latest, up to as_of.
+    - `match_training_labelled` (R44's match_training_set): the as_of snapshot the CAI jobs read,
+      labels, windows and BREAK rows as of as_of, rebuilt nightly from match_training_set.
+    - Intermediates that must survive a lost executor go to gold scratch tables, never
+      localCheckpoint.
+    Tests: backfill months plus incremental nights equal the one-shot build (row hashes); the
+    point-in-time and truth-isolation tests stay green.

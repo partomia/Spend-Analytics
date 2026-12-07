@@ -253,7 +253,11 @@ TABLES = {
     ],
     # build_training_set's as_of snapshots (R44): PAIR rows (a candidate pair, its features and the
     # team's label; the train window keeps only labelled pairs) and BREAK rows (triage inputs)
-    "match_training_set": _SET_COLUMNS + [
+    # R45: the point-in-time PAIR rows, once per break (as_of: the run that built them); no label
+    "match_training_set": [("break_month", "STRING")] + [
+        c for c in _SET_COLUMNS if c[0] not in ("amount", "record_type", "has_twin")] + [("run_id", "STRING")],
+    # R45: what training and evaluation read (R44's match_training_set): an as_of snapshot
+    "match_training_labelled": _SET_COLUMNS + [
         ("split_window", "STRING"), ("label", "INT"), ("ops_date", "DATE"), ("open_at_triage", "BOOLEAN"),
         ("run_id", "STRING"),
     ],
@@ -298,7 +302,8 @@ LAYER = {
                              "settlement_line")},
     **{t: "gold" for t in ("trial_balance_daily", "recon_match", "recon_match_exact", "ops_resolution",
                            "break_queue", "match_candidate", "match_features", "model_match", "break_triage",
-                           "match_training_set", "match_scoring_set", "posting_anomaly_score", "cash_forecast", "subl_model_run")},
+                           "match_training_set", "match_training_labelled", "match_scoring_set",
+                           "posting_anomaly_score", "cash_forecast", "subl_model_run")},
 }
 
 # Iceberg partition transform per table: (transform, column); None = unpartitioned
@@ -319,7 +324,8 @@ PARTITION = {
     "break_queue": ("identity", "as_of"), "match_candidate": ("identity", "as_of"),
     "match_features": ("identity", "as_of"),
     "model_match": ("identity", "as_of"), "break_triage": ("identity", "as_of"),
-    "match_training_set": ("identity", "as_of"), "match_scoring_set": ("identity", "as_of"),
+    "match_training_set": ("identity", "break_month"), "match_training_labelled": ("identity", "as_of"),
+    "match_scoring_set": ("identity", "as_of"),
     "posting_anomaly_score": ("identity", "run_date"), "cash_forecast": ("identity", "run_date"),
     "subl_model_run": ("identity", "run_date"),
 }
@@ -367,7 +373,8 @@ MERGE_KEYS = {
     "match_features": ["as_of", "candidate_id"],
     "model_match": ["as_of", "match_id"],
     "break_triage": ["as_of", "item_id"],
-    "match_training_set": ["as_of", "row_id"],
+    "match_training_set": ["break_month", "row_id"],
+    "match_training_labelled": ["as_of", "row_id"],
     "match_scoring_set": ["as_of", "row_id"],
     "posting_anomaly_score": ["run_date", "journal_id"],
     "cash_forecast": ["run_date", "series_id", "forecast_date"],

@@ -9,12 +9,16 @@
 #
 #   DRY_RUN=1 ./cde/scripts/deploy_subl_dag.sh
 #   ./cde/scripts/deploy_subl_dag.sh
+#
+# The training-set backfill DAG (R45; manual trigger only, no schedule):
+#   DAG_JOB_NAME=rsingh-spend-anl-subl-trainset-backfill DAG_PATH=cde/dags/subledger_trainset_backfill_dag.py \
+#     ./cde/scripts/deploy_subl_dag.sh
 
 set -euo pipefail
 
 REPO_NAME="${REPO_NAME:-rsingh-spend-anl-subl-pipeline}"
 DAG_JOB_NAME="${DAG_JOB_NAME:-rsingh-spend-anl-subl-orchestration}"
-DAG_PATH="cde/dags/subledger_dag.py"
+DAG_PATH="${DAG_PATH:-cde/dags/subledger_dag.py}"
 DRY_RUN="${DRY_RUN:-0}"
 
 for name in "${REPO_NAME}" "${DAG_JOB_NAME}"; do

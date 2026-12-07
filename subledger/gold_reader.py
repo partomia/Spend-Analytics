@@ -49,7 +49,7 @@ def d(value: date) -> str:
 
 
 def retention_predicate(as_of: date) -> str:
-    """The as_of partitions a run at as_of drops (R22; R44 for match_training_set and
+    """The as_of partitions a run at as_of drops (R22; R44 for match_training_labelled and
     match_scoring_set): older than the last recon.retain_daily_as_of daily dates, except month-ends
     when recon.retain_month_ends. Later partitions are never dropped. Spark SQL and Impala both
     run it."""

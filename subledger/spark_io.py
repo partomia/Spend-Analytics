@@ -105,10 +105,37 @@ def write_snapshot(spark: SparkSession, df: DataFrame, table: str, as_of: date) 
 
 
 def partition_sizes(spark: SparkSession, table: str) -> list[dict]:
-    """Rows and bytes of each as_of partition of a snapshot table."""
-    rows = spark.sql(f"SELECT partition.as_of AS as_of, SUM(record_count) AS n, SUM(file_size_in_bytes) AS bytes "
-                     f"FROM {config.table(table)}.files GROUP BY partition.as_of ORDER BY as_of").collect()
-    return [{"as_of": str(r["as_of"]), "rows": int(r["n"]), "bytes": int(r["bytes"])} for r in rows]
+    """Rows and bytes of each partition (as_of, or the table's identity partition column)."""
+    col = schema.PARTITION[table][1]
+    rows = spark.sql(f"SELECT partition.{col} AS p, SUM(record_count) AS n, SUM(file_size_in_bytes) AS bytes "
+                     f"FROM {config.table(table)}.files GROUP BY partition.{col} ORDER BY p").collect()
+    return [{col: str(r["p"]), "rows": int(r["n"]), "bytes": int(r["bytes"])} for r in rows]
+
+
+class Scratch:
+    """stage(df, name) for jobs whose intermediates must survive a lost executor (R45): each is
+    written to a gold table tmp_<job>_<name>_<run> and read back; drop() removes them at the end.
+    A name is staged once per run: every caller in one run passes the same inputs under a name."""
+
+    def __init__(self, spark: SparkSession, job: str, run_id: str):
+        self.spark, self.made = spark, {}
+        self.prefix = f"{config.table('match_candidate').split('.')[0]}.tmp_{job}_"
+        self.suffix = "_" + "".join(ch for ch in run_id if ch.isalnum())[-12:].lower()
+
+    def __call__(self, df: DataFrame, name: str) -> DataFrame:
+        if name not in self.made:
+            t = f"{self.prefix}{name}{self.suffix}"
+            df.createOrReplaceTempView(f"_scratch_{name}")
+            self.spark.sql(f"DROP TABLE IF EXISTS {t}")
+            self.spark.sql(f"CREATE TABLE {t} USING iceberg AS SELECT * FROM _scratch_{name}")
+            self.made[name] = t
+            logger.info("staged %s", t)
+        return self.spark.table(self.made[name])
+
+    def drop(self) -> None:
+        for t in self.made.values():
+            self.spark.sql(f"DROP TABLE IF EXISTS {t} PURGE")
+        self.made = {}
 
 
 _SHIPPED: set[str] = set()

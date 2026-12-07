@@ -5,7 +5,7 @@ the answer key.
 
 The only CAI job allowed to read subl_ref.break_truth (through subledger/evaluation_pd.py,
 tests/subledger/test_truth_isolation.py).
-  - scores train_models' model on match_training_set's validate and test pairs, and triages the
+  - scores train_models' model on match_training_labelled's validate and test pairs, and triages the
     test window's breaks still open triage.after_days later (R26, triage.classify_frame);
   - R30: the operating point on the validation window (evaluation_core.operating_point): the
     precision-recall curves against the ops labels and the answer key (pr_curve.json, pr_curve.svg),
@@ -20,7 +20,7 @@ tests/subledger/test_truth_isolation.py).
     keeps the previous one;
   - one row in subl_gold.subl_model_run with the PASS / FAIL detail and the snapshot ids read.
 
-Reads:   artifacts/subledger/model/<as_of>/ (train_models), <prefix>_subl_gold.match_training_set,
+Reads:   artifacts/subledger/model/<as_of>/ (train_models), <prefix>_subl_gold.match_training_labelled,
          subl_ref.break_truth and the recon tables (Impala on CAI, Spark SQL locally; pinned)
 Writes:  <prefix>_subl_gold.subl_model_run, artifacts/subledger/model/<as_of>/{gate.json, pr_curve.json,
          pr_curve.svg, decisions.parquet, triage.parquet, model.pkl (the thresholds)}
@@ -71,7 +71,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     return args
 
 
-SET = "match_training_set"
+SET = "match_training_labelled"
 PAIR_COLS = ["pair_id", "break_side", "item_id", "l_id", "stl_line_id", "score_date", "gl_code", "l_amount",
              "s_amount", *FEATURES, "label", "ops_date", "l_ext_ref", "s_ext_ref", "split_window"]
 BREAK_COLS = ["break_side", "item_id", "score_date", "gl_code", "amount", "record_type", "has_twin",

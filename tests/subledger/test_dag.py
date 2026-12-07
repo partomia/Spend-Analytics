@@ -72,9 +72,35 @@ def test_schedule_window_and_paused_registration():
     assert 'DAILY = "0 1 * * *"' in DAG and 'dag_id="subledger_pipeline"' in DAG
     assert "is_paused_upon_creation=True" in DAG and "catchup=False" in DAG and "max_active_runs=1" in DAG
     assert "DAGRUN_TIMEOUT = timedelta(hours=3)" in DAG       # 01:00 + 3 h = 04:00 (R39)
-    assert 'DAG_PATH="cde/dags/subledger_dag.py"' in DEPLOY_DAG
+    assert 'DAG_PATH="${DAG_PATH:-cde/dags/subledger_dag.py}"' in DEPLOY_DAG
     assert "rsingh-spend-anl-subl-orchestration" in DEPLOY_DAG
     assert "status[in]running,starting" in DEPLOY_DAG.split("\nrun cde repository sync")[0]
+
+
+BACKFILL = (ROOT / "cde" / "dags" / "subledger_trainset_backfill_dag.py").read_text()
+
+
+def test_backfill_dag_runs_the_lookback_months_oldest_first():
+    """R45: slot k is the month k months before as_of's month, chained 6 -> 1, no retries, the
+    deployed build-training-set job, the lookback of config/subledger.yaml."""
+    import dateutil.relativedelta  # noqa: F401
+    import jinja2
+
+    from subledger import config
+    ns = {"datetime": datetime, "timedelta": timedelta}
+    body = [n for n in ast.parse(BACKFILL).body
+            if isinstance(n, ast.FunctionDef) and n.name == "month"
+            or isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "LOOKBACK_MONTHS"]
+    exec(compile(ast.Module(body=body, type_ignores=[]), "backfill", "exec"), ns)
+    assert ns["LOOKBACK_MONTHS"] == int(config.settings()["training"]["lookback_months"])
+    macros = type("M", (), {"datetime": datetime, "dateutil": __import__("dateutil")})
+    got = [jinja2.Template(ns["month"](k)).render(params={"as_of": "2026-12-05"}, macros=macros)
+           for k in range(ns["LOOKBACK_MONTHS"], 0, -1)]
+    assert got == ["2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"]
+    assert 'JOB = "rsingh-spend-anl-subl-build-training-set"' in BACKFILL and "build-training-set" in _deployed()
+    assert '"retries": 0' in BACKFILL and "schedule_interval=None" in BACKFILL and "max_active_runs=1" in BACKFILL
+    assert "prev >> task" in BACKFILL and '"--break-month", month(k)' in BACKFILL
+    assert 'DAG_PATH="${DAG_PATH:-cde/dags/subledger_dag.py}"' in DEPLOY_DAG
 
 
 def _date_functions() -> dict:

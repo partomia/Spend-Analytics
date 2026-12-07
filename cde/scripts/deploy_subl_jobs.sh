@@ -40,9 +40,9 @@ RESOURCES=("${SIZING[@]}"
            --conf spark.sql.adaptive.enabled=true
            --conf spark.sql.adaptive.coalescePartitions.enabled=true
            --conf spark.driver.maxResultSize=4g)
-# build-training-set (R44): one core per executor so a task has the whole heap, a 24 GB container
-# (20g + 4g overhead), 12 executors; CDE run 1547 at the shared sizing lost an executor at 20 min
-TRAINSET_RESOURCES=(--driver-cores 4 --driver-memory 16g --executor-cores 1 --executor-memory 20g
+# build-training-set (R44, R45): a 24 GB container (20g + 4g overhead), 2 cores per executor (10g a
+# task), 12 executors. R45 builds one month per run, about a twentieth of runs 1547-1549's pairs
+TRAINSET_RESOURCES=(--driver-cores 4 --driver-memory 16g --executor-cores 2 --executor-memory 20g
                     --min-executors 1 --initial-executors 2 --max-executors 12
                     --conf spark.executor.memoryOverhead=4g
                     --conf spark.sql.shuffle.partitions=800

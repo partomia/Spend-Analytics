@@ -32,8 +32,8 @@ def test_last_seven_as_of_dates_and_month_ends_stay():
 
 def test_the_training_and_scoring_sets_go_through_the_retained_write():
     job = (ROOT / "cde" / "jobs" / "subledger" / "build_training_set.py").read_text()
-    assert 'SNAPSHOTS = ("match_training_set", "match_scoring_set")' in job
-    assert "spark_io.write_snapshot(spark, frames[name], name, as_of)" in job
+    assert 'SNAPSHOTS = ("match_training_labelled", "match_scoring_set")' in job
+    assert "spark_io.write_snapshot(spark, training_set.conformed(spark, df, name, as_of, run_id), name, as_of)" in job
     io = (ROOT / "subledger" / "spark_io.py").read_text()
     assert 'spark.sql(f"DELETE FROM {config.table(table)} WHERE {retention_predicate(as_of)}")' in io
 

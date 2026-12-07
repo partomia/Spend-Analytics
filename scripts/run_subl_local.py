@@ -60,8 +60,8 @@ STAGE_JOBS = {"settlement": "generate_settlement.py", "ops": "generate_ops_actio
               "trainset": "build_training_set.py"}
 PIPELINE = ("settlement", "ops", "journal", "balances", "gl", "recon", "candidates", "trainset")
 # recon and score snapshots (R17, R32): compared on the as_of partition, rerun only
-SNAPSHOT_TABLES = ("recon_match", "break_queue", "match_candidate", "match_features", "match_training_set",
-                   "match_scoring_set", "model_match", "break_triage")
+SNAPSHOT_TABLES = ("recon_match", "break_queue", "match_candidate", "match_features",
+                   "match_training_labelled", "match_scoring_set", "model_match", "break_triage")
 
 
 def load_job(name: str, folder: Path = JOBS):
@@ -87,13 +87,36 @@ def verify_tables() -> dict:
             "recon_match_exact": "matched_on", **load_job("generate_settlement.py").VERIFY_TABLES}
 
 
+def run_trainset(spark, job_args: list[str]) -> dict:
+    """build_training_set as the cluster runs it (R45): one backfill run per month of the lookback,
+    then the nightly run, which writes the labelled and scoring snapshots."""
+    from subledger import spark_io, training_set
+    job = load_job(STAGE_JOBS["trainset"])
+    a = job.parse_args(job_args)
+    as_of, run_id = spark_io.resolve_run(spark, date.fromisoformat(a.as_of) if a.as_of else None, a.run_id)
+    from pyspark.sql import functions as F
+
+    from subledger import config
+    book = spark.table(config.table("journal_line")).agg(F.min("posting_date")).first()[0]
+    for m in training_set.months(max(training_set.lookback_start(as_of), book), as_of):
+        job.main(["--run-id", run_id, "--break-month", m], spark=spark)
+        spark.catalog.clearCache()
+    return job.main(["--run-id", run_id], spark=spark)
+
+
+def run_stage(spark, stage: str, job_args: list[str]) -> dict:
+    if stage == "trainset":
+        return run_trainset(spark, job_args)
+    return load_job(STAGE_JOBS[stage]).main(job_args, spark=spark)
+
+
 def run_pipeline(spark, as_of: str | None) -> dict:
     """legs, then settlement .. candidates on the legs run."""
     out = {"legs": load_job("generate_legs.py").main(["--as-of", as_of] if as_of else [], spark=spark)}
     # the jobs hand over through tables; one session runs verify's three pipelines, so free their caches
     spark.catalog.clearCache()
     for stage in PIPELINE:
-        out[stage] = load_job(STAGE_JOBS[stage]).main(["--run-id", out["legs"]["run_id"]], spark=spark)
+        out[stage] = run_stage(spark, stage, ["--run-id", out["legs"]["run_id"]])
         spark.catalog.clearCache()
     # R32: the champion on the as_of queue, part of the same-as_of check
     out["score"] = load_job(CAI_STAGES["score"], CAI_JOBS).main(["--run-id", out["legs"]["run_id"]], spark=spark)
@@ -249,7 +272,7 @@ def main() -> None:
             elif stage in STAGE_JOBS:
                 job_args = (["--run-id", run_id] if run_id else []) + (
                     ["--as-of", args.as_of] if args.as_of and not run_id else [])
-                load_job(STAGE_JOBS[stage]).main(job_args, spark=spark)
+                run_stage(spark, stage, job_args)
             elif stage in CAI_STAGES:
                 job_args = (["--run-id", run_id] if run_id else []) + (
                     ["--as-of", args.as_of] if args.as_of and not run_id else [])
