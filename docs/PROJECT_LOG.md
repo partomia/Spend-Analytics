@@ -1991,3 +1991,37 @@ pushed change gets a cluster run the same day, smallest unit first (one stage, t
   - Decision (Ravi, 09:10 UTC): lookback stays 6 months; the gate is judged on the cluster book. The
     sample book's 6-month FAIL is a sample-size limit (715 < 765 validation matches for a zero-false
     Wilson bound), not a model result (SPEC R45, PLAN Decision 65).
+- **Step c: incremental build-training-set for as_of 2026-12-05 (repository at 37c1e25).**
+  - To give the nightly mode a night to append, run 1558 (09:13-09:22, 9.3 min) re-backfilled 2026-12
+    with --as-of 2026-12-04 (Impala cannot DELETE from a copy-on-write Iceberg table). 2026-12-05 rows
+    were hashed first (19,090 rows).
+  - Run 1559 (nightly mode, 09:23-09:31, 8.6 min; peak heap 15.3 GiB, execution 1.1 GiB, no lost
+    executors, heaviest stage 129 tasks 6.6 / 42.5 s): appended 2026-12-05, 19,090 rows with the same
+    row hash as the backfill's. Run id subl-20261205-47675aba. Lookback 2026-06-01..2026-12-05,
+    split train_end 2026-09-18, val_end 2026-10-30, 20,120 test positives.
+    - match_training_labelled: 1,505,146 rows (PAIR train 589,199 / validate 401,891 / test 428,132,
+      BREAK test 85,924).
+    - match_scoring_set: 133,648 rows (PAIR 117,356 over 23,499 breaks, BREAK 16,292) against the
+      ~105k expected; match_candidate for the night has 123,112 pairs.
+  - Run 1560 (the same command again, 09:34-09:42, 7.3 min): appended nothing (2026-12-05 present);
+    row hashes of match_training_set (12-05, 2026-12, all), match_training_labelled and
+    match_scoring_set identical to run 1559's. No tmp_ tables left.
+  - Finding: point-in-time rows depend slightly on the building run's as_of. 2026-12-01..04 built
+    with as_of 2026-12-04 against 2026-12-05 (Iceberg time travel): 75,562 rows common, 410 only
+    in the 12-04 build (177 breaks), 130 only in the 12-05 build; on the common rows only
+    candidate_rank differs (256 rows). 0 differences on 12-01, 1.4% of rows on 12-04: later
+    arrivals and rule matches dated on or before the score date. Rows written nightly carry the
+    knowledge of that night; backfilled months (and Phase 5.1's one-shot build) carry the
+    knowledge of the backfill's as_of. Not a truth leak; recorded, not changed.
+- **Step d: build-training-set back in the nightly DAG** (e8aa9b4, incremental mode, after
+  match_candidates, before dq_check; full suite 437 passed). Dry run, then deployed 09:53 UTC:
+  rsingh-spend-anl-subl-pipeline at e8aa9b4, subledger_pipeline 13 tasks, schedule enabled (01:00 UTC).
+- **Step e: CAI chain.** Project env pinned to SUBL_AS_OF 2026-12-05, SUBL_RUN_ID
+  subl-20261205-47675aba. subl-sync-code jmp1r88nxlq6f3fp 09:44:52, scheduled 0.3 min, ran 0.1 min.
+  subl-model-training 36w8vxbr3zd5p5m6 created 09:52:00 (the POST timed out after 60 s; one run,
+  not resubmitted).
+  - For the platform admin: still ENGINE_SCHEDULING at 10:17 (25.9 min). Live rsingh usage meanwhile
+    5 vCPU / 18 GB running (Spend app 2/8, spend-scorer 2/8, spend-persona-registry 1/2), plus this
+    run (2/16) and cxr-05-nightly-worklist (created 10:00, 2/8) both scheduling. Workspace
+    federal-cml-ws: mlcpu-38b5 4 of max 8 m5.8xlarge, mlcpu-d697 1 of max 10 m5.2xlarge: no
+    scale-up. Same symptom as 2026-12-06 08:33.
