@@ -738,3 +738,10 @@ only, misses included, and the generator is never tuned to make a model pass.
       localCheckpoint.
     Tests: backfill months plus incremental nights equal the one-shot build (row hashes); the
     point-in-time and truth-isolation tests stay green.
+    Gate (decided 2026-12-07): the lookback stays 6 months and the gate is judged on the cluster
+    book. With the full history the R45 code reproduces Phase 5.1 on the sample book exactly; with
+    6 months the sample book FAILs, a sample-size limit and not a model result: the windows are cut
+    from the lookback, so validation holds at most 715 matches at truth precision 0.995, short of
+    the 765 a zero-false Wilson bound of 0.995 needs. The cluster book has ~11x the matches per
+    month. If the cluster gate fails at 6 months, the next step is 9 months (3 more backfill
+    months), on approval.

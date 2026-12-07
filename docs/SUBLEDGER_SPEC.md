@@ -685,6 +685,13 @@ Phase 5.1 is accepted (verify 40/40, gate PASS).
   - Tests: a chunked backfill plus incremental nights equals the one-shot build on the sample
     book, row hash for row hash; the point-in-time and truth-isolation tests still pass. The gate
     is reported locally with the 6-month lookback against the full history.
+  - Gate at 6 months (2026-12-07): judged on the cluster book, not the sample book. The sample
+    book cannot carry the zero-false Wilson bound at 6 months: the windows are cut from the
+    lookback, and validation has at most 715 matches at truth precision 0.995 against the 765 a
+    Wilson lower bound of 0.995 needs, so AUTO_MATCH gets no threshold. That FAIL is a sample-size
+    limit, logged as such; with the full history (17 months) the same code reproduces Phase 5.1's
+    KPIs exactly. The cluster book has ~11x the matches per month. If the cluster gate fails at
+    6 months, the lookback goes to 9 (3 more backfill months), on approval.
 
 ### Volume notes
 

@@ -1988,3 +1988,6 @@ pushed change gets a cluster run the same day, smallest unit first (one stage, t
       combined 1.000, triage F1 0.902.
   - Stopped before steps c-e (scoring set, DAG, CAI chain): the 6-month gate does not hold. The nightly
     DAG still runs without build-training-set; its DAG edit is not committed.
+  - Decision (Ravi, 09:10 UTC): lookback stays 6 months; the gate is judged on the cluster book. The
+    sample book's 6-month FAIL is a sample-size limit (715 < 765 validation matches for a zero-false
+    Wilson bound), not a model result (SPEC R45, PLAN Decision 65).
