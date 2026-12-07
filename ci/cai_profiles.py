@@ -16,7 +16,8 @@ run the chain reads (default: the latest run for Spend's last txn_date).
 The sub-ledger jobs are pandas only (R44, Decision 64): the CDE stage build-training-set builds the
 point-in-time features in Spark (gold match_training_set, match_scoring_set) and the jobs read them
 through Impala (subledger/gold_reader.py), so none takes the Spark runtime add-on. Profiles still
-carry add-ons (addons: [...]) for any job that needs one. Pure Python, no cmlapi.
+carry add-ons (addons: [...]) for any job that needs one; setup_cai removes add-ons a job has beyond
+those (CAI's own hadoop-cli add-on aside) and deletes the profile's retired_jobs. Pure Python, no cmlapi.
 """
 from __future__ import annotations
 
@@ -42,6 +43,7 @@ class Profile:
     app: dict | None = None
     id_vars: tuple[tuple[str, str], ...] = field(default=())   # (job, variable) printed for Airflow
     git_url: str = GIT_URL
+    retired_jobs: tuple[str, ...] = ()         # deleted if present (jobs the profile no longer runs)
 
     def build_body(self, project_id: str, model_id: str, comment: str = "") -> dict:
         """A build of the profile's model that deploys itself when built."""
@@ -92,6 +94,7 @@ SUBLEDGER = Profile(
     endpoint_prefix="SUBL_ENDPOINT",
     id_vars=(("subl-sync-code", "SUBL_CAI_SYNC_JOB_ID"), ("subl-model-training", "SUBL_CAI_TRAIN_JOB_ID"), ("subl-model-evaluation", "SUBL_CAI_EVALUATE_JOB_ID"),
              ("subl-register-champion", "SUBL_CAI_REGISTER_JOB_ID")),
+    retired_jobs=("subl-feature-engineering",),   # replaced by the CDE stage build-training-set (R44)
 )
 
 PROFILES = {"spend": SPEND, "subledger": SUBLEDGER}

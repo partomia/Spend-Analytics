@@ -39,6 +39,8 @@ from ci.cai_jobs import RUNTIME  # noqa: E402
 from ci.cai_profiles import PROFILES, SPEND, Profile  # noqa: E402
 from ci.trigger_cai_pipeline import Api  # noqa: E402
 
+CAI_DEFAULT_ADDON = "hadoop-cli"   # CAI attaches it to every job; never a profile's to add or remove
+
 # the spend profile's values under their old names
 CAI_PROJECT_NAME = SPEND.name
 GIT_URL = SPEND.git_url
@@ -124,19 +126,25 @@ def ensure_jobs(wb: Workbench, project: dict, dry_run: bool, profile: Profile = 
             ids[job["name"]] = have["id"]
             size = {"cpu": job["cpu"], "memory": job["memory"]}
             addons = list(job.get("addons") or [])
-            if {k: have.get(k) for k in size} == size and set(addons) <= set(have.get("runtime_addon_identifiers") or []):
+            have_addons = list(have.get("runtime_addon_identifiers") or [])
+            extra = [a for a in have_addons if a not in addons and not a.startswith(CAI_DEFAULT_ADDON)]
+            resize = {k: have.get(k) for k in size} != size
+            if not resize and set(addons) <= set(have_addons) and not extra:
                 print(f"job {job['name']}: exists ({have['id']})")
-            elif dry_run:
-                print(f"job {job['name']}: would resize to {job['cpu']} vCPU / {job['memory']} GB"
-                      + (f", add-ons {addons}" if addons else ""))
-            else:
-                # CAI 2.1: a PATCH without runtime_identifier fails the jobs table's engine_or_runtime check (HTTP 500);
-                # a PATCH also replaces the runtime add-ons, so a job with add-ons sends them again
-                body = {**size, "runtime_identifier": have.get("runtime_identifier") or RUNTIME}
-                if addons:
-                    body["runtime_addon_identifiers"] = addons
-                wb("PATCH", f"/projects/{project['id']}/jobs/{have['id']}", body=body)
-                print(f"job {job['name']}: resized to {job['cpu']} vCPU / {job['memory']} GB ({have['id']})")
+                continue
+            what = ", ".join([*([f"resize to {job['cpu']} vCPU / {job['memory']} GB"] if resize else []),
+                              *([f"add-ons {addons}"] if not set(addons) <= set(have_addons) else []),
+                              *([f"remove add-ons {extra}"] if extra else [])])
+            if dry_run:
+                print(f"job {job['name']}: would {what}")
+                continue
+            # CAI 2.1: a PATCH without runtime_identifier fails the jobs table's engine_or_runtime check (HTTP 500);
+            # a PATCH also replaces the runtime add-ons, so it sends the full list (CAI's default add-on kept)
+            body = {**size, "runtime_identifier": have.get("runtime_identifier") or RUNTIME}
+            if addons or extra:
+                body["runtime_addon_identifiers"] = [a for a in have_addons if a.startswith(CAI_DEFAULT_ADDON)] + addons
+            wb("PATCH", f"/projects/{project['id']}/jobs/{have['id']}", body=body)
+            print(f"job {job['name']}: {what} ({have['id']})")
             continue
         if dry_run:
             addons = f", add-ons {job['addons']}" if job.get("addons") else ""
@@ -147,6 +155,14 @@ def ensure_jobs(wb: Workbench, project: dict, dry_run: bool, profile: Profile = 
         created = wb("POST", f"/projects/{project['id']}/jobs", body=_job_body(job, ids))
         ids[job["name"]] = created["id"]
         print(f"job {job['name']}: created ({created['id']}{after})")
+    for name in profile.retired_jobs:
+        if name not in existing:
+            continue
+        if dry_run:
+            print(f"job {name}: would delete (retired, {existing[name]['id']})")
+            continue
+        wb("DELETE", f"/projects/{project['id']}/jobs/{existing[name]['id']}")
+        print(f"job {name}: deleted (retired, {existing[name]['id']})")
     return ids
 
 

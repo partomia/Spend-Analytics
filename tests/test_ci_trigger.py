@@ -173,6 +173,9 @@ class FakeWorkbench:
         if path.startswith("/projects/p1/jobs/") and method == "PATCH":
             next(j for j in self.jobs if j["id"] == path.rsplit("/", 1)[1]).update(body)
             return {}
+        if path.startswith("/projects/p1/jobs/") and method == "DELETE":
+            self.jobs = [j for j in self.jobs if j["id"] != path.rsplit("/", 1)[1]]
+            return {}
         raise AssertionError((method, path))
 
 
@@ -319,11 +322,38 @@ def test_a_resize_keeps_the_runtime_addons(monkeypatch):
     fe = next(j for j in wb.jobs if j["name"] == "subl-spark-job")
     fe["memory"], fe["runtime_addon_identifiers"] = 1, ["hadoop-cli"]
     setup_cai.ensure_jobs(wb, project, dry_run=False, profile=p)
-    assert wb.calls[-1][2]["runtime_addon_identifiers"] == [SPARK_ADDON]
+    assert wb.calls[-1][2]["runtime_addon_identifiers"] == ["hadoop-cli", SPARK_ADDON]
     n = len(wb.calls)
     fe["runtime_addon_identifiers"] = ["hadoop-cli", SPARK_ADDON]
     setup_cai.ensure_jobs(wb, project, dry_run=False, profile=p)
     assert not [c for c in wb.calls[n:] if c[0] == "PATCH"]
+
+
+def test_an_addon_the_profile_dropped_is_removed_and_a_retired_job_deleted(capsys):
+    """R44 left subl-model-evaluation with the Spark add-on and subl-feature-engineering behind."""
+    from ci import cai_profiles, setup_cai
+    from ci.cai_profiles import SPARK_ADDON
+    p, wb = cai_profiles.SUBLEDGER, FakeWorkbench()
+    project = setup_cai.ensure_project(wb, dry_run=False, profile=p)
+    setup_cai.ensure_jobs(wb, project, dry_run=False, profile=p)
+    ev = next(j for j in wb.jobs if j["name"] == "subl-model-evaluation")
+    ev["runtime_addon_identifiers"] = ["hadoop-cli-7.2.18.1101-4", SPARK_ADDON]
+    wb.jobs.append({"name": "subl-feature-engineering", "id": "jfe", "cpu": 2, "memory": 24})
+    n = len(wb.calls)
+    setup_cai.ensure_jobs(wb, project, dry_run=True, profile=p)
+    out = capsys.readouterr().out
+    assert not [c for c in wb.calls[n:] if c[0] != "GET"]                       # a dry run writes nothing
+    assert f"job subl-model-evaluation: would remove add-ons ['{SPARK_ADDON}']" in out
+    assert "job subl-feature-engineering: would delete (retired, jfe)" in out
+    setup_cai.ensure_jobs(wb, project, dry_run=False, profile=p)
+    writes = [c for c in wb.calls[n:] if c[0] != "GET"]
+    assert writes == [("PATCH", f"/projects/p1/jobs/{ev['id']}",
+                       {"cpu": 2, "memory": 24, "runtime_identifier": cai_jobs.RUNTIME,
+                        "runtime_addon_identifiers": ["hadoop-cli-7.2.18.1101-4"]}),
+                      ("DELETE", "/projects/p1/jobs/jfe", None)]
+    n = len(wb.calls)
+    setup_cai.ensure_jobs(wb, project, dry_run=False, profile=p)
+    assert not [c for c in wb.calls[n:] if c[0] != "GET"]                       # idempotent
 
 
 def test_airflow_variables_upsert_only_the_spend_keys_and_never_print_values(capsys):

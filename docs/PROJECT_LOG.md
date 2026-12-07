@@ -1881,3 +1881,52 @@ Cluster work 05:26-06:40 UTC, scope project only.
 - Not synced to the subl CDE repository: tonight's 01:00 UTC run uses the code already there.
   Tomorrow: checks 0.1 / 0.2, then Phase 4e (a cluster dev environment,
   docs/sessions/PHASE4E_SESSION.md), R44 proven in dev, promoted to prod subl, then the CAI chain.
+
+## 2026-12-07: Sub-ledger checks 0.1 / 0.2 GO; R44 build-training-set fails on the cluster book, branch `feature/subledger`
+
+Cluster work from 04:14 UTC, scope project only. Phase 4e (dev environment) parked
+(`docs/sessions/PHASE4E_SESSION.md`); standing rule `.cursor/rules/same-day-cluster-run.mdc`: every
+pushed change gets a cluster run the same day, smallest unit first (one stage, then the chain).
+
+- **Check 0.1, first nightly incremental settlement** (CDE run 1534, 2026-12-07 01:00-01:47 UTC, as_of
+  2026-12-05, run subl-20261205-47675aba, repository at ca3ed16): all 10 stages succeeded, 47.3 min
+  (settlement 4.8 min, incremental, rows after 2026-12-04).
+  - dq 30 of 30 (`scheduled__2026-12-06T01:00:00+00:00`); check 5 recomputed in Impala 0.00 on all
+    six clearing GLs.
+  - Prefix stability against the version 2 baseline (2% account sample, rows dated before
+    2026-12-03): generated_leg 229,360, journal_line 3,120,209, account_balance_daily 2,669,826;
+    counts and hash sums equal, 0 differing rows.
+  - Incremental vs full: one full generate-settlement as of 2026-12-05 (CDE run 1545, 04:17-04:37,
+    20.2 min) compared with the night's incremental snapshots, every column but run_id: settlement_line
+    37,261,710, stl_npci_upi 23,191,705, stl_card_network 6,850,810, stl_atm_switch 1,151,839, stl_bbps
+    2,129,500, stl_neft_inward 3,937,856, break_truth 4,412,081, settlement legs 69,100; counts, hash
+    sums equal, 0 differing rows on all 8. **PASS by log lines; exit code not captured** (the shell
+    running the comparison was interrupted after the script had written all 8 PASS lines; not rerun).
+- **Check 0.2, R41 out of sample, night 2** (`scripts/subl_r2_oos.py --as-of 2026-12-05`, exit 0):
+  3,863 new R2 pairs (1,506 normalised, 2,357 truncated reference), **0 false**.
+- **R44 to prod subl: NO-GO on the cluster.**
+  - Subl repository synced to af4c211; only the new job rsingh-spend-anl-subl-build-training-set
+    created (the other ten jobs and the python env were unchanged); DAG updated (build-training-set
+    after match-candidates, before dq-check).
+  - Run 1546 (as_of 2026-12-05) failed in 2 min: `ModuleNotFoundError: sklearn`. training_set imports
+    match_model for split_counts, and the subl CDE python env has no scikit-learn. Fix 06a67c3:
+    match_model imports sklearn inside train(); `tests/subledger/test_cde_imports.py` imports every
+    sub-ledger CDE job with the packages the CDE env lacks blocked. Full suite 430 passed. Repository
+    synced to 06a67c3.
+  - Run 1547 (05:27-05:47) failed after 20.0 min: executor 5 was OOMKilled (exit 137) at 05:46 in
+    stage 80, its local-checkpoint blocks went with it, and the next stage aborted with "Checkpoint
+    block rdd_27_29 not found". 8 executors (4 cores / 16 GB) were granted; this was memory, not
+    queueing. match_training_set and match_scoring_set were not written, so the CAI chain did not run.
+    Not resubmitted.
+  - Tonight's 01:00 UTC DAG run includes build-training-set before dq-check and is expected to fail
+    there, so dq-check would not run (open decision; see the report of the day).
+- **Housekeeping (no cluster runs).**
+  - `cde/scripts/deploy_subl_jobs.sh` creates or updates only what changed: the repository is synced
+    when behind its branch, requirements.txt uploaded when it differs, a job created when missing or
+    recreated when its spec differs (`cde/scripts/job_spec_diff.py`, tests in
+    `tests/subledger/test_job_spec_diff.py`). The dry run lists created / updated / unchanged; today's
+    dry run: 13 unchanged (repository, python env, 11 jobs).
+  - CAI leftovers from before R44: `setup_cai` now removes add-ons a job has beyond its profile's (CAI's
+    own hadoop-cli add-on aside) and deletes a profile's `retired_jobs`. Dry run first, then applied to
+    rsingh-subledger: Spark add-on removed from subl-model-evaluation, subl-feature-engineering deleted;
+    a second dry run shows no change. The spend dry run shows no change.

@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# Sync the sub-ledger CDE Repository and (re)create its python env and Spark jobs, one per stage
-# (docs/SUBLEDGER_SIZING.md), each reading its application file from the repository. Nothing of
-# Spend's is touched: the repository follows feature/subledger, the python env is the
-# sub-ledger's own, every name starts with rsingh-spend-anl-subl-. No schedules: the DAG
-# (cde/scripts/deploy_subl_dag.sh) runs the jobs.
+# Sync the sub-ledger CDE Repository and create or update its python env and Spark jobs, one per
+# stage (docs/SUBLEDGER_SIZING.md), each reading its application file from the repository. Only
+# what changed is touched: the repository is synced when it is behind its branch, requirements.txt
+# is uploaded when it differs, and a job is created when missing or recreated when its spec differs
+# (cde/scripts/job_spec_diff.py); the rest is listed as unchanged. Nothing of Spend's is touched:
+# the repository follows feature/subledger, the python env is the sub-ledger's own, every name
+# starts with rsingh-spend-anl-subl-. No schedules: the DAG (cde/scripts/deploy_subl_dag.sh) runs
+# the jobs.
 #
-#   DRY_RUN=1 ./cde/scripts/deploy_subl_jobs.sh     # prints what it would do, changes nothing
+#   DRY_RUN=1 ./cde/scripts/deploy_subl_jobs.sh     # lists created / updated / unchanged, changes nothing
 #   ./cde/scripts/deploy_subl_jobs.sh
 #
 # Resources (SUBLEDGER_SIZING.md): driver 4 cores / 16 GB, executors 4 cores / 16 GB, dynamic
@@ -30,28 +33,53 @@ run() {
   if [[ "${DRY_RUN}" == "1" ]]; then echo "    would run: $*"; else "$@"; fi
 }
 
-RESOURCES=(--driver-cores 4 --driver-memory 16g --executor-cores 4 --executor-memory 16g
-           --min-executors 1 --initial-executors 2 --max-executors 8
+SIZING=(--driver-cores 4 --driver-memory 16g --executor-cores 4 --executor-memory 16g
+        --min-executors 1 --initial-executors 2 --max-executors 8)
+RESOURCES=("${SIZING[@]}"
            --conf spark.sql.shuffle.partitions=256
            --conf spark.sql.adaptive.enabled=true
            --conf spark.sql.adaptive.coalescePartitions.enabled=true
            --conf spark.driver.maxResultSize=4g)
 
+CREATED=() UPDATED=() UNCHANGED=()
+
 echo "==> Repository ${REPO_NAME}"
-cde repository describe --name "${REPO_NAME}" >/dev/null \
+repo_json="$(cde repository describe --name "${REPO_NAME}")" \
   || { echo "repository ${REPO_NAME} missing (Phase 4a, B4)"; exit 1; }
-run cde repository sync --name "${REPO_NAME}"
+read -r repo_url repo_branch repo_sig < <(python3 -c "import json,sys; d=json.load(sys.stdin); \
+print(d['git']['repository'], d['git']['branch'], d.get('signature', ''))" <<< "${repo_json}")
+head_sig="$(git ls-remote "${repo_url}" "refs/heads/${repo_branch}" | cut -f1)"
+if [[ -n "${head_sig}" && "${repo_sig}" == "${head_sig}" ]]; then
+  echo "    unchanged: at ${repo_branch} ${head_sig:0:7}"
+  UNCHANGED+=("repository ${REPO_NAME}")
+else
+  echo "    ${repo_sig:0:7} -> ${repo_branch} ${head_sig:0:7}"
+  run cde repository sync --name "${REPO_NAME}"
+  UPDATED+=("repository ${REPO_NAME}")
+fi
 
 echo "==> Python environment ${PYTHON_ENV} (Spend's requirements + cde/resources/subledger_requirements.txt)"
 REQ_DIR="$(mktemp -d)"
 cat "${HERE}/resources/requirements.txt" "${HERE}/resources/subledger_requirements.txt" > "${REQ_DIR}/requirements.txt"
+env_changed=1
 if cde resource describe --name "${PYTHON_ENV}" &>/dev/null; then
-  echo "    exists"
+  mkdir -p "${REQ_DIR}/have"
+  if cde resource download --name "${PYTHON_ENV}" --resource-path requirements.txt \
+       --local-path "${REQ_DIR}/have/requirements.txt" &>/dev/null \
+     && cmp -s "${REQ_DIR}/requirements.txt" "${REQ_DIR}/have/requirements.txt"; then
+    env_changed=0
+    echo "    unchanged: requirements.txt as uploaded"
+    UNCHANGED+=("python-env ${PYTHON_ENV}")
+  else
+    echo "    requirements.txt differs"
+    UPDATED+=("python-env ${PYTHON_ENV}")
+  fi
 else
   run cde resource create --name "${PYTHON_ENV}" --type python-env
+  CREATED+=("python-env ${PYTHON_ENV}")
 fi
-run cde resource upload --name "${PYTHON_ENV}" --local-path "${REQ_DIR}/requirements.txt"
-if [[ "${DRY_RUN}" != "1" ]]; then
+[[ "${env_changed}" == "1" ]] && run cde resource upload --name "${PYTHON_ENV}" --local-path "${REQ_DIR}/requirements.txt"
+if [[ "${DRY_RUN}" != "1" && "${env_changed}" == "1" ]]; then
   echo "    building; jobs fail fast until it is ready:"
   for _ in $(seq 1 45); do
     status="$(cde resource describe --name "${PYTHON_ENV}" | python3 -c "import json,sys; print(json.load(sys.stdin).get('status',''))")"
@@ -63,13 +91,26 @@ if [[ "${DRY_RUN}" != "1" ]]; then
   [[ "${status}" == "ready" ]] || { echo "python-env not ready after 15 minutes"; exit 1; }
 fi
 
+# Create a missing job; recreate only a job whose spec differs (job_spec_diff.py). `cde job update`
+# merges --conf into the old conf, so a removed key would stay: a changed job is deleted and created.
 create_job() {
   local stage=$1 file=$2
-  local name="${JOB_PREFIX}-${stage}"
-  if cde job describe --name "${name}" &>/dev/null; then
-    run cde job delete --name "${name}"
-  fi
+  local name="${JOB_PREFIX}-${stage}" job_json verdict
   echo "==> Job ${name} (${file})"
+  if job_json="$(cde job describe --name "${name}" 2>/dev/null)"; then
+    if verdict="$(python3 "${HERE}/scripts/job_spec_diff.py" --file "${file}" --repo "${REPO_NAME}" \
+                  --python-env "${PYTHON_ENV}" "${RESOURCES[@]}" \
+                  --arg=--db-prefix --arg="${DB_PREFIX}" <<< "${job_json}")"; then
+      echo "    unchanged"
+      UNCHANGED+=("job ${name}")
+      return
+    fi
+    echo "    ${verdict}"
+    run cde job delete --name "${name}"
+    UPDATED+=("job ${name}")
+  else
+    CREATED+=("job ${name}")
+  fi
   run cde job create --name "${name}" --type spark \
     --mount-1-resource "${REPO_NAME}" \
     --application-file "${file}" \
@@ -92,6 +133,12 @@ create_job match-candidates     cde/jobs/subledger/match_candidates.py
 create_job build-training-set   cde/jobs/subledger/build_training_set.py
 create_job dq-check             cde/jobs/subledger/dq_check_subl.py
 
+echo ""
+[[ "${DRY_RUN}" == "1" ]] && echo "Dry run: nothing changed. Would be:"
+summary() { local label=$1; shift; echo "${label} ($#):"; for x in "$@"; do echo "    ${x}"; done; }
+summary created "${CREATED[@]+"${CREATED[@]}"}"
+summary updated "${UPDATED[@]+"${UPDATED[@]}"}"
+summary unchanged "${UNCHANGED[@]+"${UNCHANGED[@]}"}"
 echo ""
 echo "Sub-ledger jobs deployed from ${REPO_NAME}. One stage by hand:"
 echo "  cde job run --name ${JOB_PREFIX}-generate-legs --arg=--db-prefix --arg=${DB_PREFIX} --arg=--as-of --arg=YYYY-MM-DD --wait"
