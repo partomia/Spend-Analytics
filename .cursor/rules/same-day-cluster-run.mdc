@@ -1,0 +1,16 @@
+---
+description: Every pushed change gets a cluster run the same day, smallest proving unit first
+alwaysApply: true
+---
+
+# Same-day cluster run for every pushed change
+
+Every pushed change gets a cluster run on the day it is pushed. Nothing waits for the nightly
+run to be tested.
+
+- Start with the smallest unit that proves the change: one stage or one job run on its own,
+  then the chain (the DAG trigger or the CAI job dependencies).
+- The run happens inside the 04:00-13:00 UTC cluster window. A change pushed outside it is
+  reported as untested, with the run it still needs, and is run first in the next window.
+- Report the run's result (exit status, runtime, the check it proves) next to the change.
+  A change whose cluster run failed or was not done is not reported as done.
