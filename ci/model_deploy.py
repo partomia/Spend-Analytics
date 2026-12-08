@@ -10,11 +10,18 @@ build failed. Standard library only.
 """
 from __future__ import annotations
 
+import json
 import time
 
 POLL_S, DEADLINE_S = 20, 45 * 60
 UP = "deployed"
 WAS_UP = {"deployed", "stopped"}
+
+
+def environment(dep: dict) -> dict:
+    """A deployment's environment as a dict (the API takes an object; a stored one may read back as JSON)."""
+    env = dep.get("environment") or {}
+    return json.loads(env) if isinstance(env, str) else dict(env)
 
 
 def _builds(wb, base: str, model_id: str) -> list[dict]:
@@ -92,7 +99,9 @@ def deploy(wb, project_id: str, model_id: str, build_body: dict, deploy_cfg: dic
         log("fallback: none (no earlier good build)")
         return out
     gb, gd = good
-    cfg = {k: gd[k] for k in ("cpu", "memory", "replicas", "environment") if gd.get(k) not in (None, "")}
+    cfg = {k: gd[k] for k in ("cpu", "memory", "replicas") if gd.get(k) not in (None, "")}
+    if environment(gd):
+        cfg["environment"] = environment(gd)
     log(f"fallback: redeploying last good build {gb['id']}")
     fb = wb("POST", f"{base}/{model_id}/builds/{gb['id']}/deployments", body={
         "project_id": project_id, "model_id": model_id, "build_id": gb["id"], **cfg})

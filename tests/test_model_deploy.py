@@ -24,11 +24,11 @@ class FakeModels:
         self.n += 1
         return f"{p}{self.n}"
 
-    def add_good(self, env=None):
+    def add_good(self, env=None, as_json=False):
         b = {"id": self._id("b"), "status": "built", "created_at": f"2026-12-0{self.n}"}
         self.builds[b["id"]] = b
         d = {"id": self._id("d"), "status": "deployed", "cpu": 2, "memory": 8, "replicas": 1,
-             "environment": json.dumps(env or {}), "created_at": b["created_at"]}
+             "environment": json.dumps(env or {}) if as_json else dict(env or {}), "created_at": b["created_at"]}
         self._up(d)
         self.deps[b["id"]] = [d]
         return b, d
@@ -92,7 +92,7 @@ class Clock:
 def _deploy(api, logs):
     c = Clock()
     return model_deploy.deploy(api, "p1", "m1", {"file_path": "predict.py"},
-                               {"cpu": 2, "memory": 8, "replicas": 1, "environment": '{"V": "2"}'},
+                               {"cpu": 2, "memory": 8, "replicas": 1, "environment": {"V": "2"}},
                                deadline_s=300, poll_s=20, sleep=c.sleep, clock=c, log=logs.append)
 
 
@@ -107,15 +107,15 @@ def test_a_good_build_serves_and_needs_no_fallback():
 @pytest.mark.parametrize("outcome", ["build_fail", "deploy_fail", "hang"])
 def test_a_failed_build_redeploys_the_last_good_one(outcome):
     api, logs = FakeModels(outcome), []
-    old, old_dep = api.add_good({"V": "1"})
+    old, old_dep = api.add_good({"V": "1"}, as_json=True)      # a stored environment may read back as JSON
     out = _deploy(api, logs)
     assert not out["ok"] and out["fallback"]["build_id"] == old["id"] and out["fallback"]["status"] == "deployed"
     redeploy = [c for c in api.calls if c[0] == "POST" and c[1] == f"{BASE}/m1/builds/{old['id']}/deployments"]
     assert len(redeploy) == 1
     assert {k: redeploy[0][2][k] for k in ("cpu", "memory", "replicas", "environment")} == \
-        {"cpu": 2, "memory": 8, "replicas": 1, "environment": old_dep["environment"]}
+        {"cpu": 2, "memory": 8, "replicas": 1, "environment": {"V": "1"}}
     up_build, up_dep = model_deploy.serving(api, BASE, "m1")
-    assert up_build["id"] == old["id"] and json.loads(up_dep["environment"]) == {"V": "1"}
+    assert up_build["id"] == old["id"] and model_deploy.environment(up_dep) == {"V": "1"}
     stops = [c for c in api.calls if c[1].endswith(":stop")]
     assert len(stops) == (1 if outcome == "hang" else 0)
     assert any("fallback: redeploying last good build" in x for x in logs)
@@ -175,7 +175,7 @@ def test_deploy_subl_scorer_deploys_the_registered_version_once(monkeypatch, cap
     assert dss.main([]) == 0
     build = next(c[2] for c in wb.calls if c[0] == "POST" and c[1].endswith("/builds"))
     assert build["file_path"] == "cai/subledger/model/predict.py" and build["build_script_path"] == dss.BUILD_SCRIPT
-    assert json.loads(build["auto_deployment_config"]["environment"]) == {
+    assert build["auto_deployment_config"]["environment"] == {
         "SUBL_SCORER_LOCAL_RUN_ID": "run-b", "SUBL_SCORER_REGISTRY_VERSION": "2"}
     assert next(c[2] for c in wb.calls if c[1] == BASE and c[0] == "POST")["disable_authentication"] is False
 
@@ -188,7 +188,7 @@ def test_deploy_subl_scorer_deploys_the_registered_version_once(monkeypatch, cap
     wb.outcome = "deploy_fail"
     assert dss.main([]) == 1                                       # version 3 fails: version 2 serves again
     up = model_deploy.serving(wb, BASE, "m1")
-    assert json.loads(up[1]["environment"])["SUBL_SCORER_REGISTRY_VERSION"] == "2"
+    assert model_deploy.environment(up[1])["SUBL_SCORER_REGISTRY_VERSION"] == "2"
 
 
 _real_deploy = model_deploy.deploy

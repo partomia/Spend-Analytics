@@ -87,7 +87,7 @@ def main(argv=None) -> int:
     env = pinned_env(version)
     if model is not None:
         up = model_deploy.serving(wb, base, model["id"])
-        now = json.loads(up[1].get("environment") or "{}") if up else {}
+        now = model_deploy.environment(up[1]) if up else {}
         if up and all(now.get(k) == v for k, v in env.items()):
             print(f"{m['name']}: already serving version {version['number']} (build {up[0]['id']})")
             return 0
@@ -102,7 +102,7 @@ def main(argv=None) -> int:
     build = {"file_path": m["file"], "function_name": "predict", "kernel": "python3", "runtime_identifier": RUNTIME,
              "build_script_path": BUILD_SCRIPT,
              "comment": f"{REGISTERED} v{version['number']} (local run {version['local_run_id'][:12]})"}
-    cfg = {"cpu": m["cpu"], "memory": m["memory"], "replicas": 1, "environment": json.dumps(env)}
+    cfg = {"cpu": m["cpu"], "memory": m["memory"], "replicas": 1, "environment": env}
     out = model_deploy.deploy(wb, pid, model["id"], build, cfg)
     print(json.dumps({"model": m["name"], "registered_version": version["number"], **out}))
     return 0 if out["ok"] else 1
