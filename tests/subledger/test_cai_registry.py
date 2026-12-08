@@ -31,6 +31,67 @@ def test_register_stops_before_any_work_when_the_preflight_fails(monkeypatch):
         cai_registry.register_champion()
 
 
+class _FakeCaiClient:
+    def __init__(self):
+        self.created = []
+
+    def list_registered_models(self, page_size=100):
+        return {"models": [{"name": "subledger-match", "model_id": "m1"}] if self.created else []}
+
+    def create_registered_model(self, body):
+        self.created.append(body)
+        return {"model_id": "m1"}
+
+    def get_registered_model(self, model_id, page_size=100, page_token=None):
+        tags = self.created[-1]["tags"] if self.created else []
+        return {"model_versions": [{"number": 1, "model_version_id": "v1", "tags": tags}]}
+
+
+def test_register_champion_end_to_end_with_file_stores(monkeypatch, tmp_path):
+    """The whole path past the pre-flight (2026-12-08: an UnboundLocalError on mlflow at the first
+    MLflow call), with file stores standing in for the project's and CAI's tracking."""
+    import sys
+    import types
+
+    import mlflow
+    import numpy as np
+    from sklearn.linear_model import LogisticRegression
+
+    monkeypatch.setenv("MLFLOW_ALLOW_FILE_STORE", "true")
+    before = mlflow.get_tracking_uri()
+    local_uri, cai_uri = (tmp_path / "local").as_uri(), (tmp_path / "cai").as_uri()
+    try:
+        mlflow.set_tracking_uri(local_uri)
+        mlflow.set_experiment("subledger-local")
+        with mlflow.start_run() as r:
+            mlflow.log_params({"C": "1.0"})
+            mlflow.log_metrics({"auto_precision": 0.9994})
+            mlflow.set_tags({"gate_passed": "true"})
+        model = LogisticRegression().fit(np.array([[0.0], [1.0], [0.1], [0.9]]), [0, 1, 0, 1])
+        champ = {"run_id": r.info.run_id, "version": 1, "as_of": "2026-12-05", "feature_hash": "h",
+                 "threshold": 0.917, "suggest_threshold": 0.608, "noise_gap": 0.01}
+        client = _FakeCaiClient()
+        monkeypatch.setitem(sys.modules, "cmlapi", types.SimpleNamespace(default_client=lambda: client))
+        monkeypatch.setattr(cai_registry, "preflight", lambda: [])
+        monkeypatch.setattr(cai_registry, "CAI_TRACKING_URI", cai_uri)
+        monkeypatch.setattr(cai_registry.tracking, "load_champion", lambda: (model, champ))
+        monkeypatch.setenv("CDSW_PROJECT_ID", "p")
+
+        out = cai_registry.register_champion()
+        assert out["number"] == 1 and out["local_run_id"] == r.info.run_id and "already" not in out
+        tags = {t["key"]: t["value"] for t in client.created[0]["tags"]}
+        assert tags["local_run_id"] == r.info.run_id and tags["gate_passed"] == "true"
+        cai_run = mlflow.MlflowClient(cai_uri).get_run(out["cai_run_id"]).data
+        assert cai_run.params["local_run_id"] == r.info.run_id and cai_run.metrics["auto_precision"] == 0.9994
+
+        mlflow.set_tracking_uri(local_uri)
+        again = cai_registry.register_champion()                      # idempotent: same local run
+        assert again["already"] is True and len(client.created) == 1
+    finally:
+        mlflow.set_tracking_uri(before)
+        mlflow.set_registry_uri(before)
+
+
 def test_register_champion_job_runs_under_the_crash_wrapper():
     from tests.conftest import ROOT
     src = (ROOT / "cai" / "subledger" / "jobs" / "register_champion.py").read_text()

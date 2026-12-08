@@ -95,8 +95,9 @@ def register_champion() -> dict:
         mlflow.log_params({**local.params, "local_run_id": champ["run_id"], "local_version": champ["version"]})
         mlflow.log_metrics({k: float(v) for k, v in local.metrics.items()})
         mlflow.set_tags({k: v for k, v in local.tags.items() if k.startswith("gate_")})
-        import mlflow.sklearn
-        mlflow.sklearn.log_model(model, MODEL_PATH, serialization_format="cloudpickle")
+        # not "import mlflow.sklearn": that would make mlflow a local name for the whole function
+        from mlflow import sklearn as mlflow_sklearn
+        mlflow_sklearn.log_model(model, MODEL_PATH, serialization_format="cloudpickle")
         cai_run, experiment_id = run.info.run_id, run.info.experiment_id
     say(f"CAI run {cai_run} in experiment {experiment_id}; registering {name}")
 
