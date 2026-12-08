@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""
+Deploy subledger-scorer (Phase 5b step 3) from the registered champion: the CAI Registry's
+subledger-match version (the highest, or --version) names the champion by its local_run_id (the
+version's MLflow run params; CAI 2.1 keeps no tags on a version). A build of
+cai/subledger/model/predict.py (cai/subledger/model/cdsw-build.sh) is deployed with
+SUBL_SCORER_LOCAL_RUN_ID / SUBL_SCORER_REGISTRY_VERSION in its environment, so the replica serves that
+champion or fails to start, and ci/model_deploy.py redeploys the last good build when a new one fails.
+
+Idempotent: a deployment already up for the same registered version is left alone (exit 0). Creates the
+model (authentication on) when it is missing. Standard library only.
+
+  set -a; source .env; set +a
+  python ci/deploy_subl_scorer.py --dry-run     # SUBL_CAI_API_KEY (SUBL_CAI_HOST / SPEND_CAI_HOST)
+  python ci/deploy_subl_scorer.py
+
+Exit codes: 0 serving the registered version; 1 the new build failed (the fallback's result printed);
+2 nothing registered.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from ci import model_deploy  # noqa: E402
+from ci.cai_jobs import RUNTIME  # noqa: E402
+from ci.cai_profiles import SUBLEDGER  # noqa: E402
+from ci.setup_cai import Workbench, find_project, host  # noqa: E402
+
+REGISTERED = "subledger-match"
+BUILD_SCRIPT = "cai/subledger/model/cdsw-build.sh"
+
+
+def _kv(items) -> dict:
+    return {i.get("key"): i.get("value") for i in items or []}
+
+
+def registered(wb: Workbench, number: int | None = None) -> dict | None:
+    """{model_id, number, version_id, local_run_id} of the version asked for (default: the highest)."""
+    reg = next((m for m in wb("GET", "/registry/models", params={"page_size": 100}).get("models", [])
+                if m.get("name") == REGISTERED), None)
+    if reg is None:
+        return None
+    versions, token = [], ""
+    while True:
+        page = wb("GET", f"/registry/models/{reg['model_id']}",
+                  params={"page_size": 100, **({"page_token": token} if token else {})})
+        versions += page.get("model_versions") or []
+        token = page.get("next_page_token") or ""
+        if not token:
+            break
+    pick = [v for v in versions if number is None or v.get("number") == number]
+    if not pick:
+        return None
+    v = max(pick, key=lambda x: x.get("number") or 0)
+    meta = v.get("model_version_metadata") or {}
+    run = _kv((meta.get("mlflow_metadata") or {}).get("params")) | _kv(meta.get("tags"))
+    return {"model_id": reg["model_id"], "number": v.get("number"), "version_id": v.get("model_version_id"),
+            "local_run_id": run.get("local_run_id"), "cai_run_id": (meta.get("mlflow_metadata") or {}).get("run_id")}
+
+
+def pinned_env(version: dict) -> dict:
+    return {"SUBL_SCORER_LOCAL_RUN_ID": version["local_run_id"], "SUBL_SCORER_REGISTRY_VERSION": str(version["number"])}
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--version", type=int, default=None, help="registered version (default: the highest)")
+    args = p.parse_args(argv)
+    wb = Workbench(host(SUBLEDGER), os.environ[SUBLEDGER.key_env])
+    pid = find_project(wb, SUBLEDGER.name)["id"]
+    version = registered(wb, args.version)
+    if version is None or not version.get("local_run_id"):
+        print(f"{REGISTERED}{f' version {args.version}' if args.version else ''} is not registered "
+              f"(or names no local_run_id): run subl-model-evaluation with SUBL_EVAL_REGISTER=1")
+        return 2
+    print(f"registered: {REGISTERED} version {version['number']} ({version['version_id']}), "
+          f"local_run_id {version['local_run_id']}")
+    m, base = SUBLEDGER.model, f"/projects/{pid}/models"
+    model = next((x for x in wb("GET", base, params={"page_size": 100}).get("models", [])
+                  if x["name"] == m["name"] and not x.get("deletion_status")), None)
+    env = pinned_env(version)
+    if model is not None:
+        up = model_deploy.serving(wb, base, model["id"])
+        now = json.loads(up[1].get("environment") or "{}") if up else {}
+        if up and all(now.get(k) == v for k, v in env.items()):
+            print(f"{m['name']}: already serving version {version['number']} (build {up[0]['id']})")
+            return 0
+    if args.dry_run:
+        print(f"would {'create ' + m['name'] + ' and ' if model is None else ''}build {m['file']} "
+              f"({BUILD_SCRIPT}) and deploy it ({m['cpu']} vCPU / {m['memory']} GB) with {sorted(env)}")
+        return 0
+    if model is None:
+        model = wb("POST", base, body={"project_id": pid, "name": m["name"], "description": m["description"],
+                                       "disable_authentication": False})
+        print(f"{m['name']}: created ({model['id']})")
+    build = {"file_path": m["file"], "function_name": "predict", "kernel": "python3", "runtime_identifier": RUNTIME,
+             "build_script_path": BUILD_SCRIPT,
+             "comment": f"{REGISTERED} v{version['number']} (local run {version['local_run_id'][:12]})"}
+    cfg = {"cpu": m["cpu"], "memory": m["memory"], "replicas": 1, "environment": json.dumps(env)}
+    out = model_deploy.deploy(wb, pid, model["id"], build, cfg)
+    print(json.dumps({"model": m["name"], "registered_version": version["number"], **out}))
+    return 0 if out["ok"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

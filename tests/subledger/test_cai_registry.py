@@ -32,8 +32,10 @@ def test_register_stops_before_any_work_when_the_preflight_fails(monkeypatch):
 
 
 class _FakeCaiClient:
-    def __init__(self):
-        self.created = []
+    """Like CAI 2.1: a registered version keeps no tags, only its MLflow run's params."""
+
+    def __init__(self, cai_uri):
+        self.created, self.cai_uri = [], cai_uri
 
     def list_registered_models(self, page_size=100):
         return {"models": [{"name": "subledger-match", "model_id": "m1"}] if self.created else []}
@@ -43,8 +45,13 @@ class _FakeCaiClient:
         return {"model_id": "m1"}
 
     def get_registered_model(self, model_id, page_size=100, page_token=None):
-        tags = self.created[-1]["tags"] if self.created else []
-        return {"model_versions": [{"number": 1, "model_version_id": "v1", "tags": tags}]}
+        import mlflow
+        out = []
+        for n, body in enumerate(self.created, 1):
+            params = mlflow.MlflowClient(self.cai_uri).get_run(body["run_id"]).data.params
+            out.append({"number": n, "model_version_id": f"v{n}", "model_version_metadata": {
+                "tags": [], "mlflow_metadata": {"params": [{"key": k, "value": v} for k, v in params.items()]}}})
+        return {"model_versions": out}
 
 
 def test_register_champion_end_to_end_with_file_stores(monkeypatch, tmp_path):
@@ -70,7 +77,7 @@ def test_register_champion_end_to_end_with_file_stores(monkeypatch, tmp_path):
         model = LogisticRegression().fit(np.array([[0.0], [1.0], [0.1], [0.9]]), [0, 1, 0, 1])
         champ = {"run_id": r.info.run_id, "version": 1, "as_of": "2026-12-05", "feature_hash": "h",
                  "threshold": 0.917, "suggest_threshold": 0.608, "noise_gap": 0.01}
-        client = _FakeCaiClient()
+        client = _FakeCaiClient(cai_uri)
         monkeypatch.setitem(sys.modules, "cmlapi", types.SimpleNamespace(default_client=lambda: client))
         monkeypatch.setattr(cai_registry, "preflight", lambda: [])
         monkeypatch.setattr(cai_registry, "CAI_TRACKING_URI", cai_uri)

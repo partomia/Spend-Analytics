@@ -1,4 +1,5 @@
-"""The sub-ledger scorer behind cai/subledger/model/predict.py and score_breaks (R25, R26, R29).
+"""The sub-ledger scorer in Spark (R25, R26, R29): local runs and the tests' reference for
+subledger/scorer.py, the pandas scorer behind cai/subledger/model/predict.py.
 
 Actions (score(request, ctx)):
   match            {"pair": {feature: value, ...}}: the pair's score and the threshold decision; or
@@ -29,6 +30,7 @@ from pyspark.sql import functions as F
 from subledger import config, features, match_model, recon, spark_io, tracking, triage
 
 from subledger.match_model import ADJUST_GL, proposed, suggest_released  # noqa: E402,F401  (re-exported)
+from subledger.scorer import decision  # noqa: E402,F401  (re-exported)
 
 
 @dataclass
@@ -78,18 +80,6 @@ def load_context(spark: SparkSession, as_of: date | None = None, bundle: Path | 
     if as_of is None:
         as_of = spark.table(config.table("break_queue")).agg(F.max("as_of")).first()[0]
     return Context(spark, model, thr, as_of, version, fh_, None if sug is None else float(sug))
-
-
-def decision(score: float, diff: float, thr: float, suggest: float | None = None) -> str:
-    """AUTO_MATCH band: MATCH, or MATCH_WITH_EXCEPTION with an amount difference (waits for
-    approval); SUGGEST band: REVIEW_RANKED while it is not released (R34), else SUGGEST (one-click
-    approval, maker-checker; never posted, R30)."""
-    if score < thr:
-        if suggest is None or score < suggest:
-            return "NO_MATCH"
-        return "SUGGEST" if suggest_released() else "REVIEW_RANKED"
-    tol = float(config.settings()["recon"]["amount_tolerance"])
-    return "MATCH" if abs(diff) <= tol else "MATCH_WITH_EXCEPTION"
 
 
 def _tol() -> float:

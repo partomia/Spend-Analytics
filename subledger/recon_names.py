@@ -10,3 +10,5 @@ CLEARING = {
     "2350": ("neft_inward", +1, "NEFT_INWARD"),
 }
 TIERS = ("R1", "R2", "R3", "R4")
+# the reconciliation team's journal event types (OPS_CUSTOMER_CREDIT, ...)
+OPS_PREFIX = "OPS_"

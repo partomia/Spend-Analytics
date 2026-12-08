@@ -1,0 +1,208 @@
+"""ci/model_deploy.py: a new build that fails to build, fails to deploy or never comes up leaves the last
+good build serving (Phase 5b step 3); ci/deploy_subl_scorer.py deploys the registered version once."""
+
+import json
+
+import pytest
+
+from ci import model_deploy
+
+BASE = "/projects/p1/models"
+
+
+class FakeModels:
+    """CAI's model API for one model m1: a new build ends as outcome says (ok, build_fail, deploy_fail,
+    hang); a deployment that comes up stops the model's other deployments."""
+
+    def __init__(self, outcome="ok"):
+        self.outcome, self.calls, self.n = outcome, [], 0
+        self.models = [{"id": "m1", "name": "subledger-scorer", "access_key": "ak"}]
+        self.builds: dict[str, dict] = {}
+        self.deps: dict[str, list[dict]] = {}
+
+    def _id(self, p):
+        self.n += 1
+        return f"{p}{self.n}"
+
+    def add_good(self, env=None):
+        b = {"id": self._id("b"), "status": "built", "created_at": f"2026-12-0{self.n}"}
+        self.builds[b["id"]] = b
+        d = {"id": self._id("d"), "status": "deployed", "cpu": 2, "memory": 8, "replicas": 1,
+             "environment": json.dumps(env or {}), "created_at": b["created_at"]}
+        self._up(d)
+        self.deps[b["id"]] = [d]
+        return b, d
+
+    def _up(self, d):
+        for ds in self.deps.values():
+            for x in ds:
+                if x["status"] == "deployed":
+                    x["status"] = "stopped"
+        d["status"] = "deployed"
+
+    def __call__(self, method, path, body=None, params=None):
+        self.calls.append((method, path, body))
+        if path == BASE and method == "GET":
+            return {"models": self.models}
+        if path == BASE and method == "POST":
+            self.models.append({"id": "m1", "name": body["name"], "access_key": "ak"})
+            return self.models[-1]
+        if path == f"{BASE}/m1/builds" and method == "GET":
+            return {"model_builds": list(self.builds.values())}
+        if path == f"{BASE}/m1/builds" and method == "POST":
+            b = {"id": self._id("b"), "status": "build failed" if self.outcome == "build_fail" else "built",
+                 "created_at": "2026-12-09", "body": body}
+            self.builds[b["id"]] = b
+            if self.outcome != "build_fail":
+                d = {"id": self._id("d"), "created_at": "2026-12-09",
+                     **{k: body["auto_deployment_config"][k] for k in body["auto_deployment_config"]},
+                     "status": {"ok": "pending", "deploy_fail": "failed", "hang": "deploying"}[self.outcome]}
+                if self.outcome == "ok":
+                    self._up(d)
+                self.deps[b["id"]] = [d]
+            return b
+        parts = path.removeprefix(f"{BASE}/m1/builds/").split("/")
+        if len(parts) == 1 and method == "GET":
+            return self.builds[parts[0]]
+        if len(parts) == 2 and parts[1] == "deployments" and method == "GET":
+            return {"model_deployments": self.deps.get(parts[0], [])}
+        if len(parts) == 2 and parts[1] == "deployments" and method == "POST":
+            d = {"id": self._id("d"), "created_at": "2026-12-10", **{k: v for k, v in body.items()
+                                                                     if k not in ("project_id", "model_id")}}
+            self._up(d)
+            self.deps.setdefault(parts[0], []).insert(0, d)
+            return d
+        if len(parts) == 3 and parts[2].endswith(":stop") and method == "POST":
+            next(x for x in self.deps[parts[0]] if x["id"] == parts[2].removesuffix(":stop"))["status"] = "stopped"
+            return {}
+        raise AssertionError((method, path))
+
+
+class Clock:
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+    def sleep(self, s):
+        self.t += s
+
+
+def _deploy(api, logs):
+    c = Clock()
+    return model_deploy.deploy(api, "p1", "m1", {"file_path": "predict.py"},
+                               {"cpu": 2, "memory": 8, "replicas": 1, "environment": '{"V": "2"}'},
+                               deadline_s=300, poll_s=20, sleep=c.sleep, clock=c, log=logs.append)
+
+
+def test_a_good_build_serves_and_needs_no_fallback():
+    api, logs = FakeModels("ok"), []
+    old, _ = api.add_good({"V": "1"})
+    out = _deploy(api, logs)
+    assert out["ok"] and out["fallback"] is None and out["status"] == "deployed"
+    assert model_deploy.serving(api, BASE, "m1")[0]["id"] == out["build_id"] != old["id"]
+
+
+@pytest.mark.parametrize("outcome", ["build_fail", "deploy_fail", "hang"])
+def test_a_failed_build_redeploys_the_last_good_one(outcome):
+    api, logs = FakeModels(outcome), []
+    old, old_dep = api.add_good({"V": "1"})
+    out = _deploy(api, logs)
+    assert not out["ok"] and out["fallback"]["build_id"] == old["id"] and out["fallback"]["status"] == "deployed"
+    redeploy = [c for c in api.calls if c[0] == "POST" and c[1] == f"{BASE}/m1/builds/{old['id']}/deployments"]
+    assert len(redeploy) == 1
+    assert {k: redeploy[0][2][k] for k in ("cpu", "memory", "replicas", "environment")} == \
+        {"cpu": 2, "memory": 8, "replicas": 1, "environment": old_dep["environment"]}
+    up_build, up_dep = model_deploy.serving(api, BASE, "m1")
+    assert up_build["id"] == old["id"] and json.loads(up_dep["environment"]) == {"V": "1"}
+    stops = [c for c in api.calls if c[1].endswith(":stop")]
+    assert len(stops) == (1 if outcome == "hang" else 0)
+    assert any("fallback: redeploying last good build" in x for x in logs)
+
+
+def test_no_good_build_means_no_fallback():
+    api, logs = FakeModels("deploy_fail"), []
+    out = _deploy(api, logs)
+    assert not out["ok"] and out["fallback"]["status"].startswith("none")
+    assert not [c for c in api.calls if c[0] == "POST" and c[1].endswith("/deployments")]
+
+
+def test_the_last_good_build_is_the_one_serving_else_the_newest_that_served():
+    api = FakeModels()
+    b1, _ = api.add_good()
+    b2, d2 = api.add_good()
+    assert model_deploy.last_good(api, BASE, "m1")[0]["id"] == b2["id"]
+    d2["status"] = "failed"
+    assert model_deploy.last_good(api, BASE, "m1")[0]["id"] == b1["id"]   # b1 stopped when b2 came up
+
+
+class FakeWorkbench(FakeModels):
+    """FakeModels plus the project lookup and the registry."""
+
+    def __init__(self, outcome="ok", versions=()):
+        super().__init__(outcome)
+        self.models, self.versions = [], list(versions)
+
+    def __call__(self, method, path, body=None, params=None):
+        if path == "/projects" and method == "GET":
+            return {"projects": [{"id": "p1", "name": "rsingh-subledger"}]}
+        if path == "/registry/models":
+            return {"models": [{"name": "subledger-match", "model_id": "rm1"}] if self.versions else []}
+        if path == "/registry/models/rm1":
+            return {"model_versions": self.versions}
+        return super().__call__(method, path, body, params)
+
+
+def _version(n, run):
+    return {"number": n, "model_version_id": f"v{n}", "model_version_metadata": {
+        "tags": [], "mlflow_metadata": {"run_id": f"cai{n}", "params": [{"key": "local_run_id", "value": run}]}}}
+
+
+def test_deploy_subl_scorer_deploys_the_registered_version_once(monkeypatch, capsys):
+    from ci import deploy_subl_scorer as dss
+    wb = FakeWorkbench("ok", [_version(1, "run-a"), _version(2, "run-b")])
+    monkeypatch.setattr(dss, "Workbench", lambda url, key: wb)
+    monkeypatch.setattr(dss, "host", lambda profile: "https://ml-x.example")
+    monkeypatch.setenv("SUBL_CAI_API_KEY", "k")
+    monkeypatch.setattr(model_deploy, "deploy", lambda *a, **k: _real(*a, **k))
+    assert dss.registered(wb)["local_run_id"] == "run-b" and dss.registered(wb, 1)["local_run_id"] == "run-a"
+
+    assert dss.main(["--dry-run"]) == 0
+    assert "would create subledger-scorer and build" in capsys.readouterr().out
+    assert not [c for c in wb.calls if c[0] == "POST"]
+
+    assert dss.main([]) == 0
+    build = next(c[2] for c in wb.calls if c[0] == "POST" and c[1].endswith("/builds"))
+    assert build["file_path"] == "cai/subledger/model/predict.py" and build["build_script_path"] == dss.BUILD_SCRIPT
+    assert json.loads(build["auto_deployment_config"]["environment"]) == {
+        "SUBL_SCORER_LOCAL_RUN_ID": "run-b", "SUBL_SCORER_REGISTRY_VERSION": "2"}
+    assert next(c[2] for c in wb.calls if c[1] == BASE and c[0] == "POST")["disable_authentication"] is False
+
+    n = len(wb.calls)
+    assert dss.main([]) == 0                                       # already serving version 2
+    assert "already serving version 2" in capsys.readouterr().out
+    assert not [c for c in wb.calls[n:] if c[0] == "POST"]
+
+    wb.versions.append(_version(3, "run-c"))
+    wb.outcome = "deploy_fail"
+    assert dss.main([]) == 1                                       # version 3 fails: version 2 serves again
+    up = model_deploy.serving(wb, BASE, "m1")
+    assert json.loads(up[1]["environment"])["SUBL_SCORER_REGISTRY_VERSION"] == "2"
+
+
+_real_deploy = model_deploy.deploy
+
+
+def _real(*a, **k):
+    c = Clock()
+    return _real_deploy(*a, **{**k, "sleep": c.sleep, "clock": c, "deadline_s": 300, "log": lambda *_: None})
+
+
+def test_nothing_registered_exits_2(monkeypatch):
+    from ci import deploy_subl_scorer as dss
+    wb = FakeWorkbench()
+    monkeypatch.setattr(dss, "Workbench", lambda url, key: wb)
+    monkeypatch.setattr(dss, "host", lambda profile: "https://ml-x.example")
+    monkeypatch.setenv("SUBL_CAI_API_KEY", "k")
+    assert dss.main([]) == 2

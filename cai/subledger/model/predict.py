@@ -1,11 +1,14 @@
 """
-Sub-ledger scorer (Phase 5, R29): match, classify_break and explain_balance.
+CAI model subledger-scorer (Phase 5b, R29): match, classify_break and explain_balance.
 
-Local only for now: a local Spark session on the Iceberg Hadoop catalog (data/warehouse) and the
-champion of the local MLflow registry (subledger/tracking.py). Not deployed to CAI; when it is,
-the context will read gold through Impala like cai/model/predict.py. Request / response format:
-see subledger/scoring.py; cai/subledger/model/test_endpoint.py --local exercises all three actions.
-A SUGGEST-band candidate answers REVIEW_RANKED until the band is released (R34).
+subledger/scorer.py on gold, pandas only: Impala on CAI (SUBL_IMPALA_USER / SUBL_IMPALA_PASSWORD from the
+project environment), a local Spark session on the Iceberg Hadoop catalog (data/warehouse) elsewhere.
+The champion is the project's file-store champion, checked against the registered version
+(SUBL_SCORER_LOCAL_RUN_ID, set on the deployment by ci/deploy_subl_scorer.py). On CAI the context loads
+when the replica starts, so a build that cannot serve (no champion, the wrong one, no gold) fails its
+deployment and ci/model_deploy.py redeploys the last good build. Restart the model to serve a newer run.
+Request / response format: see subledger/scorer.py; cai/subledger/model/test_endpoint.py checks all three
+actions (--local in-process, --remote against the deployment).
 """
 
 import os
@@ -23,7 +26,7 @@ def _repo_root() -> Path:
 ROOT = _repo_root()
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 
-from subledger.scoring import load_context, score  # noqa: E402
+from subledger import scorer  # noqa: E402
 
 try:
     import cml.models_v1 as models
@@ -33,22 +36,34 @@ except ImportError:  # outside CAI (local tests)
     def cml_model(fn):
         return fn
 
+ON_CAI = bool(os.environ.get("CDSW_PROJECT_ID"))
 _CTX = None
 
 
 def context():
-    """Started on the first request: the local Spark session and the champion."""
+    """Impala on CAI; locally a Spark session on the local warehouse, through the same reader."""
     global _CTX
     if _CTX is None:
-        from run_cde_local import local_spark
+        from subledger import gold_reader
+        if ON_CAI:
+            gold = gold_reader.connect()
+        else:
+            from run_cde_local import local_spark
 
-        spark = local_spark(Path(os.environ.get("SUBL_WAREHOUSE", ROOT / "data" / "warehouse")),
-                            os.environ.get("SUBL_DRIVER_MEMORY", "8g"))
-        spark.sparkContext.setLogLevel("ERROR")
-        _CTX = load_context(spark)
+            spark = local_spark(Path(os.environ.get("SUBL_WAREHOUSE", ROOT / "data" / "warehouse")),
+                                os.environ.get("SUBL_DRIVER_MEMORY", "8g"))
+            spark.sparkContext.setLogLevel("ERROR")
+            gold = gold_reader.connect(spark)
+        _CTX = scorer.load(gold)
+        print(f"subledger-scorer: champion v{_CTX.version} (run {_CTX.local_run_id}), "
+              f"threshold {_CTX.threshold:.6f}, as of {_CTX.as_of}", flush=True)
     return _CTX
+
+
+if ON_CAI:
+    context()
 
 
 @cml_model
 def predict(args):
-    return score(args, context())
+    return scorer.score(args, context())

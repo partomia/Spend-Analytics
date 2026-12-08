@@ -133,7 +133,8 @@ def test_suggest_band_is_review_ranked_until_released(monkeypatch):
     assert scoring.decision(0.95, 0.0, 0.98, 0.8) == "REVIEW_RANKED"
     assert scoring.decision(0.5, 0.0, 0.98, 0.8) == "NO_MATCH" == scoring.decision(0.95, 0.0, 0.98, None)
     assert scoring.decision(0.99, 0.0, 0.98, 0.8) == "MATCH"
-    monkeypatch.setattr(scoring, "suggest_released", lambda: True)          # Phase 5.2
+    from subledger import scorer
+    monkeypatch.setattr(scorer, "suggest_released", lambda: True)           # Phase 5.2
     assert scoring.decision(0.95, 0.0, 0.98, 0.8) == "SUGGEST"
     passed, lines = gate.evaluate({"suggest_released": False}, config.settings()["gate"])
     assert any(x.startswith("INFO SUGGEST") and "not released: REVIEW_RANKED" in x for x in lines)

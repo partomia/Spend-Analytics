@@ -949,6 +949,74 @@ def test_score_is_deterministic(spark, world, run_full, model_run, train_set, tm
     assert g.frames["break_triage"].count() == len(tri)
 
 
+def test_gold_scorer_answers_as_the_spark_scorer(spark, world, run_full, model_run, train_set, tmp_path,
+                                                 monkeypatch):
+    """Phase 5b: subledger-scorer's pandas scorer on gold (subledger/scorer.py, what CAI serves) gives
+    the Spark scorer's answers for the as_of's breaks, triage and balances; a champion that is not the
+    registered version's run, or was trained on other features, does not load."""
+    import pickle
+
+    from subledger import gold_reader, scorer
+    old, _ = _old_pairs(model_run)
+    frames, lines, _ = run_full
+    clf = match_model.train(old)
+    champ = {"version": 3, "run_id": "r-local", "threshold": 0.9, "suggest_threshold": 0.3,
+             "feature_hash": features.feature_hash()}
+    bundle = tmp_path / "model.pkl"
+    with open(bundle, "wb") as fh:
+        pickle.dump({"model": clf, "auto_threshold": 0.9, "suggest_threshold": 0.3,
+                     "feature_hash": features.feature_hash()}, fh)
+    _, _, rm, _ = _model_inputs(frames, lines)
+    ref = scoring.load_context(spark, AS_OF, bundle)
+    ref.frames = {**frames, "journal_line": lines, "rule_matches": rm, "spend_event": world["spend_event"]}
+    ref.version = champ["version"]
+    pin = spark.createDataFrame(
+        [("t-run", AS_OF, "src_spend_event", 1, datetime(2025, 9, 1), 0, datetime(2025, 9, 1), "2")],
+        "run_id string, as_of date, source_table string, snapshot_id bigint, snapshot_ts timestamp, "
+        "row_count bigint, pinned_at timestamp, generator_version string")
+    g = gold_reader.SparkGold(spark, {
+        "match_scoring_set": train_set["g"].frames["match_scoring_set"], "break_queue": frames["break_queue"],
+        "account_balance_daily": frames["account_balance_daily"], "journal_line": lines,
+        "generated_leg": frames["generated_leg"], "source_snapshot": pin, "src_spend_event": world["spend_event"]})
+    monkeypatch.delenv("SUBL_SCORER_LOCAL_RUN_ID", raising=False)
+    ctx = scorer.load(g, champion=(clf, champ))
+    assert ctx.as_of == AS_OF and ctx.version == 3 and ctx.local_run_id == "r-local"
+
+    clean = {f_: 0 for f_ in features.FEATURES} | {"same_ref_norm": 1, "ref_jaro_winkler": 1.0, "r3_suggested": 1}
+    for pair in (clean, {**clean, "amount_diff": 12.5}):
+        assert _close(scorer.score({"action": "match", "pair": pair}, ctx),
+                      scoring.score({"action": "match", "pair": pair}, ref)) == []
+    after = int(config.settings()["triage"]["after_days"])
+    brk = frames["break_queue"].where("status = 'BREAK'").orderBy("item_id").collect()
+    aged = [r for r in brk if r["age_days"] >= after]
+    young = [r for r in brk if r["age_days"] < after]
+    assert len(aged) >= 3 and young
+    for r in brk[:15] + aged[:10]:
+        req = {"action": "match", "item_id": r["item_id"], "item_side": r["item_side"], "k": 3}
+        assert _close(scorer.score(req, ctx), scoring.score(req, ref)) == [], r["item_id"]
+    for r in aged[:10]:
+        req = {"action": "classify_break", "item_id": r["item_id"], "item_side": r["item_side"]}
+        assert _close(scorer.score(req, ctx), scoring.score(req, ref)) == [], r["item_id"]
+    r = scorer.score({"action": "classify_break", "item_id": young[0]["item_id"], "item_side": "LEDGER"}, ctx)
+    assert f"at least {after} days old" in r["error"]
+    accts = [lines.where("account_id IS NOT NULL AND event_type LIKE 'OPS_%'").orderBy("posting_date", "account_id")
+             .first(), lines.where("account_id IS NOT NULL AND source_kind = 'spend_event'")
+             .orderBy(F.col("posting_date").desc(), "account_id").first()]
+    for a in [a for a in accts if a]:
+        req = {"action": "explain_balance", "account_id": a["account_id"], "date": str(a["posting_date"])}
+        got = scorer.score(req, ctx)
+        assert got["ties"] and _close(got, scoring.score(req, ref)) == [], req
+    assert any(x["source"] for x in got["journal_lines"])
+    assert "error" in scorer.score({"action": "nope"}, ctx)
+
+    monkeypatch.setenv("SUBL_SCORER_LOCAL_RUN_ID", "r-registered")
+    with pytest.raises(RuntimeError, match="not the registered version's run r-registered"):
+        scorer.load(g, champion=(clf, champ))
+    monkeypatch.delenv("SUBL_SCORER_LOCAL_RUN_ID")
+    with pytest.raises(RuntimeError, match="feature_hash"):
+        scorer.load(g, champion=(clf, {**champ, "feature_hash": "other"}))
+
+
 def test_pandas_jobs_train_and_gate_on_the_training_set(train_set, tmp_path, monkeypatch):
     """R44: train_models and evaluate_models run on the training set alone (no Spark session in the
     jobs: the reader runs the SQL), write the bundle, the gate and a subl_model_run row."""

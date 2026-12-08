@@ -21,10 +21,9 @@ from pyspark.sql import functions as F
 from subledger import config
 
 DEC = "decimal(18,2)"
-from subledger.recon_names import CLEARING, TIERS  # noqa: E402,F401  (re-exported)
+from subledger.recon_names import CLEARING, OPS_PREFIX, TIERS  # noqa: E402,F401  (re-exported)
 # generated_leg types generate_settlement writes (Decision 34) and the reconciliation team's (Decision 39)
 SETTLEMENT_LEG_TYPES = ("UPI_REVERSAL", "CHARGEBACK_DEBIT_CARD", "CHARGEBACK_CREDIT_CARD")
-OPS_PREFIX = "OPS_"
 # ops actions the recon applies: matched as an OPS group, or moved to suspense
 OPS_MATCH_ACTIONS = ("CONFIRM_MATCH", "ADJUSTMENT", "WRITE_OFF")
 OPS_TRANSFER = "AGED_TRANSFER"

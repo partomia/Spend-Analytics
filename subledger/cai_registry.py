@@ -56,8 +56,11 @@ def registered_for(client, name: str, local_run_id: str):
     if model is None:
         return None
     for v in all_versions(client, _get(model, "model_id")):
-        tags = _get(_get(v, "model_version_metadata") or {}, "tags") or _get(v, "tags") or []
-        if any(_get(t, "key") == "local_run_id" and _get(t, "value") == local_run_id for t in tags):
+        meta = _get(v, "model_version_metadata") or {}
+        # CAI 2.1 stores no tags on a registered version: the run's params carry local_run_id
+        params = _get(_get(meta, "mlflow_metadata") or {}, "params") or []
+        tags = _get(meta, "tags") or _get(v, "tags") or []
+        if any(_get(t, "key") == "local_run_id" and _get(t, "value") == local_run_id for t in [*params, *tags]):
             return v
     return None
 

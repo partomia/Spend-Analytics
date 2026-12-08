@@ -30,3 +30,14 @@ def test_job_imports_in_the_cde_env(job):
     r = subprocess.run([sys.executable, "-c", PROBE, str(job), ",".join(NOT_IN_CDE_ENV)],
                        cwd=ROOT, capture_output=True, text=True, timeout=120)
     assert r.returncode == 0, r.stderr[-2000:]
+
+
+# the sub-ledger CAI jobs and subledger-scorer run on the plain CAI runtime: no Spark add-on (R44)
+CAI = sorted((ROOT / "cai" / "subledger" / "jobs").glob("*.py")) + [ROOT / "cai" / "subledger" / "model" / "predict.py"]
+
+
+@pytest.mark.parametrize("script", CAI, ids=[s.stem for s in CAI])
+def test_cai_script_imports_without_spark(script):
+    r = subprocess.run([sys.executable, "-c", PROBE, str(script), "pyspark"],
+                       cwd=ROOT, capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stderr[-2000:]

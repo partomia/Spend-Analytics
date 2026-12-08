@@ -1,0 +1,106 @@
+"""
+Build and deploy a CAI workbench model with a last-good fallback (Phase 5b step 3), shared by the
+deploy scripts (ci/deploy_subl_scorer.py; Spend's ci/deploy_registered_model.py later).
+
+deploy() notes the model's last good build (the newest whose deployment is or was up), builds the new
+one with auto-deploy and waits for its deployment. If the build or the deployment fails, or does not
+come up within the deadline (that deployment is stopped), the last good build is redeployed with its
+own resources and environment, and the result says so: the model never stays down because a new
+build failed. Standard library only.
+"""
+from __future__ import annotations
+
+import time
+
+POLL_S, DEADLINE_S = 20, 45 * 60
+UP = "deployed"
+WAS_UP = {"deployed", "stopped"}
+
+
+def _builds(wb, base: str, model_id: str) -> list[dict]:
+    return wb("GET", f"{base}/{model_id}/builds", params={"page_size": 100}).get("model_builds", [])
+
+
+def _deployments(wb, base: str, model_id: str, build_id: str) -> list[dict]:
+    return wb("GET", f"{base}/{model_id}/builds/{build_id}/deployments",
+              params={"page_size": 100}).get("model_deployments", [])
+
+
+def last_good(wb, base: str, model_id: str) -> tuple[dict, dict] | None:
+    """(build, deployment) of the newest build that serves now, else of the newest that served before
+    (its deployment stopped when a later one replaced it); None for a model never up."""
+    seen = []
+    for b in sorted(_builds(wb, base, model_id), key=lambda x: x.get("created_at") or "", reverse=True):
+        deps = sorted(_deployments(wb, base, model_id, b["id"]), key=lambda x: x.get("created_at") or "",
+                      reverse=True)
+        seen += [(b, dep) for dep in deps if str(dep.get("status", "")).lower() in WAS_UP]
+    up = [x for x in seen if str(x[1].get("status", "")).lower() == UP]
+    return (up or seen or [None])[0]
+
+
+def serving(wb, base: str, model_id: str) -> tuple[dict, dict] | None:
+    """(build, deployment) that serves now, or None."""
+    good = last_good(wb, base, model_id)
+    return good if good and str(good[1].get("status", "")).lower() == UP else None
+
+
+def wait(fetch, deadline_s: float = DEADLINE_S, poll_s: float = POLL_S, sleep=time.sleep, clock=time.time,
+         log=print, what: str = "deployment") -> tuple[str, dict]:
+    """(final status, last answer) of fetch(): deployed, a failure, stopped, or timedout."""
+    t_end, last, ans = clock() + deadline_s, None, {}
+    while clock() < t_end:
+        ans = fetch()
+        status = str(ans.get("status", "")).lower()
+        if status != last:
+            log(f"  {what}: {status}")
+            last = status
+        if status == UP or "fail" in status or status in {"stopped", "timedout"}:
+            return status, ans
+        sleep(poll_s)
+    return "timedout", ans
+
+
+def deploy(wb, project_id: str, model_id: str, build_body: dict, deploy_cfg: dict, *, deadline_s=DEADLINE_S,
+           poll_s=POLL_S, sleep=time.sleep, clock=time.time, log=print) -> dict:
+    """Build build_body (auto-deployed with deploy_cfg) and wait; on failure redeploy the last good
+    build. {"ok", "status", "build_id", "deployment_id", "fallback": None | {...}}."""
+    base = f"/projects/{project_id}/models"
+    good = last_good(wb, base, model_id)
+    log(f"last good build: {good[0]['id']} ({good[1].get('status')})" if good else "last good build: none")
+    build = wb("POST", f"{base}/{model_id}/builds", body={
+        **build_body, "project_id": project_id, "model_id": model_id,
+        "auto_deploy_model": True, "auto_deployment_config": deploy_cfg})
+    log(f"build {build['id']}: created")
+
+    def deployment() -> dict:
+        b = wb("GET", f"{base}/{model_id}/builds/{build['id']}")
+        if "fail" in str(b.get("status", "")).lower():
+            return {"status": f"build {str(b.get('status')).lower()}"}
+        deps = _deployments(wb, base, model_id, build["id"])
+        return deps[0] if deps else {"status": f"build {str(b.get('status') or 'waiting').lower()}"}
+
+    status, dep = wait(deployment, deadline_s, poll_s, sleep, clock, log)
+    out = {"ok": status == UP, "status": status, "build_id": build["id"], "deployment_id": dep.get("id"),
+           "fallback": None}
+    if out["ok"]:
+        return out
+    if status == "timedout" and dep.get("id"):
+        wb("POST", f"{base}/{model_id}/builds/{build['id']}/deployments/{dep['id']}:stop", body={})
+        log(f"deployment {dep['id']}: stopped after {deadline_s / 60:.0f} min")
+    if good is None:
+        out["fallback"] = {"status": "none: the model has no earlier good build"}
+        log("fallback: none (no earlier good build)")
+        return out
+    gb, gd = good
+    cfg = {k: gd[k] for k in ("cpu", "memory", "replicas", "environment") if gd.get(k) not in (None, "")}
+    log(f"fallback: redeploying last good build {gb['id']}")
+    fb = wb("POST", f"{base}/{model_id}/builds/{gb['id']}/deployments", body={
+        "project_id": project_id, "model_id": model_id, "build_id": gb["id"], **cfg})
+
+    def fallback() -> dict:
+        deps = _deployments(wb, base, model_id, gb["id"])
+        return next((x for x in deps if x.get("id") == fb.get("id")), deps[0] if deps else {"status": "waiting"})
+
+    fstatus, _ = wait(fallback, deadline_s, poll_s, sleep, clock, log, what="fallback deployment")
+    out["fallback"] = {"build_id": gb["id"], "deployment_id": fb.get("id"), "status": fstatus}
+    return out
