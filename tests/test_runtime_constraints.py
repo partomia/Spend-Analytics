@@ -43,6 +43,7 @@ def test_the_resolved_install_never_changes_a_runtime_package():
     assert inputs == gen.digest(rc.CONSTRAINTS, ROOT / "requirements-subledger.txt")
     assert not set(added) & set(rc.read())
     assert {"scikit-learn", "scipy"} <= set(added) and "numpy" not in added
+    assert int(added["pyarrow"].split(".")[0]) < 26          # 26 needs numpy >= 2 at import, undeclared
 
 
 def _dist(folder: Path, name: str, version: str) -> None:

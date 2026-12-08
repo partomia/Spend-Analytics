@@ -3,6 +3,8 @@
 # requests, mlflow, cml, cmlapi) are kept and only what it lacks is installed. Spend's requirements.txt
 # (torch, sentence-transformers, streamlit) is not the sub-ledger's.
 pandas[pyarrow]>=2.2,<3
+# pyarrow 26 needs numpy >= 2 at import and does not declare it (CAI run 5kjlocgpxgpujavp)
+pyarrow<26
 numpy
 scipy
 scikit-learn
