@@ -2229,3 +2229,35 @@ before anything else was changed.
   reference and none of those within 0.01 in amount (the rules close those before scoring). The pick needs
   another definition on the cluster book; not changed or rerun today.
 - SUBL_CAI_ENABLED stays unset (waits for "go schedule").
+
+### Contract test: auto-match checks rebuilt; live rerun FAIL on one invariant (no "go schedule")
+
+- `cai/subledger/model/test_endpoint.py`: the clean-candidate auto-pair pick (impossible on the cluster
+  book: the rules close same-reference same-amount pairs before scoring) is replaced by:
+  - top_pair: the open pair the live scorer rates highest among the 25 breaks whose pairs look closest
+    (R3-suggested, same reference, smallest amount difference); the answer's threshold, SUGGEST threshold
+    and model version must be the registered champion's (latest gate-passed row of subl_model_run), and
+    every candidate's decision the band its score falls in. Which band is not asserted.
+  - identical_pair: a real open ledger item with a copy of itself as its settlement counterpart (every
+    compared field equal, features.py's definitions) must be AUTO-matched; changed_pair: the same with the
+    settlement amount 10% higher must not be, and the answer must flag the amount difference.
+  - Unit tests on canned answers: `tests/subledger/test_endpoint_contract.py`. Suite 508 passed (exit 0).
+- Live rerun 10:38 UTC (deployment a817ecca, v2), as_of 2026-12-06; items picked in 32.1 s. Latencies:
+  open_break 0.62 s; the 25-break ranking 11.2 s (0.45 s per call); top_pair 0.34 s; identical_pair
+  0.30 s; changed_pair 0.44 s; classify_break 0.61 s; explain_balance 0.64 s.
+  - open_break: shape, champion thresholds (0.90917 / 0.60883) and model version 4, bands agree: PASS.
+  - top_pair: L499463b121d19dd89213817, score 0.999383, MATCH, consistent with the thresholds: PASS.
+  - identical_pair: MATCH, score 0.999364: PASS.
+  - changed_pair: NO_MATCH, score 0.566 (not AUTO: PASS), but **the answer names no amount difference:
+    FAIL**. A pair-mode answer carries proposed_gl / proposed_amount only for MATCH_WITH_EXCEPTION or a
+    released SUGGEST; a NO_MATCH (or REVIEW_RANKED) answer has no amount field at all.
+  - classify_break (CLAIM) and explain_balance (ties): PASS.
+  - Exit 1, so **SUBL_CAI_ENABLED stays unset**: no "go schedule". Fixing it is a scorer change (the pair
+    answer to carry its amount_diff and an amount-difference flag whatever the band), then one deploy and
+    the rerun; waiting for approval.
+- **For the next deploy (Phase 5.2, not done now):**
+  - a "runtime" block in every scorer answer: registered model name and version, numpy, scikit-learn, so
+    serving versions are checked directly (today only indirectly: the build's runtime-package check);
+  - subl-deploy-scorer (k243pj0r7fwi9z5l) ended ENGINE_TIMEDOUT after 50 s while its deployment completed
+    at 10:21: the job is to submit the build, poll until the deployment is deployed or failed, exit with
+    that result, and get a job timeout that covers the build.

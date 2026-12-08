@@ -8,10 +8,16 @@ Contract test of subledger-scorer (R29, Phase 5b step 3): every action answers i
 
 Items come from gold as of match_scoring_set's latest as_of (the scorer's):
   open_break       match: the top-k of an open break with candidates
-  auto_pair        match: the first break (of up to --scan with a clean candidate: same normalised
-                   reference, amounts within tolerance, a day apart at most) whose best candidate is
-                   AUTO-matched (MATCH / MATCH_WITH_EXCEPTION); then that pair's own features as a pair
-                   request, which must give the same decision
+  top_pair         match: the open pair the live scorer rates highest among the --scan breaks whose pairs
+                   look closest (R3-suggested, same reference, smallest amount difference first); its
+                   score, band, threshold and model version, the band agreeing with the score against
+                   the registered champion's AUTO and SUGGEST thresholds (subl_model_run). Which band
+                   it lands in is not asserted: the book decides that
+  identical_pair   match (pair): a real open ledger item with a copy of itself as its settlement
+                   counterpart (same reference, amount, date, channel, network, cycle, counterparty,
+                   batch; features.py's definitions) must be AUTO-matched
+  changed_pair     the same pair with the settlement amount 10% higher must not be, and its answer must
+                   flag the amount difference
   classify_break   classify_break: an aged break (one with triage inputs)
   explain_balance  explain_balance: an account on a day the team credited it (OPS_CUSTOMER_CREDIT),
                    else its latest posting day; must tie and name its journal lines
@@ -23,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import sys
 import time
@@ -48,13 +55,19 @@ def picks(gold, as_of, scan: int = 25) -> dict:
     from subledger.feature_names import FEATURES
     from subledger.gold_reader import d
     s, a = gold.src("match_scoring_set"), d(as_of)
-    tol = 0.01
     out = {"open": gold.query(f"SELECT t.item_id, t.break_side FROM {s} t WHERE t.as_of = {a} AND t.row_kind = 'PAIR' "
                               f"ORDER BY t.item_id LIMIT 1"),
-           "clean": gold.query(f"SELECT t.item_id, t.break_side, t.l_id, t.stl_line_id, "
-                               f"{', '.join('t.' + f for f in FEATURES)} FROM {s} t WHERE t.as_of = {a} "
-                               f"AND t.row_kind = 'PAIR' AND t.same_ref_norm = 1 AND abs(t.amount_diff) <= {tol} "
-                               f"AND t.day_diff <= 1 ORDER BY t.item_id, t.stl_line_id LIMIT {int(scan)}"),
+           "shortlist": gold.query(f"SELECT t.item_id, t.break_side, max(t.r3_suggested) AS r3_any, "
+                                   f"max(t.same_ref_norm) AS same_ref_any, min(t.abs_amount_diff_pct) AS pct_min "
+                                   f"FROM {s} t WHERE t.as_of = {a} AND t.row_kind = 'PAIR' "
+                                   f"GROUP BY t.item_id, t.break_side "
+                                   f"ORDER BY r3_any DESC, same_ref_any DESC, pct_min ASC, t.item_id LIMIT {int(scan)}"),
+           "ledger": gold.query(f"SELECT t.item_id, t.l_amount, {', '.join('t.' + f for f in FEATURES)} FROM {s} t "
+                                f"WHERE t.as_of = {a} AND t.row_kind = 'PAIR' AND t.break_is_ledger = 1 "
+                                f"AND abs(t.l_amount) >= 1 ORDER BY t.item_id, t.pair_id LIMIT 1"),
+           "champion": gold.query(f"SELECT t.model_version, t.match_threshold, t.suggest_threshold "
+                                  f"FROM {gold.src('subl_model_run')} t WHERE t.gate_passed "
+                                  f"AND t.model_version IS NOT NULL ORDER BY t.model_version DESC LIMIT 1"),
            "aged": gold.query(f"SELECT t.item_id, t.break_side FROM {s} t WHERE t.as_of = {a} AND t.row_kind = 'BREAK' "
                               f"ORDER BY t.item_id LIMIT 1")}
     jl, since = gold.src("journal_line"), d(as_of - timedelta(days=30))
@@ -69,18 +82,75 @@ def picks(gold, as_of, scan: int = 25) -> dict:
     return out
 
 
+def identical_pair(row: dict, amount_change: float = 0.0) -> dict:
+    """The features (subledger/features.py's definitions) of a ledger item paired with a copy of itself as its
+    settlement counterpart, every compared field equal, the settlement amount changed by amount_change (0.1:
+    10% higher). The item's own features (days open, amount, batch size) are the real row's; R3's key holds
+    the amount, so a changed amount is not R3-suggested."""
+    led = float(row["l_amount"])
+    diff = led - led * (1 + amount_change)
+    pct = diff / max(abs(led), 0.01)
+    return {"amount_diff": diff, "amount_diff_pct": pct, "abs_amount_diff_pct": abs(pct), "day_diff": 0,
+            "ref_jaro_winkler": 1.0, "ref_edit_distance": 0, "same_ref_norm": 1, "same_channel": 1,
+            "same_network": 1, "same_cycle": 1, "counterparty_match": 1, "in_same_batch": 1,
+            "batch_size": int(row.get("batch_size") or 0), "r3_suggested": int(amount_change == 0),
+            "candidate_rank": 1, "n_candidates": 1, "days_open": int(row["days_open"]),
+            "log_amount": math.log10(max(abs(led), 1.0)), "break_is_ledger": 1}
+
+
+def band(score: float, diff: float, auto: float, suggest: float | None, tol: float) -> set[str]:
+    """The decisions a score may give against the champion's thresholds (subledger/scorer.decision's bands)."""
+    if score >= auto:
+        return {"MATCH"} if abs(diff) <= tol else {"MATCH_WITH_EXCEPTION"}
+    if suggest is not None and score >= suggest:
+        return {"SUGGEST", "REVIEW_RANKED"}
+    return {"NO_MATCH"}
+
+
+def check_band(name: str, resp: dict, champ: dict, tol: float) -> list[str]:
+    """A match answer's threshold and model version are the registered champion's, and every candidate's
+    decision is the band its score falls in."""
+    bad = []
+    if resp.get("model_version") != champ["model_version"]:
+        bad.append(f"{name}: model_version {resp.get('model_version')} != champion {champ['model_version']}")
+    for k in ("threshold", "suggest_threshold"):
+        want = champ["match_threshold" if k == "threshold" else k]
+        if resp.get(k) is None or want is None or abs(float(resp[k]) - float(want)) > 1e-9:
+            bad.append(f"{name}: {k} {resp.get(k)} != champion's {want}")
+    for c in resp.get("candidates") or []:
+        if "score" not in c or "decision" not in c:
+            bad.append(f"{name}: candidate without score or decision: {c}")
+        elif c["decision"] not in band(float(c["score"]), float(c.get("amount_diff") or 0),
+                                       float(champ["match_threshold"]), champ["suggest_threshold"], tol):
+            bad.append(f"{name}: score {c['score']} gives {c['decision']} against thresholds "
+                       f"{champ['match_threshold']} / {champ['suggest_threshold']}")
+    return bad
+
+
+def flags_amount(resp: dict) -> bool:
+    """The answer names an amount difference: the pair's amount_diff or a proposed adjustment."""
+    return any(abs(float(resp.get(k) or 0)) > 0 for k in ("amount_diff", "proposed_amount"))
+
+
 def check(name: str, resp: dict) -> list[str]:
     """The response's contract: the fields each action promises."""
     if "error" in resp:
         return [f"{name}: {resp['error']}"]
-    need = {"open_break": ["decision", "threshold", "candidates"],
-            "auto_pair": ["decision", "threshold", "candidates"],
-            "auto_pair_features": ["score", "threshold", "decision"],
+    need = {"open_break": ["decision", "threshold", "candidates", "model_version"],
+            "top_pair": ["decision", "threshold", "suggest_threshold", "candidates", "model_version"],
+            "identical_pair": ["score", "threshold", "decision"],
+            "changed_pair": ["score", "threshold", "decision"],
             "classify_break": ["triage_action", "suggested_action", "best_score"],
             "explain_balance": ["opening_balance", "closing_balance", "journal_lines", "ops_adjustments", "ties"]}[name]
     bad = [f"{name}: missing {k}" for k in need if k not in resp]
-    if name.startswith("auto_pair") and resp.get("decision") not in AUTO:
-        bad.append(f"{name}: decision {resp.get('decision')} is not an AUTO match")
+    if name == "identical_pair" and resp.get("decision") not in AUTO:
+        bad.append(f"{name}: decision {resp.get('decision')} (score {resp.get('score')}) is not an AUTO match")
+    if name == "changed_pair":
+        if resp.get("decision") in AUTO:
+            bad.append(f"{name}: a 10% amount difference is AUTO-matched ({resp.get('decision')}, "
+                       f"score {resp.get('score')})")
+        if not flags_amount(resp):
+            bad.append(f"{name}: the answer does not flag the amount difference")
     if name == "explain_balance":
         if resp.get("ties") is False:
             bad.append(f"{name}: opening + movement != closing")
@@ -120,7 +190,7 @@ def main() -> None:
     mode.add_argument("--remote", action="store_true", help="the CAI deployment")
     mode.add_argument("--local", action="store_true", help="in-process on the local warehouse")
     p.add_argument("--print-request", action="store_true")
-    p.add_argument("--scan", type=int, default=25, help="clean candidates tried for the AUTO pair")
+    p.add_argument("--scan", type=int, default=25, help="breaks the live scorer ranks for the top pair")
     args, _ = p.parse_known_args()
     t0 = time.time()
     if args.local:
@@ -149,26 +219,45 @@ def main() -> None:
         results[name] = resp
         return resp
 
+    from subledger import config
+    tol = float(config.settings()["recon"]["amount_tolerance"])
+    champ = None if pk["champion"].empty else {k: (None if v is None or v != v else v)
+                                               for k, v in pk["champion"].iloc[0].to_dict().items()}
+    if champ is None:
+        failed.append("no gate-passed version in subl_model_run: the thresholds to check against are unknown")
+    else:
+        champ["model_version"] = int(champ["model_version"])
     if pk["open"].empty:
         failed.append(f"open_break: no break with candidates as of {as_of}")
     else:
         r = pk["open"].iloc[0]
-        ask("open_break", {"action": "match", "item_id": r["item_id"], "item_side": r["break_side"], "k": 3})
-    found = None
-    for r in pk["clean"].to_dict("records"):
-        req = {"action": "match", "item_id": r["item_id"], "item_side": r["break_side"], "k": 3}
+        resp = ask("open_break", {"action": "match", "item_id": r["item_id"], "item_side": r["break_side"], "k": 3})
+        if champ and resp:
+            failed.extend(check_band("open_break", resp, champ, tol))
+
+    best = None
+    t1 = time.time()
+    for r in pk["shortlist"].to_dict("records"):
+        req = {"action": "match", "item_id": r["item_id"], "item_side": r["break_side"], "k": 1}
         resp = {} if args.print_request else call(req)
-        best = (resp.get("candidates") or [{}])[0]
-        if resp.get("decision") in AUTO and best.get("stl_line_id") == r["stl_line_id"] and best.get("l_id") == r["l_id"]:
-            found = (r, req)
-            break
-    if found is None and not args.print_request:
-        failed.append(f"auto_pair: none of {len(pk['clean'])} clean candidates is AUTO-matched as of {as_of}")
-    elif found:
-        r, req = found
-        ask("auto_pair", req)
-        from subledger.feature_names import FEATURES
-        ask("auto_pair_features", {"action": "match", "pair": {f: float(r[f]) for f in FEATURES}})
+        top = (resp.get("candidates") or [None])[0]
+        if top is not None and (best is None or float(top["score"]) > best[0]):
+            best = (float(top["score"]), req)
+    if not args.print_request:
+        print(f"\nranked {len(pk['shortlist'])} breaks with the live scorer in {time.time() - t1:.1f}s "
+              f"({(time.time() - t1) / max(len(pk['shortlist']), 1):.2f}s per call)")
+    if best is None and not args.print_request:
+        failed.append(f"top_pair: the live scorer answered no candidate for {len(pk['shortlist'])} breaks")
+    elif best:
+        resp = ask("top_pair", best[1])
+        if champ and resp:
+            failed.extend(check_band("top_pair", resp, champ, tol))
+    if pk["ledger"].empty:
+        failed.append(f"identical_pair: no open ledger item with candidates as of {as_of}")
+    else:
+        row = pk["ledger"].iloc[0].to_dict()
+        ask("identical_pair", {"action": "match", "pair": identical_pair(row)})
+        ask("changed_pair", {"action": "match", "pair": identical_pair(row, 0.10)})
     if pk["aged"].empty:
         failed.append(f"classify_break: no aged break as of {as_of}")
     else:
