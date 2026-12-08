@@ -91,7 +91,9 @@ SUBLEDGER = Profile(
         {"name": "subl-model-training", "script": "cai/subledger/jobs/train_models.py", "cpu": 2, "memory": 16},
         {"name": "subl-model-evaluation", "script": "cai/subledger/jobs/evaluate_models.py", "cpu": 2, "memory": 24},
         {"name": "subl-score-breaks", "script": "cai/subledger/jobs/score_breaks.py", "cpu": 2, "memory": 8},
-        {"name": "subl-deploy-scorer", "script": "cai/subledger/jobs/deploy_scorer.py", "cpu": 1, "memory": 2},
+        # timeout (minutes) covers ci/deploy_subl_scorer.py's waits, inside the DAG's 50-minute deploy limit
+        {"name": "subl-deploy-scorer", "script": "cai/subledger/jobs/deploy_scorer.py", "cpu": 1, "memory": 2,
+         "timeout": 45},
         # manual: the nightly registration runs inside subl-model-evaluation (no second engine)
         {"name": "subl-register-champion", "script": "cai/subledger/jobs/register_champion.py", "cpu": 2,
          "memory": 8},

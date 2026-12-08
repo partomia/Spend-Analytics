@@ -39,6 +39,9 @@ from ci.setup_cai import Workbench, find_project, host  # noqa: E402
 
 REGISTERED = "subledger-match"
 BUILD_SCRIPT = "cai/subledger/model/cdsw-build.sh"
+# the job subl-deploy-scorer waits for both inside its own timeout (ci/cai_profiles.py), itself inside the
+# DAG's deploy limit (cde/dags/subledger_dag.py CAI_JOBS); a build and its deployment take ~2 min
+NEW_DEADLINE_S, FALLBACK_DEADLINE_S = 25 * 60, 15 * 60
 
 
 def _kv(items) -> dict:
@@ -98,6 +101,8 @@ def main(argv=None) -> int:
     p.add_argument("--version", type=int, default=None, help="registered version (default: the highest)")
     p.add_argument("--refresh", action="store_true",
                    help="already serving the version: restart it so it loads the newest as_of")
+    p.add_argument("--rebuild", action="store_true",
+                   help="build and deploy even when the version already serves (a scorer code change)")
     args, _ = p.parse_known_args(argv)
     wb = workbench()
     pid = find_project(wb, SUBLEDGER.name)["id"]
@@ -115,7 +120,7 @@ def main(argv=None) -> int:
     if model is not None:
         up = model_deploy.serving(wb, base, model["id"])
         now = model_deploy.environment(up[1]) if up else {}
-        if up and all(now.get(k) == v for k, v in env.items()):
+        if up and all(now.get(k) == v for k, v in env.items()) and not args.rebuild:
             print(f"{m['name']}: already serving version {version['number']} (build {up[0]['id']})")
             if not args.refresh or args.dry_run:
                 return 0
@@ -136,7 +141,8 @@ def main(argv=None) -> int:
              "build_script_path": BUILD_SCRIPT,
              "comment": f"{REGISTERED} v{version['number']} (local run {version['local_run_id'][:12]})"}
     cfg = {"cpu": m["cpu"], "memory": m["memory"], "replicas": 1, "environment": env}
-    out = model_deploy.deploy(wb, pid, model["id"], build, cfg)
+    out = model_deploy.deploy(wb, pid, model["id"], build, cfg, deadline_s=NEW_DEADLINE_S,
+                              fallback_deadline_s=FALLBACK_DEADLINE_S)
     print(json.dumps({"model": m["name"], "registered_version": version["number"], **out}))
     return 0 if out["ok"] else 1
 

@@ -107,6 +107,8 @@ def ensure_env(wb: Workbench, project: dict, dry_run: bool, extra: dict | None =
 def _job_body(job: dict, ids: dict) -> dict:
     body = {"name": job["name"], "script": job["script"], "cpu": job["cpu"], "memory": job["memory"],
             "runtime_identifier": RUNTIME, "arguments": "", "kill_on_timeout": True}
+    if job.get("timeout"):
+        body["timeout"] = int(job["timeout"])
     if job.get("addons"):
         body["runtime_addon_identifiers"] = list(job["addons"])
     if job.get("parent"):
@@ -131,19 +133,24 @@ def ensure_jobs(wb: Workbench, project: dict, dry_run: bool, profile: Profile = 
             resize = {k: have.get(k) for k in size} != size
             parent = ids.get(job["parent"], "") if job.get("parent") else ""
             reparent = (have.get("parent_id") or "") != parent
-            if not resize and set(addons) <= set(have_addons) and not extra and not reparent:
+            retime = str(have.get("timeout") or 0) != str(job.get("timeout") or 0)
+            if not resize and set(addons) <= set(have_addons) and not extra and not reparent and not retime:
                 print(f"job {job['name']}: exists ({have['id']})")
                 continue
             what = ", ".join([*([f"resize to {job['cpu']} vCPU / {job['memory']} GB"] if resize else []),
                               *([f"add-ons {addons}"] if not set(addons) <= set(have_addons) else []),
                               *([f"remove add-ons {extra}"] if extra else []),
-                              *([f"run after {job['parent']}" if parent else "make manual"] if reparent else [])])
+                              *([f"run after {job['parent']}" if parent else "make manual"] if reparent else []),
+                              *([f"set timeout {job.get('timeout') or 0} min"] if retime else [])])
             if dry_run:
                 print(f"job {job['name']}: would {what}")
                 continue
             # CAI 2.1: a PATCH without runtime_identifier fails the jobs table's engine_or_runtime check (HTTP 500);
             # a PATCH also replaces the runtime add-ons, so it sends the full list (CAI's default add-on kept)
-            body = {**size, "runtime_identifier": have.get("runtime_identifier") or RUNTIME}
+            only_timeout = retime and not resize and set(addons) <= set(have_addons) and not extra and not reparent
+            body = {**({} if only_timeout else size), "runtime_identifier": have.get("runtime_identifier") or RUNTIME}
+            if retime:
+                body.update({"timeout": int(job.get("timeout") or 0), "kill_on_timeout": True})
             if addons or extra:
                 body["runtime_addon_identifiers"] = [a for a in have_addons if a.startswith(CAI_DEFAULT_ADDON)] + addons
             if reparent:   # CAI 2.1 ignores parent_job_id in a PATCH; parent_id "" clears the dependency

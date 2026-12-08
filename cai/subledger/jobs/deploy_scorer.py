@@ -30,8 +30,11 @@ from subledger import job_log  # noqa: E402
 
 
 def main() -> dict:
+    """Submits the build (or the restart), waits until the deployment is deployed or failed, and fails the run
+    when it did not come up. SUBL_DEPLOY_REBUILD=1: a new build of the version already serving."""
     from ci import deploy_subl_scorer
-    rc = deploy_subl_scorer.main(["--refresh"])
+    rebuild = os.environ.get("SUBL_DEPLOY_REBUILD", "").lower() in ("1", "true", "yes")
+    rc = deploy_subl_scorer.main(["--refresh", *(["--rebuild"] if rebuild else [])])
     if rc == 1:
         raise RuntimeError("subledger-scorer: the build or restart failed (fallback result above)")
     return {"ok": True, "registered": rc == 0}

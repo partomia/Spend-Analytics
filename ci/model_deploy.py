@@ -101,9 +101,10 @@ def restart(wb, project_id: str, model_id: str, *, deadline_s=DEADLINE_S, poll_s
 
 
 def deploy(wb, project_id: str, model_id: str, build_body: dict, deploy_cfg: dict, *, deadline_s=DEADLINE_S,
-           poll_s=POLL_S, sleep=time.sleep, clock=time.time, log=print) -> dict:
-    """Build build_body (auto-deployed with deploy_cfg) and wait; on failure redeploy the last good
-    build. {"ok", "status", "build_id", "deployment_id", "fallback": None | {...}}."""
+           fallback_deadline_s=None, poll_s=POLL_S, sleep=time.sleep, clock=time.time, log=print) -> dict:
+    """Build build_body (auto-deployed with deploy_cfg) and wait up to deadline_s; on failure redeploy the last
+    good build and wait up to fallback_deadline_s (default deadline_s).
+    {"ok", "status", "build_id", "deployment_id", "fallback": None | {...}}."""
     base = f"/projects/{project_id}/models"
     good = last_good(wb, base, model_id)
     log(f"last good build: {good[0]['id']} ({good[1].get('status')})" if good else "last good build: none")
@@ -143,6 +144,7 @@ def deploy(wb, project_id: str, model_id: str, build_body: dict, deploy_cfg: dic
         deps = _deployments(wb, base, model_id, gb["id"])
         return next((x for x in deps if x.get("id") == fb.get("id")), deps[0] if deps else {"status": "waiting"})
 
-    fstatus, _ = wait(fallback, deadline_s, poll_s, sleep, clock, log, what="fallback deployment")
+    fstatus, _ = wait(fallback, fallback_deadline_s or deadline_s, poll_s, sleep, clock, log,
+                      what="fallback deployment")
     out["fallback"] = {"build_id": gb["id"], "deployment_id": fb.get("id"), "status": fstatus}
     return out

@@ -210,6 +210,27 @@ def test_setup_cai_creates_once_and_never_prints_secrets(monkeypatch, capsys):
     assert "s3cret-value" not in capsys.readouterr().out
 
 
+def test_setup_cai_sets_a_job_timeout_without_resizing_it():
+    """A timeout-only change sends the timeout (and the runtime), never the size: a job resized by hand keeps
+    its size."""
+    from dataclasses import replace
+
+    from ci import cai_profiles, setup_cai
+    p = replace(cai_profiles.SUBLEDGER, jobs=[{"name": "deploy", "script": "d.py", "cpu": 1, "memory": 2,
+                                               "timeout": 45}])
+    wb = FakeWorkbench()
+    project = setup_cai.ensure_project(wb, dry_run=False, profile=p)
+    setup_cai.ensure_jobs(wb, project, dry_run=False, profile=p)
+    assert wb.jobs[0]["timeout"] == 45 and wb.jobs[0]["kill_on_timeout"] is True
+    wb.jobs[0]["timeout"] = "0"
+    setup_cai.ensure_jobs(wb, project, dry_run=False, profile=p)
+    assert wb.calls[-1] == ("PATCH", f"/projects/p1/jobs/{wb.jobs[0]['id']}",
+                            {"runtime_identifier": cai_jobs.RUNTIME, "timeout": 45, "kill_on_timeout": True})
+    n = len(wb.calls)
+    setup_cai.ensure_jobs(wb, project, dry_run=False, profile=p)
+    assert not [c for c in wb.calls[n:] if c[0] == "PATCH"]
+
+
 def test_setup_cai_deploys_the_model_then_the_app_once_the_model_key_is_set(monkeypatch, capsys):
     import json
     from ci import setup_cai

@@ -2,6 +2,7 @@
 good build serving (Phase 5b step 3); ci/deploy_subl_scorer.py deploys the registered version once."""
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -255,6 +256,56 @@ _orig_restart = model_deploy.restart
 def _real_restart(*a, **k):
     c = Clock()
     return _orig_restart(*a, **{**k, "sleep": c.sleep, "clock": c, "deadline_s": 300, "log": lambda *_: None})
+
+
+def test_rebuild_builds_the_version_already_serving_and_falls_back_to_it(monkeypatch):
+    """A scorer code change: --rebuild builds and deploys version 1 again; a failed build leaves the
+    previous build serving (the last-good fallback)."""
+    from ci import deploy_subl_scorer as dss
+    wb = FakeWorkbench("ok", [_version(1, "run-a")])
+    monkeypatch.setattr(dss, "Workbench", lambda url, key: wb)
+    monkeypatch.setattr(dss, "host", lambda profile: "https://ml-x.example")
+    monkeypatch.setenv("SUBL_CAI_API_KEY", "k")
+    monkeypatch.setattr(dss, "export_champion", lambda v: {"run_id": v["local_run_id"]})
+    monkeypatch.setattr(model_deploy, "deploy", lambda *a, **k: _real(*a, **k))
+    monkeypatch.setattr(model_deploy, "restart", lambda *a, **k: _real_restart(*a, **k))
+    assert dss.main([]) == 0
+    first = model_deploy.serving(wb, BASE, "m1")[0]["id"]
+    n = len(wb.calls)
+    assert dss.main(["--refresh", "--rebuild"]) == 0
+    posts = [c[1] for c in wb.calls[n:] if c[0] == "POST"]
+    assert any(p.endswith("/builds") for p in posts) and not any(p.endswith(":restart") for p in posts)
+    second = model_deploy.serving(wb, BASE, "m1")[0]["id"]
+    assert second != first
+    wb.outcome = "deploy_fail"
+    assert dss.main(["--refresh", "--rebuild"]) == 1
+    assert model_deploy.serving(wb, BASE, "m1")[0]["id"] == second
+
+
+def test_the_deploy_job_waits_inside_its_timeout_and_the_dags_limit():
+    import re
+
+    from ci import deploy_subl_scorer as dss
+    from ci.cai_profiles import SUBLEDGER
+    job = next(j for j in SUBLEDGER.jobs if j["name"] == "subl-deploy-scorer")
+    dag = (Path(__file__).resolve().parents[1] / "cde" / "dags" / "subledger_dag.py").read_text()
+    dag_min = int(re.search(r'"deploy": \("SUBL_CAI_DEPLOY_JOB_ID", (\d+)\)', dag).group(1))
+    assert (dss.NEW_DEADLINE_S + dss.FALLBACK_DEADLINE_S) / 60 < job["timeout"] < dag_min
+
+
+def test_the_deploy_job_rebuilds_on_request(monkeypatch):
+    from ci import deploy_subl_scorer as dss
+    from tests.conftest import _load
+    job = _load(Path(__file__).resolve().parents[1] / "cai" / "subledger" / "jobs" / "deploy_scorer.py")
+    seen = []
+    monkeypatch.setattr(dss, "main", lambda argv: seen.append(argv) or 0)
+    monkeypatch.delenv("SUBL_DEPLOY_REBUILD", raising=False)
+    assert job.main()["ok"] and seen[-1] == ["--refresh"]
+    monkeypatch.setenv("SUBL_DEPLOY_REBUILD", "1")
+    assert job.main()["ok"] and seen[-1] == ["--refresh", "--rebuild"]
+    monkeypatch.setattr(dss, "main", lambda argv: 1)
+    with pytest.raises(RuntimeError, match="build or restart failed"):
+        job.main()
 
 
 def test_in_a_cai_engine_the_engines_key_is_used(monkeypatch):

@@ -99,13 +99,42 @@ def _rows(ctx: Context, kind: str, item_id: str, side: str | None = None) -> pd.
                               f"AND t.item_id = {lit(item_id, 'STRING')}{side_}")
 
 
+def amount(diff: float | None, pct: float | None) -> dict:
+    """A pair's amount difference in every band: ledger - settlement, as a share of the ledger amount, and
+    amount_mismatch when it is over recon.amount_tolerance. None for an answer without a pair."""
+    if diff is None:
+        return {"amount_diff": None, "amount_diff_pct": None, "amount_mismatch": None}
+    return {"amount_diff": round(float(diff), 2), "amount_diff_pct": None if pct is None else round(float(pct), 6),
+            "amount_mismatch": bool(abs(float(diff)) > _tol())}
+
+
+_VERSIONS: dict | None = None
+
+
+def runtime(ctx: Context | None) -> dict:
+    """What serves the answer: the registered model and its version (SUBL_SCORER_REGISTRY_VERSION, set on the
+    deployment), the champion's file-store version and run, and the engine's numpy, scikit-learn and python."""
+    global _VERSIONS
+    if _VERSIONS is None:
+        import platform
+
+        import sklearn
+        _VERSIONS = {"numpy": np.__version__, "scikit_learn": sklearn.__version__,
+                     "python": platform.python_version()}
+    reg = os.environ.get("SUBL_SCORER_REGISTRY_VERSION")
+    return {"model": config.settings()["registry"]["model_name"], "registry_version": int(reg) if reg else None,
+            "model_version": ctx.version if ctx else None, "local_run_id": ctx.local_run_id if ctx else None,
+            **_VERSIONS}
+
+
 def _match(req: dict, ctx: Context) -> dict:
     if "pair" in req:
         row = pd.DataFrame([{f: float(req["pair"].get(f, 0) or 0) for f in FEATURES}])
         s = float(match_model.score(ctx.model, row)[0])
         diff = float(req["pair"].get("amount_diff", 0) or 0)
         out = {"score": round(s, 6), "threshold": ctx.threshold, "suggest_threshold": ctx.suggest_threshold,
-               "decision": decision(s, diff, ctx.threshold, ctx.suggest_threshold)}
+               "model_version": ctx.version, "decision": decision(s, diff, ctx.threshold, ctx.suggest_threshold),
+               **amount(diff, float(req["pair"].get("amount_diff_pct", 0) or 0))}
         if out["decision"] in ("MATCH_WITH_EXCEPTION", "SUGGEST") and abs(diff) > _tol():
             out.update(proposed(diff))
         return out
@@ -118,14 +147,16 @@ def _match(req: dict, ctx: Context) -> dict:
     for r in cands.itertuples():
         dec = decision(r.score, r.amount_diff, ctx.threshold, ctx.suggest_threshold)
         row = {"l_id": r.l_id, "stl_line_id": r.stl_line_id, "score": round(float(r.score), 6),
-               "amount_diff": round(float(r.amount_diff), 2), "day_diff": int(r.day_diff),
+               **amount(r.amount_diff, r.amount_diff_pct), "day_diff": int(r.day_diff),
                "r3_suggested": int(r.r3_suggested), "decision": dec}
         if dec in ("MATCH_WITH_EXCEPTION", "SUGGEST") and abs(r.amount_diff) > _tol():
             row.update(proposed(r.amount_diff))
         rows.append(row)
+    top = rows[0] if rows else {}
     return {"item_id": req["item_id"], "item_side": req["item_side"], "as_of": str(ctx.as_of),
             "threshold": ctx.threshold, "suggest_threshold": ctx.suggest_threshold, "model_version": ctx.version,
-            "decision": rows[0]["decision"] if rows else "NO_CANDIDATES", "candidates": rows}
+            "decision": top.get("decision", "NO_CANDIDATES"),
+            **amount(top.get("amount_diff"), top.get("amount_diff_pct")), "candidates": rows}
 
 
 def _classify(req: dict, ctx: Context) -> dict:
@@ -207,7 +238,7 @@ def explain_balance(ctx: Context, account_id: str, on: date) -> dict:
             "ops_adjustments": [x for x, o in zip(detail, ops) if o]}
 
 
-def score(req: dict, ctx: Context) -> dict:
+def _answer(req: dict, ctx: Context) -> dict:
     action = req.get("action")
     try:
         if action == "match":
@@ -219,3 +250,8 @@ def score(req: dict, ctx: Context) -> dict:
         return {"error": f"unknown action {action!r}: match | classify_break | explain_balance"}
     except KeyError as e:
         return {"error": f"missing field {e.args[0]!r} for {action}"}
+
+
+def score(req: dict, ctx: Context) -> dict:
+    """The action's answer with the runtime block that served it, errors included."""
+    return {**_answer(req, ctx), "runtime": runtime(ctx)}

@@ -40,10 +40,24 @@ def test_a_match_answer_is_checked_against_the_champion():
 
 
 def test_the_invariants_need_auto_for_the_copy_and_a_flag_for_the_changed_amount():
-    base = {"score": 0.99, "threshold": 0.909}
+    base = {"score": 0.99, "threshold": 0.909, "amount_diff": 0.0, "amount_diff_pct": 0.0, "amount_mismatch": False}
     assert te.check("identical_pair", {**base, "decision": "MATCH"}) == []
     assert te.check("identical_pair", {**base, "decision": "NO_MATCH"})
-    flagged = {"score": 0.5, "threshold": 0.909, "decision": "NO_MATCH", "amount_diff": -310.0}
+    assert any("amount_mismatch True" in b for b in te.check("identical_pair", {**base, "decision": "MATCH",
+                                                                               "amount_mismatch": True}))
+    flagged = {"score": 0.5, "threshold": 0.909, "decision": "NO_MATCH", "amount_diff": -310.0,
+               "amount_diff_pct": -0.1, "amount_mismatch": True}
     assert te.check("changed_pair", flagged) == []
-    assert any("does not flag" in b for b in te.check("changed_pair", {**flagged, "amount_diff": None}))
+    assert any("not true" in b for b in te.check("changed_pair", {**flagged, "amount_mismatch": False}))
+    assert any("missing amount_mismatch" in b for b in te.check("changed_pair", {
+        k: v for k, v in flagged.items() if k != "amount_mismatch"}))
     assert any("AUTO-matched" in b for b in te.check("changed_pair", {**flagged, "decision": "MATCH_WITH_EXCEPTION"}))
+
+
+def test_every_answer_must_name_its_runtime():
+    rt = {"model": "subledger-match", "registry_version": 2, "model_version": 4, "numpy": "1.26.4",
+          "scikit_learn": "1.9.1", "python": "3.11.15"}
+    assert te.check_runtime("x", {"runtime": rt}, CHAMP, "1.26.4") == []
+    assert te.check_runtime("x", {}, CHAMP, "1.26.4") == ["x: no runtime block"]
+    bad = te.check_runtime("x", {"runtime": {**rt, "numpy": "2.4.6", "model_version": 3}}, CHAMP, "1.26.4")
+    assert any("numpy 2.4.6" in b for b in bad) and any("model_version 3" in b for b in bad)

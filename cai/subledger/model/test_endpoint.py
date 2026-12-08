@@ -127,9 +127,19 @@ def check_band(name: str, resp: dict, champ: dict, tol: float) -> list[str]:
     return bad
 
 
-def flags_amount(resp: dict) -> bool:
-    """The answer names an amount difference: the pair's amount_diff or a proposed adjustment."""
-    return any(abs(float(resp.get(k) or 0)) > 0 for k in ("amount_diff", "proposed_amount"))
+def check_runtime(name: str, resp: dict, champ: dict | None, numpy: str | None) -> list[str]:
+    """Every answer names what served it: the model, its versions, numpy (the runtime's pin), scikit-learn,
+    python."""
+    rt = resp.get("runtime")
+    if not isinstance(rt, dict):
+        return [f"{name}: no runtime block"]
+    bad = [f"{name}: runtime without {k}" for k in ("model", "registry_version", "model_version", "numpy",
+                                                    "scikit_learn", "python") if rt.get(k) is None]
+    if champ and rt.get("model_version") != champ["model_version"]:
+        bad.append(f"{name}: runtime model_version {rt.get('model_version')} != champion {champ['model_version']}")
+    if numpy and rt.get("numpy") != numpy:
+        bad.append(f"{name}: runtime numpy {rt.get('numpy')} != the runtime's {numpy}")
+    return bad
 
 
 def check(name: str, resp: dict) -> list[str]:
@@ -138,19 +148,22 @@ def check(name: str, resp: dict) -> list[str]:
         return [f"{name}: {resp['error']}"]
     need = {"open_break": ["decision", "threshold", "candidates", "model_version"],
             "top_pair": ["decision", "threshold", "suggest_threshold", "candidates", "model_version"],
-            "identical_pair": ["score", "threshold", "decision"],
-            "changed_pair": ["score", "threshold", "decision"],
+            "identical_pair": ["score", "threshold", "decision", "amount_diff", "amount_diff_pct", "amount_mismatch"],
+            "changed_pair": ["score", "threshold", "decision", "amount_diff", "amount_diff_pct", "amount_mismatch"],
             "classify_break": ["triage_action", "suggested_action", "best_score"],
             "explain_balance": ["opening_balance", "closing_balance", "journal_lines", "ops_adjustments", "ties"]}[name]
     bad = [f"{name}: missing {k}" for k in need if k not in resp]
-    if name == "identical_pair" and resp.get("decision") not in AUTO:
-        bad.append(f"{name}: decision {resp.get('decision')} (score {resp.get('score')}) is not an AUTO match")
+    if name == "identical_pair":
+        if resp.get("decision") not in AUTO:
+            bad.append(f"{name}: decision {resp.get('decision')} (score {resp.get('score')}) is not an AUTO match")
+        if resp.get("amount_mismatch") is not False:
+            bad.append(f"{name}: amount_mismatch {resp.get('amount_mismatch')} for equal amounts")
     if name == "changed_pair":
         if resp.get("decision") in AUTO:
             bad.append(f"{name}: a 10% amount difference is AUTO-matched ({resp.get('decision')}, "
                        f"score {resp.get('score')})")
-        if not flags_amount(resp):
-            bad.append(f"{name}: the answer does not flag the amount difference")
+        if resp.get("amount_mismatch") is not True:
+            bad.append(f"{name}: amount_mismatch {resp.get('amount_mismatch')}, not true, for a 10% difference")
     if name == "explain_balance":
         if resp.get("ties") is False:
             bad.append(f"{name}: opening + movement != closing")
@@ -206,6 +219,16 @@ def main() -> None:
     pk = picks(gold, as_of, args.scan)
     print(f"as of {as_of}: items picked in {time.time() - t0:.1f}s")
     failed, results = [], {}
+    from ci.runtime_constraints import read as runtime_pins
+    from subledger import config
+    tol = float(config.settings()["recon"]["amount_tolerance"])
+    numpy = None if args.local else runtime_pins().get("numpy")      # the CAI runtime's, R46
+    champ = None if pk["champion"].empty else {k: (None if v is None or v != v else v)
+                                               for k, v in pk["champion"].iloc[0].to_dict().items()}
+    if champ is None:
+        failed.append("no gate-passed version in subl_model_run: the thresholds to check against are unknown")
+    else:
+        champ["model_version"] = int(champ["model_version"])
 
     def ask(name, req):
         if args.print_request:
@@ -216,17 +239,9 @@ def main() -> None:
         print(f"\n# {name}: {json.dumps(req)}\n  answered in {time.time() - t1:.2f}s")
         print(json.dumps(resp, indent=2, default=str)[:3000])
         failed.extend(check(name, resp))
+        failed.extend(check_runtime(name, resp, champ, numpy))
         results[name] = resp
         return resp
-
-    from subledger import config
-    tol = float(config.settings()["recon"]["amount_tolerance"])
-    champ = None if pk["champion"].empty else {k: (None if v is None or v != v else v)
-                                               for k, v in pk["champion"].iloc[0].to_dict().items()}
-    if champ is None:
-        failed.append("no gate-passed version in subl_model_run: the thresholds to check against are unknown")
-    else:
-        champ["model_version"] = int(champ["model_version"])
     if pk["open"].empty:
         failed.append(f"open_break: no break with candidates as of {as_of}")
     else:

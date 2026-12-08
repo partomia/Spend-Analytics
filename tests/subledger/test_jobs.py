@@ -711,6 +711,25 @@ def _close(a, b, path="") -> list[str]:
     return [] if a == b else [f"{path}: {a!r} != {b!r}"]
 
 
+SERVED_ONLY = {"runtime", "amount_diff", "amount_diff_pct", "amount_mismatch", "model_version"}
+
+
+def _served(a, ref):
+    """a without the fields only the served scorer gives (the runtime block, the amount fields in every band,
+    a pair answer's model version) where ref lacks them, so it compares with the Spark scorer's answer."""
+    if isinstance(a, dict) and isinstance(ref, dict):
+        return {k: _served(v, ref.get(k)) for k, v in a.items() if k in ref or k not in SERVED_ONLY}
+    if isinstance(a, list) and isinstance(ref, list) and len(a) == len(ref):
+        key = lambda x: str(x.get("pair_id") or x.get("l_id") or "") + str(x.get("stl_line_id") or "")  # noqa: E731
+        return [_served(u, v) for u, v in zip(sorted(a, key=key), sorted(ref, key=key))] \
+            if all(isinstance(x, dict) for x in a + ref) else a
+    return a
+
+
+def _same(a, ref) -> list[str]:
+    return _close(_served(a, ref), ref)
+
+
 @pytest.fixture(scope="module")
 def train_set(spark, run_full):
     """build_training_set's two tables on the world, read back as the CAI jobs read them."""
@@ -984,19 +1003,25 @@ def test_gold_scorer_answers_as_the_spark_scorer(spark, world, run_full, model_r
 
     clean = {f_: 0 for f_ in features.FEATURES} | {"same_ref_norm": 1, "ref_jaro_winkler": 1.0, "r3_suggested": 1}
     for pair in (clean, {**clean, "amount_diff": 12.5}):
-        assert _close(scorer.score({"action": "match", "pair": pair}, ctx),
-                      scoring.score({"action": "match", "pair": pair}, ref)) == []
+        assert _same(scorer.score({"action": "match", "pair": pair}, ctx),
+                     scoring.score({"action": "match", "pair": pair}, ref)) == []
     after = int(config.settings()["triage"]["after_days"])
     brk = frames["break_queue"].where("status = 'BREAK'").orderBy("item_id").collect()
     aged = [r for r in brk if r["age_days"] >= after]
     young = [r for r in brk if r["age_days"] < after]
     assert len(aged) >= 3 and young
+    tol = float(config.settings()["recon"]["amount_tolerance"])
     for r in brk[:15] + aged[:10]:
         req = {"action": "match", "item_id": r["item_id"], "item_side": r["item_side"], "k": 3}
-        assert _close(scorer.score(req, ctx), scoring.score(req, ref)) == [], r["item_id"]
+        got = scorer.score(req, ctx)
+        assert _same(got, scoring.score(req, ref)) == [], r["item_id"]
+        for c in got["candidates"]:      # every band, NO_MATCH included
+            assert c["amount_mismatch"] is (abs(c["amount_diff"]) > tol) and c["amount_diff_pct"] is not None
+        top = got["candidates"][0] if got["candidates"] else {}
+        assert (got["amount_diff"], got["amount_mismatch"]) == (top.get("amount_diff"), top.get("amount_mismatch"))
     for r in aged[:10]:
         req = {"action": "classify_break", "item_id": r["item_id"], "item_side": r["item_side"]}
-        assert _close(scorer.score(req, ctx), scoring.score(req, ref)) == [], r["item_id"]
+        assert _same(scorer.score(req, ctx), scoring.score(req, ref)) == [], r["item_id"]
     r = scorer.score({"action": "classify_break", "item_id": young[0]["item_id"], "item_side": "LEDGER"}, ctx)
     assert f"at least {after} days old" in r["error"]
     accts = [lines.where("account_id IS NOT NULL AND event_type LIKE 'OPS_%'").orderBy("posting_date", "account_id")
@@ -1005,9 +1030,10 @@ def test_gold_scorer_answers_as_the_spark_scorer(spark, world, run_full, model_r
     for a in [a for a in accts if a]:
         req = {"action": "explain_balance", "account_id": a["account_id"], "date": str(a["posting_date"])}
         got = scorer.score(req, ctx)
-        assert got["ties"] and _close(got, scoring.score(req, ref)) == [], req
+        assert got["ties"] and _same(got, scoring.score(req, ref)) == [], req
     assert any(x["source"] for x in got["journal_lines"])
-    assert "error" in scorer.score({"action": "nope"}, ctx)
+    bad = scorer.score({"action": "nope"}, ctx)
+    assert "error" in bad and bad["runtime"]["model_version"] == 3
 
     monkeypatch.setenv("SUBL_SCORER_LOCAL_RUN_ID", "r-registered")
     with pytest.raises(RuntimeError, match="not the registered version's run r-registered"):
