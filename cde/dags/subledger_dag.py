@@ -13,8 +13,9 @@ CAI tasks (16 tasks).
     -> cai_retrain                        (the retraining night only: subl-model-training, then
                                            subl-model-evaluation, which registers a gated champion)
     -> cai_score                          (subl-score-breaks: model_match, break_triage for as_of)
-    -> cai_deploy                         (subl-deploy-scorer: a new version built and deployed with
-                                           the last-good fallback, else a restart onto the new as_of)
+    -> cai_deploy                         (subl-deploy-scorer: a new champion version built and deployed
+                                           with the last-good fallback; the version already serving is
+                                           left alone, "champion unchanged, no deploy")
 
 Non-blocking CAI tasks (Phase 5b step 4): the CDE stages and dq_check alone decide the run's state.
 A CAI step that fails, stalls in scheduling (CAI_STALL_MIN) or runs out of time is stopped, logged

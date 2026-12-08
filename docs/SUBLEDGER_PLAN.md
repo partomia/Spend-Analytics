@@ -753,3 +753,11 @@ only, misses included, and the generator is never tuned to make a model pass.
     `requirements-subledger.txt` and the model build; sync removes user-site copies of runtime
     packages first; the champion records its training versions; the scorer refuses a numpy-major
     mismatch. The champion is retrained under the runtime and registered as v2. Spend unchanged.
+67. **Sub-ledger CAI jobs in Second Resource Group; deploy only a new champion (R47, Phase 5b).** The
+    default resource group's nodes stall (60 min in ENGINE_SCHEDULING at ~5% quota); Second Resource
+    Group schedules in seconds. Ravi moved five sub-ledger jobs there at 4 vCPU / 8 GB on 2026-12-08;
+    `ci/cai_profiles.py` records each job's size and `resource_group_id` as the cluster has them
+    (subl-model-evaluation stays 2 / 24 GB on the default group, and so does the subledger-scorer
+    deployment). Spend's jobs stay on the default group. The nightly cai_deploy builds and deploys only
+    when the registered champion differs from the one serving, else logs "champion unchanged, no
+    deploy"; the replica keeps the as_of it loaded until the next deploy or a SUBL_DEPLOY_RESTART=1 run.

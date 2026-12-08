@@ -30,6 +30,8 @@ from ci import cai_jobs
 
 GIT_URL = "https://github.com/partomia/Spend-Analytics"
 SPARK_ADDON = "spark354-26.1-h2"
+# a job's resource_group_id (GET /api/v2/resourcegroups); a job without one is not checked (Spend's)
+DEFAULT_RESOURCE_GROUP, SECOND_RESOURCE_GROUP = 0, 3
 
 
 @dataclass(frozen=True)
@@ -40,7 +42,8 @@ class Profile:
     key_env: str                               # the API v2 key setup_cai calls with
     env_from_caller: tuple[str, ...]           # copied into the project environment, never printed
     project_env: dict
-    jobs: list                                 # name, script, cpu, memory[, parent, addons]
+    jobs: list                                 # name, script, cpu, memory[, parent, addons, timeout,
+                                               # resource_group_id]
     model: dict | None
     endpoint_prefix: str                       # <prefix>_URL / _ACCESS_KEY / _API_KEY
     app: dict | None = None
@@ -86,17 +89,23 @@ SUBLEDGER = Profile(
     project_env={"HF_HOME": "/home/cdsw/.hf_cache", "GIT_BRANCH": "feature/subledger", "SUBL_EVAL_REGISTER": "1",
                  "PIP_CONSTRAINT": "/home/cdsw/ci/cai_runtime_constraints.txt",
                  "SYNC_REQUIREMENTS": "requirements-subledger.txt"},
+    # R47: Second Resource Group (m5.8xlarge, autoscale 4-8) schedules in seconds where the default group's
+    # nodes stall; subl-model-evaluation stays on the default group (0)
     jobs=[
-        {"name": "subl-sync-code", "script": "cai/jobs/sync_code.py", "cpu": 2, "memory": 8},
-        {"name": "subl-model-training", "script": "cai/subledger/jobs/train_models.py", "cpu": 2, "memory": 16},
-        {"name": "subl-model-evaluation", "script": "cai/subledger/jobs/evaluate_models.py", "cpu": 2, "memory": 24},
-        {"name": "subl-score-breaks", "script": "cai/subledger/jobs/score_breaks.py", "cpu": 2, "memory": 8},
+        {"name": "subl-sync-code", "script": "cai/jobs/sync_code.py", "cpu": 4, "memory": 8,
+         "resource_group_id": SECOND_RESOURCE_GROUP},
+        {"name": "subl-model-training", "script": "cai/subledger/jobs/train_models.py", "cpu": 4, "memory": 8,
+         "resource_group_id": SECOND_RESOURCE_GROUP},
+        {"name": "subl-model-evaluation", "script": "cai/subledger/jobs/evaluate_models.py", "cpu": 2, "memory": 24,
+         "resource_group_id": DEFAULT_RESOURCE_GROUP},
+        {"name": "subl-score-breaks", "script": "cai/subledger/jobs/score_breaks.py", "cpu": 4, "memory": 8,
+         "resource_group_id": SECOND_RESOURCE_GROUP},
         # timeout (minutes) covers ci/deploy_subl_scorer.py's waits, inside the DAG's 50-minute deploy limit
-        {"name": "subl-deploy-scorer", "script": "cai/subledger/jobs/deploy_scorer.py", "cpu": 1, "memory": 2,
-         "timeout": 45},
+        {"name": "subl-deploy-scorer", "script": "cai/subledger/jobs/deploy_scorer.py", "cpu": 4, "memory": 8,
+         "timeout": 45, "resource_group_id": SECOND_RESOURCE_GROUP},
         # manual: the nightly registration runs inside subl-model-evaluation (no second engine)
-        {"name": "subl-register-champion", "script": "cai/subledger/jobs/register_champion.py", "cpu": 2,
-         "memory": 8},
+        {"name": "subl-register-champion", "script": "cai/subledger/jobs/register_champion.py", "cpu": 4,
+         "memory": 8, "resource_group_id": SECOND_RESOURCE_GROUP},
     ],
     model={"name": "subledger-scorer", "file": "cai/subledger/model/predict.py", "cpu": 2, "memory": 8,
            "description": "Sub-ledger match, classify_break and explain_balance (R29)"},

@@ -721,6 +721,23 @@ Phase 5.1 is accepted (verify 40/40, gate PASS).
     serving engine's, before unpickling.
   - Spend's project, requirements.txt and build are unchanged.
 
+### Ruling R47 (Phase 5b, 2026-12-08). Recorded as Decision 67 in SUBLEDGER_PLAN.md
+
+- **R47 The sub-ledger's CAI jobs run in Second Resource Group.** The default resource group's nodes
+  stall (60 min in ENGINE_SCHEDULING at ~5% quota); Second Resource Group schedules in seconds. Ravi
+  moved the jobs on 2026-12-08, deliberately, to get past the scheduling stalls; `ci/cai_profiles.py`
+  now carries each job's size and `resource_group_id`, matching the cluster:
+  - subl-sync-code, subl-model-training, subl-score-breaks, subl-deploy-scorer and
+    subl-register-champion: 4 vCPU / 8 GB in Second Resource Group (id 3, m5.8xlarge, autoscale 4-8);
+  - subl-model-evaluation: 2 vCPU / 24 GB in the default group (id 0);
+  - the subledger-scorer model and its deployment: the default group (0), 2 vCPU / 8 GB.
+  `setup_cai --profile subledger` checks a job's group only when the profile names one, and moves a job
+  back to it. Moving the evaluation job or the scorer deployment is Ravi's decision. Spend's jobs stay
+  on the default group; their stalls are logged and moving them is Ravi's decision.
+- The nightly cai_deploy builds only a new champion: when the deployment's environment already names
+  the registered version, it logs "champion unchanged, no deploy" and succeeds, without a restart. The
+  replica keeps the as_of it loaded; `SUBL_DEPLOY_RESTART=1` restarts it onto the newest as_of.
+
 ### Volume notes
 
 About 31.5M events give roughly 70–100M journal lines and about 120M account-day balances.

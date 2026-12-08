@@ -231,6 +231,38 @@ def test_setup_cai_sets_a_job_timeout_without_resizing_it():
     assert not [c for c in wb.calls[n:] if c[0] == "PATCH"]
 
 
+def test_setup_cai_keeps_a_job_in_its_resource_group():
+    """A job naming its resource group is created there and moved back when it differs; a job without one
+    (Spend's) is not checked."""
+    from dataclasses import replace
+
+    from ci import cai_profiles, setup_cai
+    p = replace(cai_profiles.SUBLEDGER, jobs=[
+        {"name": "a", "script": "a.py", "cpu": 4, "memory": 8, "resource_group_id": 3},
+        {"name": "b", "script": "b.py", "cpu": 2, "memory": 4}])
+    wb = FakeWorkbench()
+    project = setup_cai.ensure_project(wb, dry_run=False, profile=p)
+    setup_cai.ensure_jobs(wb, project, dry_run=False, profile=p)
+    assert wb.jobs[0]["resource_group_id"] == 3 and "resource_group_id" not in wb.jobs[1]
+    wb.jobs[1]["resource_group_id"] = 3
+    n = len(wb.calls)
+    setup_cai.ensure_jobs(wb, project, dry_run=False, profile=p)
+    assert not [c for c in wb.calls[n:] if c[0] == "PATCH"]
+    wb.jobs[0]["resource_group_id"] = 0
+    setup_cai.ensure_jobs(wb, project, dry_run=False, profile=p)
+    assert wb.calls[-1] == ("PATCH", f"/projects/p1/jobs/{wb.jobs[0]['id']}",
+                            {"cpu": 4, "memory": 8, "runtime_identifier": cai_jobs.RUNTIME, "resource_group_id": 3})
+
+
+def test_the_subledger_jobs_sit_where_the_cluster_has_them():
+    from ci.cai_profiles import SECOND_RESOURCE_GROUP, SUBLEDGER
+    at = {j["name"]: (j["cpu"], j["memory"], j["resource_group_id"]) for j in SUBLEDGER.jobs}
+    assert at == {"subl-sync-code": (4, 8, SECOND_RESOURCE_GROUP), "subl-model-training": (4, 8, SECOND_RESOURCE_GROUP),
+                  "subl-model-evaluation": (2, 24, 0), "subl-score-breaks": (4, 8, SECOND_RESOURCE_GROUP),
+                  "subl-deploy-scorer": (4, 8, SECOND_RESOURCE_GROUP),
+                  "subl-register-champion": (4, 8, SECOND_RESOURCE_GROUP)}
+
+
 def test_setup_cai_deploys_the_model_then_the_app_once_the_model_key_is_set(monkeypatch, capsys):
     import json
     from ci import setup_cai

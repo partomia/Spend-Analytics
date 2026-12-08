@@ -282,6 +282,40 @@ def test_rebuild_builds_the_version_already_serving_and_falls_back_to_it(monkeyp
     assert model_deploy.serving(wb, BASE, "m1")[0]["id"] == second
 
 
+def test_the_nightly_deploy_builds_only_a_new_champion(monkeypatch, capsys):
+    """The champion the deployment serves (its environment) unchanged: no build, no restart, exit 0;
+    a newer registered version: built and deployed."""
+    from ci import deploy_subl_scorer as dss
+    from tests.conftest import _load
+    job = _load(Path(__file__).resolve().parents[1] / "cai" / "subledger" / "jobs" / "deploy_scorer.py")
+    wb = FakeWorkbench("ok", [_version(1, "run-a"), _version(2, "run-b")])
+    monkeypatch.setattr(dss, "Workbench", lambda url, key: wb)
+    monkeypatch.setattr(dss, "host", lambda profile: "https://ml-x.example")
+    monkeypatch.setenv("SUBL_CAI_API_KEY", "k")
+    monkeypatch.delenv("SUBL_DEPLOY_REBUILD", raising=False)
+    monkeypatch.delenv("SUBL_DEPLOY_RESTART", raising=False)
+    monkeypatch.setattr(dss, "export_champion", lambda v: {"run_id": v["local_run_id"]})
+    monkeypatch.setattr(model_deploy, "deploy", lambda *a, **k: _real(*a, **k))
+    assert job.main()["ok"]
+    serving = model_deploy.serving(wb, BASE, "m1")
+    capsys.readouterr()
+
+    n = len(wb.calls)
+    assert job.main()["ok"]
+    assert "champion unchanged, no deploy" in capsys.readouterr().out
+    assert not [c for c in wb.calls[n:] if c[0] != "GET"]
+    assert model_deploy.serving(wb, BASE, "m1")[1]["id"] == serving[1]["id"]
+
+    wb.versions.append(_version(3, "run-c"))
+    n = len(wb.calls)
+    assert job.main()["ok"]
+    out = capsys.readouterr().out
+    assert "champion unchanged" not in out
+    assert sum(1 for c in wb.calls[n:] if c[0] == "POST" and c[1].endswith("/builds")) == 1
+    now = model_deploy.environment(model_deploy.serving(wb, BASE, "m1")[1])
+    assert now == {"SUBL_SCORER_LOCAL_RUN_ID": "run-c", "SUBL_SCORER_REGISTRY_VERSION": "3"}
+
+
 def test_the_deploy_job_waits_inside_its_timeout_and_the_dags_limit():
     import re
 
@@ -300,9 +334,13 @@ def test_the_deploy_job_rebuilds_on_request(monkeypatch):
     seen = []
     monkeypatch.setattr(dss, "main", lambda argv: seen.append(argv) or 0)
     monkeypatch.delenv("SUBL_DEPLOY_REBUILD", raising=False)
-    assert job.main()["ok"] and seen[-1] == ["--refresh"]
+    monkeypatch.delenv("SUBL_DEPLOY_RESTART", raising=False)
+    assert job.main()["ok"] and seen[-1] == []                     # the nightly run: deploy only a new champion
     monkeypatch.setenv("SUBL_DEPLOY_REBUILD", "1")
-    assert job.main()["ok"] and seen[-1] == ["--refresh", "--rebuild"]
+    assert job.main()["ok"] and seen[-1] == ["--rebuild"]
+    monkeypatch.delenv("SUBL_DEPLOY_REBUILD")
+    monkeypatch.setenv("SUBL_DEPLOY_RESTART", "yes")
+    assert job.main()["ok"] and seen[-1] == ["--refresh"]
     monkeypatch.setattr(dss, "main", lambda argv: 1)
     with pytest.raises(RuntimeError, match="build or restart failed"):
         job.main()

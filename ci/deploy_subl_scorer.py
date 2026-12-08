@@ -11,9 +11,10 @@ A build's git snapshot leaves out the gitignored file store, so the champion is 
 first (subledger/champion_bundle.py): a build runs only in a CAI engine of the project, the job
 subl-deploy-scorer; from a laptop the script stops before building (--dry-run and the no-op still work).
 
-Idempotent: a deployment already up for the same registered version is left alone (exit 0), or with
---refresh restarted so its replicas load the newest as_of (the nightly DAG's subl-deploy-scorer job,
-cai/subledger/jobs/deploy_scorer.py). Creates the model (authentication on) when it is missing.
+Idempotent: a deployment already up for the same registered version (its environment's
+SUBL_SCORER_LOCAL_RUN_ID / SUBL_SCORER_REGISTRY_VERSION) is left alone, "champion unchanged, no deploy"
+(exit 0; the nightly DAG's subl-deploy-scorer job, cai/subledger/jobs/deploy_scorer.py), or with --refresh
+restarted so its replicas load the newest as_of. Creates the model (authentication on) when it is missing.
 Standard library only. In a CAI engine it calls the API with the engine's own key (CDSW_APIV2_KEY).
 
   set -a; source .env; set +a
@@ -121,8 +122,10 @@ def main(argv=None) -> int:
         up = model_deploy.serving(wb, base, model["id"])
         now = model_deploy.environment(up[1]) if up else {}
         if up and all(now.get(k) == v for k, v in env.items()) and not args.rebuild:
-            print(f"{m['name']}: already serving version {version['number']} (build {up[0]['id']})")
+            print(f"{m['name']}: already serving version {version['number']} (build {up[0]['id']}, "
+                  f"deployment {up[1]['id']})")
             if not args.refresh or args.dry_run:
+                print("champion unchanged, no deploy")
                 return 0
             out = model_deploy.restart(wb, pid, model["id"])
             print(json.dumps({"model": m["name"], "registered_version": version["number"], "restart": True, **out}))
