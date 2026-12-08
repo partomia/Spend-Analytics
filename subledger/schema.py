@@ -296,6 +296,9 @@ TABLES = {
         # the two bands (R30, R31); match_threshold is AUTO_MATCH's
         ("suggest_threshold", "DOUBLE"), ("noise_gap", "DOUBLE"), ("suggest_matches", "BIGINT"),
         ("suggest_precision", "DOUBLE"), ("suggest_share", "DOUBLE"),
+        # the evaluated model's training engine, as its MLflow run recorded it (R46)
+        ("train_numpy", "STRING"), ("train_pandas", "STRING"), ("train_scikit_learn", "STRING"),
+        ("train_scipy", "STRING"), ("train_cloudpickle", "STRING"), ("train_python", "STRING"),
     ],
 }
 

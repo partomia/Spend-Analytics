@@ -14,7 +14,7 @@ import pytest
 from pyspark.sql import functions as F
 
 from subledger import (balances, checks, config, evaluation, features, gate, keyed, labels, match_model, recon,
-                       scoring, sources, triage)
+                       scoring, sources, tracking, triage)
 from tests.conftest import ROOT, _load
 
 START = date(2025, 4, 1)
@@ -1038,6 +1038,7 @@ def test_pandas_jobs_train_and_gate_on_the_training_set(train_set, tmp_path, mon
     run = g.frames["subl_model_run"].toPandas()
     assert len(run) == 1 and run["run_id"].iloc[0] == "t-set" and run["triggered_by"].iloc[0] == "local"
     assert json.loads(run["kpis_json"].iloc[0])["test_window"][1] == str(AS_OF)
+    assert run[[f"train_{n.replace('-', '_')}" for n in tracking.LIBRARIES]].isna().all(axis=None)  # no tracking
     assert (tmp_path / str(AS_OF) / "gate.json").exists() and (tmp_path / str(AS_OF) / "triage.parquet").exists()
 
 

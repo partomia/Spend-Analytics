@@ -106,6 +106,49 @@ def test_the_champion_records_the_training_engines_versions(tmp_path, monkeypatc
     assert meta["packages"] == engine
 
 
+def test_the_model_run_row_carries_the_training_runs_recorded_libraries(tmp_path, monkeypatch):
+    """subl_model_run.train_* (R46): what the run recorded, so Impala shows the engine a model was pickled under."""
+    pytest.importorskip("mlflow")
+    import platform
+
+    from sklearn.dummy import DummyClassifier
+
+    from subledger import config, schema, tracking
+    s = config.settings()
+    monkeypatch.setattr(config, "settings", lambda: {**s, "tracking": {**s["tracking"], "uri": str(tmp_path / "ml")}})
+    clf = DummyClassifier(strategy="prior").fit([[0], [1]], [0, 1])
+    run = tracking.log_training({"as_of": "2026-12-06"}, {}, clf, [])
+    libs = tracking.recorded_libraries(run)
+    engine = rc.installed()
+    assert libs == {**{n: engine[n] for n in tracking.LIBRARIES if n != "python"}, "python": platform.python_version()}
+    cols = {c for c, _ in schema.TABLES["subl_model_run"]}
+    assert {f"train_{n.replace('-', '_')}" for n in tracking.LIBRARIES} <= cols
+
+
+def test_impala_writes_add_the_columns_a_table_lacks():
+    """An existing subl_model_run gets the new columns by ALTER TABLE ADD COLUMNS; nothing is dropped."""
+    import pandas as pd
+
+    from subledger import gold_reader, schema
+
+    class St:
+        def __init__(self):
+            self.sql = []
+
+        def execute(self, sql):
+            self.sql.append(sql)
+
+        def query(self, sql):
+            return pd.DataFrame({"name": [c for c, _ in schema.TABLES["subl_model_run"]][:-2] + ["old_col"]})
+
+    g = object.__new__(gold_reader.ImpalaGold)
+    g.st = St()
+    g.ensure("subl_model_run")
+    alter = [s for s in g.st.sql if s.startswith("ALTER")]
+    assert len(alter) == 1 and "ADD COLUMNS (`train_cloudpickle` STRING, `train_python` STRING)" in alter[0]
+    assert not any("DROP" in s for s in g.st.sql)
+
+
 def test_sync_code_without_constraints_is_spends_install(tmp_path, monkeypatch):
     job = _load(ROOT / "cai" / "jobs" / "sync_code.py")
     monkeypatch.delenv("PIP_CONSTRAINT", raising=False)

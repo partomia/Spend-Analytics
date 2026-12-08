@@ -197,6 +197,8 @@ def run(g: gold_reader.Gold, as_of: date | None, run_id: str | None, register: b
         "suggest_precision": s_band["precision"], "suggest_share": s_band["share_of_manual"],
         "kpis_json": json.dumps(kpis, default=str),
     }
+    libs = tracking.recorded_libraries(tr["mlflow_run_id"]) if tracking.enabled() and tr.get("mlflow_run_id") else {}
+    row.update({f"train_{n.replace('-', '_')}": libs.get(n) for n in tracking.LIBRARIES})
     g.write_run("subl_model_run", pd.DataFrame([row]))
     for line in lines:
         print(line, flush=True)

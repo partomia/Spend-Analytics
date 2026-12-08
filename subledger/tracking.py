@@ -16,6 +16,7 @@ from pathlib import Path
 from subledger import config
 
 OPERATING_POINT = ("auto_threshold", "suggest_threshold", "noise_gap")
+LIBRARIES = ("numpy", "pandas", "scikit-learn", "scipy", "cloudpickle", "python")
 
 
 def training_packages() -> dict[str, str]:
@@ -69,6 +70,22 @@ def log_training(params: dict, metrics: dict, model, files: list[Path]) -> str:
         for f in files:
             mlflow.log_artifact(str(f))
         return run.info.run_id
+
+
+def recorded_libraries(run_id: str) -> dict[str, str | None]:
+    """LIBRARIES as the training run recorded them (R46): the packages from its param "packages", python from
+    its logged model's MLmodel. None for what the run did not record."""
+    mlflow = _mlflow()
+    params = mlflow.MlflowClient().get_run(run_id).data.params
+    out = dict.fromkeys(LIBRARIES)
+    out.update({k: v for k, v in json.loads(params.get("packages") or "{}").items() if k in out})
+    try:
+        from mlflow.models import Model
+        local = mlflow.artifacts.download_artifacts(run_id=run_id, artifact_path="model/MLmodel")
+        out["python"] = Model.load(local).flavors.get("python_function", {}).get("python_version")
+    except Exception:  # noqa: BLE001 - a run without a logged model records no python
+        pass
+    return out
 
 
 def log_gate(run_id: str, kpis: dict, passed: bool, lines: list[str]) -> None:

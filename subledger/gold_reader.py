@@ -203,6 +203,11 @@ class ImpalaGold(Gold):
             spec = f" PARTITIONED BY SPEC ({col if transform == 'identity' else f'{transform.upper()}({col})'})"
         self.st.execute(f"CREATE TABLE IF NOT EXISTS {t} ({cols}){spec} STORED AS ICEBERG "
                         f"TBLPROPERTIES ('format-version'='2')")
+        have = {str(c).lower() for c in self.st.query(f"DESCRIBE {t}")["name"]}
+        added = [(c, typ) for c, typ in schema.TABLES[table] if c.lower() not in have]
+        if added:
+            self.st.execute(f"ALTER TABLE {t} ADD COLUMNS ({', '.join(f'`{c}` {typ}' for c, typ in added)})")
+            logger.info("added columns %s to %s", [c for c, _ in added], t)
 
 
 class SparkGold(Gold):
