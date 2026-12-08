@@ -1,5 +1,6 @@
 """
-Airflow DAG (CDE): daily sub-ledger pipeline, 13 CDE Spark tasks, then 4 non-blocking CAI tasks.
+Airflow DAG (CDE): daily sub-ledger pipeline, a sensor and 11 CDE Spark stages, then 4 non-blocking
+CAI tasks (16 tasks).
 
   wait_spend_silver                       (sensor: Spend's dq_silver for run_date succeeded, R39)
     -> check_pins                         (R36 pre-flight: fail fast if a pinned snapshot is gone)
