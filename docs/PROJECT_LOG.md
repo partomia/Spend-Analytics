@@ -2091,3 +2091,69 @@ pushed change gets a cluster run the same day, smallest unit first (one stage, t
     POSTs (12:07, 13:32) got engines in seconds: the workspace control plane, not the job's resources.
   - Next (2026-12-08, after the 01:00 UTC run's checks): register through
     `subl-model-evaluation --register` instead of the standalone job (one engine fewer), then step 3.
+
+## 2026-12-08: Sub-ledger checks night 3 GO; champion registered; Phase 5b steps 4-5; subledger-scorer not up, branch `feature/subledger`
+
+Cluster work from 02:29 UTC, scope project only. The session dropped mid-morning; its state was read back
+before anything else was changed.
+
+- **Checks, first nightly run with build-training-set** (CDE run 1570, 2026-12-08 01:00-01:55 UTC, 55.2 min,
+  as_of 2026-12-06, run subl-20261206-951d0f7a; build-training-set run 1580 7.4 min, before dq-check 1581):
+  - dq 30 of 30 (`scheduled__2026-12-07T01:00:00+00:00`); check 5 recomputed 0.0 on all six clearing GLs.
+  - Prefix stability against the version 2 baseline (2% accounts, rows before 2026-12-03): generated_leg
+    229,360, journal_line 3,120,209, account_balance_daily 2,669,826; counts and hash sums equal, 0 differing.
+  - match_training_set appended 19,124 rows, all score_date 2026-12-06; 0 old rows changed or lost, 0
+    duplicate keys. match_training_labelled 1,515,317 rows, match_scoring_set 133,446 (as_of 2026-12-06).
+  - R41 out of sample, night 3 (`scripts/subl_r2_oos.py --as-of 2026-12-06`): 3,834 new R2 pairs (1,481
+    normalised, 2,353 truncated reference), **0 false**.
+- **Registration (Phase 5b step 2.4).** subl-model-evaluation 7xhzfa9rk2jrdzze (02:40, ran 4.1 min) failed on
+  `UnboundLocalError` (mlflow shadowed, fixed in bd43d9c); mdtpobnjjruqq84g (02:54, scheduled 0.2 min, ran
+  4.6 min) passed the gate and registered **subledger-match version 1** (02:59:09, READY): CAI MLflow run
+  7gzt-9aie-31kh-yum2, params local_run_id 60aac1bf55c14859963188ee55779881, as_of 2026-12-05, auto
+  threshold 0.917.
+- **Steps 4-5 (d620df5, dab3698).** The subl DAG gets four non-blocking CAI tasks after dq_check (cai_sync,
+  cai_retrain on Sundays, cai_score, cai_deploy); 16 tasks. Deployed 04:42 UTC with the repository at dab3698.
+  `platform_ctl.py --project subledger` covers the CAI project (status, stop / start of subledger-scorer).
+  - **Ruling (Ravi, 2026-12-08):** the CAI tasks are disarmed by the missing Variable SUBL_CAI_ENABLED
+    instead of pausing the DAG; the 11 nightly stages keep their schedule. `set_airflow_variables.py
+    --profile subledger --enable-cai` is the "go schedule" step, after the scorer is live and its contract
+    test passes. The other eight SUBL_CAI_* Variables are set.
+  - Full suite 490 passed (exit 0, 9.3 min). a23ef5b: DAG docstring only.
+  - Cluster run of the 16-task DAG: manual trigger, CDE run 1582 (`cde-job-run-1582`, as_of 2026-12-06,
+    05:55-06:50 UTC, 54.7 min): the sensor and 11 stages succeeded on the first try; cai_sync, cai_retrain,
+    cai_score and cai_deploy **skipped** (not failed); dq 30 of 30.
+  - The rerun changed nothing (row hashes over every column but run_id against the 01:00 run's snapshots):
+    match_training_set 2,010,081 rows, no snapshot written, 2026-12-06 still 19,124 rows, 0 duplicates;
+    journal_line 91,511,358 rows (1 new snapshot), settlement_line 37,359,979 (2 new snapshots); counts,
+    distinct rows and hash sums equal.
+- **Step 3, subledger-scorer: not up.**
+  - Builds b8064bdb (03:33), dfb5e293 (03:58) and 4b45d0f5 (04:06) from the laptop never came up (stopped);
+    7558182d (04:12) stayed "deploying" for 94 min, its replica restarting on "no champion in the file
+    store" (782 rows in subl_ref.job_errors, 03:59-05:44): a build's git snapshot leaves out the gitignored
+    mlruns/ (fixed in 8063209, the champion exported into the build). Stopped 05:46 with platform_ctl
+    (`--only cai`, so the CDE schedule stayed on).
+  - Project files confirmed at dab3698 by size against git (every file changed since 608485d); no sync.
+  - Own Model API key (R37): CreateV2Key, audience Application (this workspace has only API and
+    Application; the API-only key gets HTTP 403 from the model), comment "rsingh-subledger model (R37)",
+    expires 2027-12-08; in .env as SUBL_ENDPOINT_API_KEY.
+  - subl-deploy-scorer k6i6188bfav6rccc (05:48, scheduled 0.2 min): build e28c32ec built in 43 s, deployment
+    3385588e **failed** at 05:52 with nothing in job_errors from the replica (it died before predict.py's
+    handler). No earlier good build, so no fallback; not rerun.
+  - Not reproduced locally: a git snapshot with an exported champion, a clean Python 3.11 venv with
+    cdsw-build.sh's install, and a venv seeded with the runtime's packages (ML Runtimes 2026.08.1, Python
+    3.11.15 JupyterLab Standard: numpy 1.26.4, pandas 2.2.3, cloudpickle 3.1.0; no pyarrow, scikit-learn,
+    scipy) then cdsw-build.sh: both import predict.py, load the champion and answer `match`; peak RSS
+    0.2 GB, 7 s. Every import the build does not install (cml, mlflow, pyspark, ruamel, torch,
+    sentence_transformers) is guarded or lazy and off the replica's path.
+  - One-off CAI job subl-scorer-smoke (to3cez026oyud0kb, 06:16-06:20, deleted with its file): inconclusive
+    (PYTHONNOUSERSITE hid the user site the runtime's pip installs into). It showed the runtime's own
+    packages require numpy<2 (langchain-aws), while the build pins numpy 2.4.6 from the champion. The
+    04:12 build, whose replicas reached Python, kept the runtime's numpy 1.26.4.
+  - Training environment of v1 (project ~/.local over the runtime): numpy 2.4.6, scikit-learn 1.9.1, scipy
+    1.17.1, pyarrow 26.0.1, joblib 1.6.0, threadpoolctl 3.8.0; pandas 2.2.3 and cloudpickle 3.1.0 from the
+    runtime. The MLflow run records scikit-learn 1.9.1, Python 3.11.15, cloudpickle serialization.
+  - **Open decision:** the v1 champion cannot be served on numpy 1.26.4: its pickle (written under numpy
+    2.x) fails to load with `ModuleNotFoundError: No module named 'numpy._core.numeric'` (numpy 1.26.4,
+    scikit-learn 1.9.1, cloudpickle 3.1.0). Serving that matches training needs numpy 2.4.6; keeping the
+    runtime's numpy 1.26.4 needs a champion trained under it (training pinned to the runtime's versions,
+    retrain, gate, register v2).
