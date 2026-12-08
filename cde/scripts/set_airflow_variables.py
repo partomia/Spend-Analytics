@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """
 Sets the seven SPEND_CAI_* Airflow Variables of cde/dags/spend_dag.py on the CDE
-virtual cluster, through its Airflow REST API. Only these keys are created or
-updated; the other projects' variables in the same Airflow are never touched.
-Values are never printed.
+virtual cluster, through its Airflow REST API; with --profile subledger the SUBL_CAI_*
+Variables of cde/dags/subledger_dag.py (host, project, the sub-ledger's own API key, the
+job ids of ci/cai_profiles.py's id_vars). Only these keys are created or updated; the other
+projects' variables in the same Airflow are never touched. Values are never printed.
 
   set -a; source .env; set +a      # SPEND_CAI_HOST, SPEND_CAI_API_KEY, SPEND_IMPALA_USER/_PASSWORD
   python cde/scripts/set_airflow_variables.py --dry-run
   python cde/scripts/set_airflow_variables.py
+  python cde/scripts/set_airflow_variables.py --profile subledger [--dry-run]   # SUBL_CAI_API_KEY, SUBL_IMPALA_*
+
+The sub-ledger DAG's CAI tasks stay off until SUBL_CAI_ENABLED is "true": only
+--profile subledger --enable-cai sets it (the "go schedule" step), --disable-cai sets "false".
 
 The job IDs are looked up by name in the CAI project (ci/setup_cai.py). The
 vcluster endpoint comes from ~/.cde/config.yaml (or CDE_VCLUSTER_ENDPOINT); the
@@ -47,6 +52,23 @@ def wanted_variables(wb, host: str, key: str) -> dict:
     return {"SPEND_CAI_HOST": host if host.startswith("https://") else f"https://{host}",
             "SPEND_CAI_PROJECT_ID": project["id"], "SPEND_CAI_API_KEY": key,
             **{var: jobs[name] for var, name in JOB_VARIABLES.items()}}
+
+
+def subledger_variables(wb, host: str, key: str) -> dict:
+    from ci.cai_profiles import SUBLEDGER
+    project = find_project(wb, SUBLEDGER.name)
+    if not project:
+        raise SystemExit(f"CAI project {SUBLEDGER.name} not found: run ci/setup_cai.py --profile subledger first")
+    jobs = {j["name"]: j["id"] for j in wb("GET", f"/projects/{project['id']}/jobs",
+                                           params={"page_size": 200}).get("jobs", [])}
+    wanted = {var: name for name, var in SUBLEDGER.id_vars if var != "SUBL_CAI_REGISTER_JOB_ID"}
+    missing = [n for n in wanted.values() if n not in jobs]
+    if missing:
+        raise SystemExit(f"CAI jobs not found: {missing} (ci/setup_cai.py --profile subledger)")
+    host = host.rstrip("/")
+    return {"SUBL_CAI_HOST": host if host.startswith("https://") else f"https://{host}",
+            "SUBL_CAI_PROJECT_ID": project["id"], "SUBL_CAI_API_KEY": key,
+            **{var: jobs[name] for var, name in wanted.items()}}
 
 
 def vcluster_endpoint() -> str:
@@ -101,10 +123,25 @@ def apply(airflow, wanted: dict, dry_run: bool) -> None:
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--profile", choices=["spend", "subledger"], default="spend")
+    arm = p.add_mutually_exclusive_group()
+    arm.add_argument("--enable-cai", action="store_true", help="subledger: SUBL_CAI_ENABLED=true (go schedule)")
+    arm.add_argument("--disable-cai", action="store_true", help="subledger: SUBL_CAI_ENABLED=false")
     args, _ = p.parse_known_args()
-    host, key = os.environ["SPEND_CAI_HOST"], os.environ["SPEND_CAI_API_KEY"]
-    wanted = wanted_variables(Workbench(host if host.startswith("http") else f"https://{host}", key), host, key)
-    airflow = Airflow(vcluster_endpoint(), os.environ["SPEND_IMPALA_USER"], os.environ["SPEND_IMPALA_PASSWORD"])
+    if args.profile == "spend":
+        if args.enable_cai or args.disable_cai:
+            raise SystemExit("--enable-cai / --disable-cai are for --profile subledger")
+        host, key = os.environ["SPEND_CAI_HOST"], os.environ["SPEND_CAI_API_KEY"]
+        wanted = wanted_variables(Workbench(host if host.startswith("http") else f"https://{host}", key), host, key)
+        user, password = os.environ["SPEND_IMPALA_USER"], os.environ["SPEND_IMPALA_PASSWORD"]
+    else:
+        host = os.environ.get("SUBL_CAI_HOST") or os.environ["SPEND_CAI_HOST"]
+        key = os.environ["SUBL_CAI_API_KEY"]
+        wanted = subledger_variables(Workbench(host if host.startswith("http") else f"https://{host}", key), host, key)
+        if args.enable_cai or args.disable_cai:
+            wanted["SUBL_CAI_ENABLED"] = "true" if args.enable_cai else "false"
+        user, password = os.environ["SUBL_IMPALA_USER"], os.environ["SUBL_IMPALA_PASSWORD"]
+    airflow = Airflow(vcluster_endpoint(), user, password)
     apply(airflow, wanted, args.dry_run)
     return 0
 

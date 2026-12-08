@@ -383,6 +383,22 @@ def test_an_addon_the_profile_dropped_is_removed_and_a_retired_job_deleted(capsy
     assert not [c for c in wb.calls[n:] if c[0] != "GET"]                       # idempotent
 
 
+def test_subledger_airflow_variables_are_the_dags_and_never_arm_the_cai_tasks():
+    import re
+
+    from ci.cai_profiles import SUBLEDGER
+    av = _load(ROOT / "cde" / "scripts" / "set_airflow_variables.py")
+    wb = FakeWorkbench()
+    wb.project = {"id": "p1", "name": SUBLEDGER.name}
+    wb.jobs = [{"name": j["name"], "id": f"id-{j['name']}"} for j in SUBLEDGER.jobs]
+    wanted = av.subledger_variables(wb, "ml-x.example", "subl-key")
+    dag = (ROOT / "cde" / "dags" / "subledger_dag.py").read_text()
+    used = set(re.findall(r'"(SUBL_CAI_[A-Z_]+)"', dag)) | set(re.findall(r"Variable\.get\('(SUBL_CAI_[A-Z_]+)'", dag))
+    assert set(wanted) == used - {"SUBL_CAI_ENABLED"}
+    assert wanted["SUBL_CAI_API_KEY"] == "subl-key" and wanted["SUBL_CAI_SCORE_JOB_ID"] == "id-subl-score-breaks"
+    assert not [k for k in wanted if k.startswith("SPEND_")]
+
+
 def test_airflow_variables_upsert_only_the_spend_keys_and_never_print_values(capsys):
     import urllib.error
     av = _load(ROOT / "cde" / "scripts" / "set_airflow_variables.py")
