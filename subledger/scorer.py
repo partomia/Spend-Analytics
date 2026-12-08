@@ -70,9 +70,12 @@ def load(gold: gold_reader.Gold | None = None, as_of: date | None = None, champi
     was trained on other features."""
     from subledger import tracking
     gold = gold or gold_reader.connect()
-    model, champ = champion or (tracking.load_champion() if tracking.enabled() else (None, None))
+    if champion is None and not tracking.enabled():
+        raise RuntimeError("mlflow is not importable here: no champion can be loaded")
+    model, champ = champion or tracking.load_champion()
     if model is None:
-        raise RuntimeError("no champion in the project's file store: run subl-model-evaluation (gate)")
+        raise RuntimeError(f"no champion in the file store {tracking.store()} "
+                           f"({'present' if tracking.store().is_dir() else 'absent'}): run subl-model-evaluation (gate)")
     if champ.get("threshold") is None:
         raise RuntimeError(f"champion v{champ['version']} has no AUTO_MATCH threshold")
     want = os.environ.get("SUBL_SCORER_LOCAL_RUN_ID")

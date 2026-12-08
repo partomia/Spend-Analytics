@@ -22,11 +22,15 @@ def _env() -> None:
     os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
 
+def store() -> Path:
+    uri = Path(config.settings()["tracking"]["uri"])
+    return uri if uri.is_absolute() else config.ROOT / uri
+
+
 def _mlflow():
     _env()
     import mlflow
-    uri = Path(config.settings()["tracking"]["uri"])
-    uri = uri if uri.is_absolute() else config.ROOT / uri
+    uri = store()
     uri.mkdir(parents=True, exist_ok=True)
     mlflow.set_tracking_uri(uri.as_uri())
     mlflow.set_registry_uri(uri.as_uri())
