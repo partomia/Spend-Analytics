@@ -1,0 +1,59 @@
+"""The champion as plain files a model build takes along (Phase 5b step 3).
+
+CAI builds a model from a git snapshot of the project that honours .gitignore, and the champion's
+file store (mlruns/subledger) is ignored, so a replica would start without it. subl-deploy-scorer
+(ci/deploy_subl_scorer.py, in a CAI engine) exports the registered version's champion to DIR just
+before it creates the build: DIR is not ignored and is never committed (it exists only in the CAI
+project's clone, which subl-sync-code resets with git reset --hard, leaving untracked files alone).
+The replica (cai/subledger/model/predict.py) loads the champion from DIR.
+"""
+from __future__ import annotations
+
+import json
+import pickle
+from pathlib import Path
+
+from subledger import config
+
+DIR = config.ROOT / "cai" / "subledger" / "model" / "champion"
+MODEL, META = "model.pkl", "champion.json"
+
+
+def export(local_run_id: str, folder: Path = DIR, champion=None) -> dict:
+    """The file-store champion (or champion=(model, champ), tests) into folder, if it is the run
+    local_run_id names (the registered version's); RuntimeError otherwise."""
+    if champion is None:
+        from subledger import tracking
+        champion = tracking.load_champion() if tracking.enabled() else (None, None)
+    model, champ = champion
+    if model is None:
+        raise RuntimeError("no champion in the project's file store: nothing to export")
+    if champ.get("run_id") != local_run_id:
+        raise RuntimeError(f"the file-store champion is run {champ.get('run_id')}, not the registered "
+                           f"version's run {local_run_id}: not exported")
+    import cloudpickle
+    import numpy
+    import sklearn
+    folder.mkdir(parents=True, exist_ok=True)
+    tmp = folder / f".{MODEL}.tmp"
+    with open(tmp, "wb") as fh:
+        cloudpickle.dump(model, fh)
+    tmp.replace(folder / MODEL)
+    # cdsw-build.sh installs these exact versions: the pickle loads as it was written
+    meta = {**champ, "packages": {"scikit-learn": sklearn.__version__, "numpy": numpy.__version__,
+                                  "cloudpickle": cloudpickle.__version__}}
+    (folder / META).write_text(json.dumps(meta, indent=2, default=str))
+    return meta
+
+
+def load(folder: Path = DIR):
+    """(model, champ) from folder, or None when nothing was exported there."""
+    if not (folder / MODEL).is_file() or not (folder / META).is_file():
+        return None
+    try:
+        import cloudpickle as loader
+    except ImportError:
+        loader = pickle
+    with open(folder / MODEL, "rb") as fh:
+        model = loader.load(fh)
+    return model, json.loads((folder / META).read_text())

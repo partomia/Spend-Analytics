@@ -170,6 +170,7 @@ def test_deploy_subl_scorer_deploys_the_registered_version_once(monkeypatch, cap
     monkeypatch.setattr(dss, "Workbench", lambda url, key: wb)
     monkeypatch.setattr(dss, "host", lambda profile: "https://ml-x.example")
     monkeypatch.setenv("SUBL_CAI_API_KEY", "k")
+    monkeypatch.setattr(dss, "export_champion", lambda v: {"run_id": v["local_run_id"]})
     monkeypatch.setattr(model_deploy, "deploy", lambda *a, **k: _real(*a, **k))
     assert dss.registered(wb)["local_run_id"] == "run-b" and dss.registered(wb, 1)["local_run_id"] == "run-a"
 
@@ -234,6 +235,7 @@ def test_refresh_restarts_the_version_already_serving(monkeypatch, capsys):
     monkeypatch.setattr(dss, "Workbench", lambda url, key: wb)
     monkeypatch.setattr(dss, "host", lambda profile: "https://ml-x.example")
     monkeypatch.setenv("SUBL_CAI_API_KEY", "k")
+    monkeypatch.setattr(dss, "export_champion", lambda v: {"run_id": v["local_run_id"]})
     monkeypatch.setattr(model_deploy, "deploy", lambda *a, **k: _real(*a, **k))
     monkeypatch.setattr(model_deploy, "restart", lambda *a, **k: _real_restart(*a, **k))
     assert dss.main(["--refresh"]) == 0                             # nothing serving yet: a build
@@ -265,6 +267,19 @@ def test_in_a_cai_engine_the_engines_key_is_used(monkeypatch):
     monkeypatch.delenv("CDSW_APIV2_KEY")
     with pytest.raises(SystemExit):
         dss.workbench()
+
+
+def test_a_build_from_a_laptop_stops_before_building(monkeypatch):
+    from ci import deploy_subl_scorer as dss
+    wb = FakeWorkbench("ok", [_version(1, "run-a")])
+    monkeypatch.setattr(dss, "Workbench", lambda url, key: wb)
+    monkeypatch.setattr(dss, "host", lambda profile: "https://ml-x.example")
+    monkeypatch.setenv("SUBL_CAI_API_KEY", "k")
+    monkeypatch.delenv("CDSW_PROJECT_ID", raising=False)
+    with pytest.raises(SystemExit, match="subl-deploy-scorer"):
+        dss.main([])
+    assert not [c for c in wb.calls if c[0] == "POST"]
+    assert dss.main(["--dry-run"]) == 0
 
 
 def test_nothing_registered_exits_2(monkeypatch):

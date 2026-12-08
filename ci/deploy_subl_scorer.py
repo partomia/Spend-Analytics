@@ -7,6 +7,10 @@ cai/subledger/model/predict.py (cai/subledger/model/cdsw-build.sh) is deployed w
 SUBL_SCORER_LOCAL_RUN_ID / SUBL_SCORER_REGISTRY_VERSION in its environment, so the replica serves that
 champion or fails to start, and ci/model_deploy.py redeploys the last good build when a new one fails.
 
+A build's git snapshot leaves out the gitignored file store, so the champion is exported into the build
+first (subledger/champion_bundle.py): a build runs only in a CAI engine of the project, the job
+subl-deploy-scorer; from a laptop the script stops before building (--dry-run and the no-op still work).
+
 Idempotent: a deployment already up for the same registered version is left alone (exit 0), or with
 --refresh restarted so its replicas load the newest as_of (the nightly DAG's subl-deploy-scorer job,
 cai/subledger/jobs/deploy_scorer.py). Creates the model (authentication on) when it is missing.
@@ -69,6 +73,16 @@ def pinned_env(version: dict) -> dict:
     return {"SUBL_SCORER_LOCAL_RUN_ID": version["local_run_id"], "SUBL_SCORER_REGISTRY_VERSION": str(version["number"])}
 
 
+def export_champion(version: dict) -> dict:
+    """The registered version's champion into the build (subledger/champion_bundle.py); only a CAI
+    engine of the project sees its file store."""
+    if not os.environ.get("CDSW_PROJECT_ID"):
+        raise SystemExit("a build needs the champion exported from the CAI project's file store: run the CAI "
+                         "job subl-deploy-scorer (or this script in a rsingh-subledger session)")
+    from subledger import champion_bundle
+    return champion_bundle.export(version["local_run_id"])
+
+
 def workbench() -> Workbench:
     """The caller's key (.env), else, in a CAI engine, the engine's."""
     if os.environ.get(SUBLEDGER.key_env):
@@ -112,6 +126,8 @@ def main(argv=None) -> int:
         print(f"would {'create ' + m['name'] + ' and ' if model is None else ''}build {m['file']} "
               f"({BUILD_SCRIPT}) and deploy it ({m['cpu']} vCPU / {m['memory']} GB) with {sorted(env)}")
         return 0
+    meta = export_champion(version)
+    print(f"champion exported: run {meta.get('run_id')}, file-store v{meta.get('version')}, {meta.get('packages')}")
     if model is None:
         model = wb("POST", base, body={"project_id": pid, "name": m["name"], "description": m["description"],
                                        "disable_authentication": False})

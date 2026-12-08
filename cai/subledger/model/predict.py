@@ -3,8 +3,9 @@ CAI model subledger-scorer (Phase 5b, R29): match, classify_break and explain_ba
 
 subledger/scorer.py on gold, pandas only: Impala on CAI (SUBL_IMPALA_USER / SUBL_IMPALA_PASSWORD from the
 project environment), a local Spark session on the Iceberg Hadoop catalog (data/warehouse) elsewhere.
-The champion is the project's file-store champion, checked against the registered version
-(SUBL_SCORER_LOCAL_RUN_ID, set on the deployment by ci/deploy_subl_scorer.py). On CAI the context loads
+The champion is the one ci/deploy_subl_scorer.py exported into the build (subledger/champion_bundle.py:
+a build's git snapshot leaves out the gitignored file store), locally the file-store champion; either
+is checked against the registered version (SUBL_SCORER_LOCAL_RUN_ID, set on the deployment). On CAI the context loads
 when the replica starts, so a build that cannot serve (no champion, the wrong one, no gold) fails its
 deployment and ci/model_deploy.py redeploys the last good build. Restart the model to serve a newer run.
 Request / response format: see subledger/scorer.py; cai/subledger/model/test_endpoint.py checks all three
@@ -54,7 +55,12 @@ def context():
                                 os.environ.get("SUBL_DRIVER_MEMORY", "8g"))
             spark.sparkContext.setLogLevel("ERROR")
             gold = gold_reader.connect(spark)
-        _CTX = scorer.load(gold)
+        from subledger import champion_bundle
+        bundle = champion_bundle.load()
+        if ON_CAI and bundle is None:
+            raise RuntimeError(f"no champion in this build ({champion_bundle.DIR}): deploy through the CAI job "
+                               "subl-deploy-scorer, which exports it before the build")
+        _CTX = scorer.load(gold, champion=bundle)
         print(f"subledger-scorer: champion v{_CTX.version} (run {_CTX.local_run_id}), "
               f"threshold {_CTX.threshold:.6f}, as of {_CTX.as_of}", flush=True)
     return _CTX
