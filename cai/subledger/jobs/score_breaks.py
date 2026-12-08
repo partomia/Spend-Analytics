@@ -57,7 +57,7 @@ if str(ROOT) not in sys.path:
 
 import pandas as pd  # noqa: E402
 
-from subledger import config, gold_reader, match_model, schema, tracking, triage  # noqa: E402
+from subledger import config, gold_reader, job_log, match_model, schema, tracking, triage  # noqa: E402
 from subledger.feature_names import feature_hash  # noqa: E402
 from subledger.gold_reader import d  # noqa: E402
 
@@ -190,4 +190,4 @@ def main(argv=None, spark=None) -> dict:
 
 
 if __name__ == "__main__":
-    main()
+    job_log.run("subl-score-breaks", main)

@@ -61,7 +61,17 @@ def context():
 
 
 if ON_CAI:
-    context()
+    # a replica that fails here restarts and the deployment stays "deploying", with no log the API v2
+    # key can read: the traceback goes to subl_ref.job_errors, as a job's does
+    print(f"subledger-scorer: loading, python {sys.version.split()[0]}", flush=True)
+    try:
+        context()
+    except BaseException as e:
+        import traceback
+
+        from subledger import job_log
+        job_log.record_error("subledger-scorer", e, traceback.format_exc())
+        raise
 
 
 @cml_model

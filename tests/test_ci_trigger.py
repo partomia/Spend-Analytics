@@ -295,12 +295,12 @@ def test_subledger_profile_chains_its_own_jobs_with_its_own_keys(monkeypatch, ca
         "SUBL_IMPALA_USER": "u", "SUBL_IMPALA_PASSWORD": "pw-secret", "SUBL_ENDPOINT_API_KEY": "mkey-secret"})
     assert writes[0][2]["name"] == "rsingh-subledger" and SUBLEDGER.key_env == "SUBL_CAI_API_KEY"
     jobs = {b["name"]: b for m, p, b in writes if p == "/projects/p1/jobs"}
-    assert list(jobs) == ["subl-sync-code", "subl-model-training", "subl-model-evaluation", "subl-register-champion"]
-    ids = {b["name"]: f"j{i}" for i, b in enumerate(jobs.values())}
-    # R44: training heads the chain; the jobs are pandas only, no Spark add-on
-    assert "parent_job_id" not in jobs["subl-sync-code"] and "parent_job_id" not in jobs["subl-model-training"]
-    assert jobs["subl-model-evaluation"]["parent_job_id"] == ids["subl-model-training"]
-    assert "parent_job_id" not in jobs["subl-register-champion"]      # manual: evaluation registers
+    assert list(jobs) == ["subl-sync-code", "subl-model-training", "subl-model-evaluation", "subl-score-breaks",
+                          "subl-deploy-scorer", "subl-register-champion"]
+    # the sub-ledger DAG starts each job with the night's as_of: no CAI dependency (a dependent run would
+    # not get it); R44: the jobs are pandas only, no Spark add-on
+    assert not [n for n, b in jobs.items() if "parent_job_id" in b]
+    assert {v for _, v in SUBLEDGER.id_vars} >= {"SUBL_CAI_SCORE_JOB_ID", "SUBL_CAI_DEPLOY_JOB_ID"}
     assert not [n for n, b in jobs.items() if b.get("runtime_addon_identifiers")]
     build = next(b for m, p, b in writes if p.endswith("/builds"))
     assert build["file_path"] == "cai/subledger/model/predict.py"
@@ -351,8 +351,6 @@ def test_a_dependency_the_profile_dropped_is_cleared(capsys):
     patches = [c for c in wb.calls[n:] if c[0] == "PATCH"]
     assert [c[1] for c in patches] == [f"/projects/p1/jobs/{reg['id']}"] and patches[0][2]["parent_id"] == ""
     assert reg["parent_id"] == ""
-    ev = next(j for j in wb.jobs if j["name"] == "subl-model-evaluation")
-    assert ev["parent_id"] == ids["subl-model-training"]          # an unchanged dependency is left alone
     n = len(wb.calls)
     setup_cai.ensure_jobs(wb, project, dry_run=False, profile=p)
     assert not [c for c in wb.calls[n:] if c[0] == "PATCH"]

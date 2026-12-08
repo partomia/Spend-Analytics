@@ -63,7 +63,7 @@ def test_only_settlement_takes_the_incremental_mode():
     assert re.findall(r'stage\("(\w+)", "[\w-]+", "--mode", MODE, "--run-date", RUN_DATE\)', DAG) == [
         "generate_settlement"]
     assert DAG.count('"--mode"') == 1 and DAG.count('"--run-date"') == 1
-    assert "MODE = \"{{ params.mode or 'auto' }}\"" in DAG and 'params={"as_of": "", "mode": ""}' in DAG
+    assert "MODE = \"{{ params.mode or 'auto' }}\"" in DAG and 'params={"as_of": "", "mode": "", "retrain": ""}' in DAG
     # the weekly full rebuild follows the run date: the scheduled run's day, today for a manual run
     assert "data_interval_end.strftime('%Y-%m-%d') if dag_run.run_type == 'scheduled'" in DAG
 

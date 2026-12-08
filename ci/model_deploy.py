@@ -67,6 +67,40 @@ def wait(fetch, deadline_s: float = DEADLINE_S, poll_s: float = POLL_S, sleep=ti
     return "timedout", ans
 
 
+def restart(wb, project_id: str, model_id: str, *, deadline_s=DEADLINE_S, poll_s=POLL_S, sleep=time.sleep,
+            clock=time.time, log=print) -> dict:
+    """Restart the serving deployment (its replicas reload what they read at start-up); if it does not
+    come back up, redeploy the same build. {"ok", "status", "build_id", "deployment_id", "fallback"}."""
+    base = f"/projects/{project_id}/models"
+    up = serving(wb, base, model_id)
+    if up is None:
+        return {"ok": False, "status": "not serving", "build_id": None, "deployment_id": None, "fallback": None}
+    b, dep = up
+    wb("POST", f"{base}/{model_id}/builds/{b['id']}/deployments/{dep['id']}:restart", body={})
+    log(f"deployment {dep['id']} (build {b['id']}): restarting")
+    sleep(poll_s)
+
+    def fetch() -> dict:
+        return next((x for x in _deployments(wb, base, model_id, b["id"]) if x.get("id") == dep["id"]),
+                    {"status": "gone"})
+
+    status, _ = wait(fetch, deadline_s, poll_s, sleep, clock, log)
+    out = {"ok": status == UP, "status": status, "build_id": b["id"], "deployment_id": dep["id"], "fallback": None}
+    if out["ok"]:
+        return out
+    cfg = {k: dep[k] for k in ("cpu", "memory", "replicas") if dep.get(k) not in (None, "")}
+    if environment(dep):
+        cfg["environment"] = environment(dep)
+    log(f"fallback: redeploying build {b['id']}")
+    fb = wb("POST", f"{base}/{model_id}/builds/{b['id']}/deployments", body={
+        "project_id": project_id, "model_id": model_id, "build_id": b["id"], **cfg})
+    fstatus, _ = wait(lambda: next((x for x in _deployments(wb, base, model_id, b["id"]) if x.get("id") == fb.get("id")),
+                                   {"status": "waiting"}), deadline_s, poll_s, sleep, clock, log,
+                      what="fallback deployment")
+    out["fallback"] = {"build_id": b["id"], "deployment_id": fb.get("id"), "status": fstatus}
+    return out
+
+
 def deploy(wb, project_id: str, model_id: str, build_body: dict, deploy_cfg: dict, *, deadline_s=DEADLINE_S,
            poll_s=POLL_S, sleep=time.sleep, clock=time.time, log=print) -> dict:
     """Build build_body (auto-deployed with deploy_cfg) and wait; on failure redeploy the last good

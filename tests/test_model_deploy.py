@@ -72,6 +72,10 @@ class FakeModels:
             self._up(d)
             self.deps.setdefault(parts[0], []).insert(0, d)
             return d
+        if len(parts) == 3 and parts[2].endswith(":restart") and method == "POST":
+            d = next(x for x in self.deps[parts[0]] if x["id"] == parts[2].removesuffix(":restart"))
+            d["status"] = "failed" if self.outcome == "restart_fail" else "deployed"
+            return {}
         if len(parts) == 3 and parts[2].endswith(":stop") and method == "POST":
             next(x for x in self.deps[parts[0]] if x["id"] == parts[2].removesuffix(":stop"))["status"] = "stopped"
             return {}
@@ -197,6 +201,69 @@ _real_deploy = model_deploy.deploy
 def _real(*a, **k):
     c = Clock()
     return _real_deploy(*a, **{**k, "sleep": c.sleep, "clock": c, "deadline_s": 300, "log": lambda *_: None})
+
+
+def _restart(api, logs):
+    c = Clock()
+    return model_deploy.restart(api, "p1", "m1", deadline_s=300, poll_s=20, sleep=c.sleep, clock=c, log=logs.append)
+
+
+def test_a_restart_reloads_the_serving_build_and_a_failed_one_redeploys_it():
+    api, logs = FakeModels(), []
+    b, d = api.add_good({"V": "1"})
+    out = _restart(api, logs)
+    assert out["ok"] and out["build_id"] == b["id"] and out["fallback"] is None
+    assert [c[1] for c in api.calls if c[0] == "POST"] == [f"{BASE}/m1/builds/{b['id']}/deployments/{d['id']}:restart"]
+    api.outcome = "restart_fail"
+    out = _restart(api, logs)
+    assert not out["ok"] and out["fallback"]["build_id"] == b["id"] and out["fallback"]["status"] == "deployed"
+    redeploy = [c for c in api.calls if c[0] == "POST" and c[1] == f"{BASE}/m1/builds/{b['id']}/deployments"]
+    assert len(redeploy) == 1 and redeploy[0][2]["environment"] == {"V": "1"}
+
+
+def test_a_restart_with_nothing_serving_does_nothing():
+    api, logs = FakeModels(), []
+    out = _restart(api, logs)
+    assert not out["ok"] and out["status"] == "not serving" and not [c for c in api.calls if c[0] == "POST"]
+
+
+def test_refresh_restarts_the_version_already_serving(monkeypatch, capsys):
+    from ci import deploy_subl_scorer as dss
+    wb = FakeWorkbench("ok", [_version(1, "run-a")])
+    monkeypatch.setattr(dss, "Workbench", lambda url, key: wb)
+    monkeypatch.setattr(dss, "host", lambda profile: "https://ml-x.example")
+    monkeypatch.setenv("SUBL_CAI_API_KEY", "k")
+    monkeypatch.setattr(model_deploy, "deploy", lambda *a, **k: _real(*a, **k))
+    monkeypatch.setattr(model_deploy, "restart", lambda *a, **k: _real_restart(*a, **k))
+    assert dss.main(["--refresh"]) == 0                             # nothing serving yet: a build
+    n = len(wb.calls)
+    assert dss.main(["--refresh"]) == 0
+    posts = [c[1] for c in wb.calls[n:] if c[0] == "POST"]
+    assert len(posts) == 1 and posts[0].endswith(":restart")
+    assert '"restart": true' in capsys.readouterr().out
+    wb.outcome = "restart_fail"
+    assert dss.main(["--refresh"]) == 1
+    assert model_deploy.environment(model_deploy.serving(wb, BASE, "m1")[1])["SUBL_SCORER_REGISTRY_VERSION"] == "1"
+
+
+_orig_restart = model_deploy.restart
+
+
+def _real_restart(*a, **k):
+    c = Clock()
+    return _orig_restart(*a, **{**k, "sleep": c.sleep, "clock": c, "deadline_s": 300, "log": lambda *_: None})
+
+
+def test_in_a_cai_engine_the_engines_key_is_used(monkeypatch):
+    from ci import deploy_subl_scorer as dss
+    monkeypatch.delenv("SUBL_CAI_API_KEY", raising=False)
+    monkeypatch.setenv("CDSW_APIV2_KEY", "engine-key")
+    monkeypatch.setenv("CDSW_DOMAIN", "ml-x.example")
+    wb = dss.workbench()
+    assert wb.base == "https://ml-x.example/api/v2"
+    monkeypatch.delenv("CDSW_APIV2_KEY")
+    with pytest.raises(SystemExit):
+        dss.workbench()
 
 
 def test_nothing_registered_exits_2(monkeypatch):

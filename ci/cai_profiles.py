@@ -4,15 +4,17 @@ The CAI projects ci/setup_cai.py builds, one profile each (docs/SUBLEDGER_SPEC.m
   spend      rsingh-spend-analytics: Spend's jobs, spend-scorer and the Spend Insights Console,
              exactly what setup_cai.py built before profiles (tests/test_ci_trigger.py checks it).
   subledger  rsingh-subledger, cloned from the same repo and kept on feature/subledger
-             (GIT_BRANCH): subl-sync-code, then the chain subl-model-training ->
-             subl-model-evaluation through a CAI job dependency (SUBL_EVAL_REGISTER=1: the
-             evaluation registers the gated champion in the CAI Registry in its own engine),
-             subl-register-champion (manual, the same registration alone), and the model
-             subledger-scorer. No application yet (Phase 6). Its own API v2 and Model API
+             (GIT_BRANCH): subl-sync-code, subl-model-training, subl-model-evaluation
+             (SUBL_EVAL_REGISTER=1: the evaluation registers the gated champion in the CAI
+             Registry in its own engine), subl-score-breaks, subl-deploy-scorer and
+             subl-register-champion (the same registration alone), and the model
+             subledger-scorer. No job depends on another: the sub-ledger DAG
+             (cde/dags/subledger_dag.py) starts each with the night's as_of, which a dependent
+             run would not get. No application yet (Phase 6). Its own API v2 and Model API
              keys (SUBL_CAI_API_KEY, SUBL_ENDPOINT_API_KEY), so either project rotates alone.
 
-A CAI job run takes no arguments: SUBL_AS_OF / SUBL_RUN_ID in the project environment pin the
-run the chain reads (default: the latest run for Spend's last txn_date).
+A CAI job run takes no arguments: the run's environment (the DAG's SUBL_AS_OF / SUBL_RUN_ID), else the
+project environment's, pins the run it reads (default: the latest run for Spend's last txn_date).
 
 The sub-ledger jobs are pandas only (R44, Decision 64): the CDE stage build-training-set builds the
 point-in-time features in Spark (gold match_training_labelled, match_scoring_set; R45) and the jobs read them
@@ -73,7 +75,6 @@ SPEND = Profile(
              ("spend-model-evaluation", "SPEND_CAI_EVALUATE_JOB_ID")),
 )
 
-SUBL_CHAIN = ["subl-model-training", "subl-model-evaluation"]
 SUBLEDGER = Profile(
     name="rsingh-subledger",
     description="Sub-ledger reconciliation: match model, gate, scorer (github.com/partomia/Spend-Analytics, "
@@ -85,8 +86,9 @@ SUBLEDGER = Profile(
     jobs=[
         {"name": "subl-sync-code", "script": "cai/jobs/sync_code.py", "cpu": 2, "memory": 8},
         {"name": "subl-model-training", "script": "cai/subledger/jobs/train_models.py", "cpu": 2, "memory": 16},
-        {"name": "subl-model-evaluation", "script": "cai/subledger/jobs/evaluate_models.py", "cpu": 2, "memory": 24,
-         "parent": "subl-model-training"},
+        {"name": "subl-model-evaluation", "script": "cai/subledger/jobs/evaluate_models.py", "cpu": 2, "memory": 24},
+        {"name": "subl-score-breaks", "script": "cai/subledger/jobs/score_breaks.py", "cpu": 2, "memory": 8},
+        {"name": "subl-deploy-scorer", "script": "cai/subledger/jobs/deploy_scorer.py", "cpu": 1, "memory": 2},
         # manual: the nightly registration runs inside subl-model-evaluation (no second engine)
         {"name": "subl-register-champion", "script": "cai/subledger/jobs/register_champion.py", "cpu": 2,
          "memory": 8},
@@ -94,8 +96,9 @@ SUBLEDGER = Profile(
     model={"name": "subledger-scorer", "file": "cai/subledger/model/predict.py", "cpu": 2, "memory": 8,
            "description": "Sub-ledger match, classify_break and explain_balance (R29)"},
     endpoint_prefix="SUBL_ENDPOINT",
-    id_vars=(("subl-sync-code", "SUBL_CAI_SYNC_JOB_ID"), ("subl-model-training", "SUBL_CAI_TRAIN_JOB_ID"), ("subl-model-evaluation", "SUBL_CAI_EVALUATE_JOB_ID"),
-             ("subl-register-champion", "SUBL_CAI_REGISTER_JOB_ID")),
+    id_vars=(("subl-sync-code", "SUBL_CAI_SYNC_JOB_ID"), ("subl-model-training", "SUBL_CAI_TRAIN_JOB_ID"),
+             ("subl-model-evaluation", "SUBL_CAI_EVALUATE_JOB_ID"), ("subl-score-breaks", "SUBL_CAI_SCORE_JOB_ID"),
+             ("subl-deploy-scorer", "SUBL_CAI_DEPLOY_JOB_ID"), ("subl-register-champion", "SUBL_CAI_REGISTER_JOB_ID")),
     retired_jobs=("subl-feature-engineering",),   # replaced by the CDE stage build-training-set (R44)
 )
 

@@ -4,14 +4,15 @@ Stop, start or show one project's live Cloudera resources, in dependency order (
 
 Two projects, one at a time (--project): spend (default) and subledger. Spend's CDE prefix
 rsingh-spend-anl- also matches the sub-ledger's rsingh-spend-anl-subl-, so spend excludes it:
-stopping either never touches the other's runs or schedule. The sub-ledger has no CAI workloads
-until Phase 5b.
+stopping either never touches the other's runs or schedule. Each calls CAI with its own API key.
 
 Two scopes:
   project   (default) the project's workloads only. spend: the CAI application, the spend-scorer and
             spend-persona-registry deployments, active spend-* job runs; the rsingh-spend-anl-*
             Airflow schedule and active CDE runs (not rsingh-spend-anl-subl-*). subledger: the
-            rsingh-spend-anl-subl-* Airflow schedule and active CDE runs. Iceberg tables, the CDE jobs
+            subledger-scorer deployment and active subl-* job runs of the CAI project rsingh-subledger
+            (no application until Phase 6); the rsingh-spend-anl-subl-* Airflow schedule and active
+            CDE runs. Iceberg tables, the CDE jobs
             and repository, the CAI jobs, the Airflow Variables and the Data Visualization dashboard
             stay as they are.
   platform  the project scope plus the environment's shared services: the CDW Impala virtual
@@ -24,7 +25,8 @@ closed interval at once). With platform scope each layer's service starts before
 and stops after them. --only limits the layers. Data Visualization has no suspend in the CDP CLI
 and is left running.
 
-Credentials are read from .env (SPEND_CAI_HOST, SPEND_CAI_API_KEY); the cde and cdp CLIs use their
+Credentials are read from .env (the project's cai_host_env / cai_key_env: SPEND_CAI_HOST and
+SPEND_CAI_API_KEY; SUBL_CAI_HOST, else SPEND_CAI_HOST, and SUBL_CAI_API_KEY); the cde and cdp CLIs use their
 own profiles (~/.cde, ~/.cdp). Nothing here prints an environment value.
 
   python scripts/platform_ctl.py status [--project subledger] [--scope platform]
@@ -122,11 +124,13 @@ def cde(*args: str):
 class Cai:
     def __init__(self):
         env = dotenv()
-        missing = [k for k in ("SPEND_CAI_HOST", "SPEND_CAI_API_KEY") if not env.get(k)]
+        host = next((env[k] for k in PRJ["cai_host_env"] if env.get(k)), "")
+        missing = ([] if host else [" or ".join(PRJ["cai_host_env"])]) + \
+            ([] if env.get(PRJ["cai_key_env"]) else [PRJ["cai_key_env"]])
         if missing:
             raise SystemExit(f"missing from .env: {', '.join(missing)}")
-        self.base = env["SPEND_CAI_HOST"].rstrip("/") + "/api/v2"
-        self.h = {"Authorization": f"Bearer {env['SPEND_CAI_API_KEY']}"}
+        self.base = host.rstrip("/") + "/api/v2"
+        self.h = {"Authorization": f"Bearer {env[PRJ['cai_key_env']]}"}
         found = self("GET", "/projects", params={"search_filter": json.dumps({"name": PRJ["cai_project"]}),
                                                  "page_size": 100})
         self.pid = next(p["id"] for p in found["projects"] if p["name"] == PRJ["cai_project"])
@@ -172,10 +176,12 @@ class Cai:
 # ------------------------------------------------------------------ project workloads
 def cai_project(action: str, c: Cai | None = None) -> None:
     if not PRJ["cai_project"]:
-        say("  no CAI project yet, so no apps or models (the sub-ledger's comes in Phase 5b): nothing here")
+        say("  no CAI project, so no apps or models: nothing here")
         return
     c = c or Cai()
     if action == "restart":
+        if not PRJ["cai_apps"]:
+            say(f"  {PRJ['cai_project']} has no apps")
         for a in c.apps():
             act(f"restart application {a['name']} ({a['status']})", c, "POST",
                 c.p(f"/applications/{a['id']}:restart"), json={})
@@ -193,9 +199,12 @@ def cai_project(action: str, c: Cai | None = None) -> None:
         for m, b, d in deps:
             if m["name"] in PRJ.get("cai_retired_models", []) and d["status"] in live:
                 say(f"  retired model {m['name']}: {d['status']} (deployment {d['id'][:8]})")
-        for j in c.jobs():
+        jobs = c.jobs()
+        names = {j["id"]: j["name"] for j in jobs}
+        for j in jobs:
             runs = c.active_runs(j)
-            sched = f"schedule {j['schedule']}{' PAUSED' if j.get('paused') else ''}" if j.get("schedule") else "manual"
+            sched = (f"schedule {j['schedule']}{' PAUSED' if j.get('paused') else ''}" if j.get("schedule") else
+                     f"after {names.get(j['parent_id'], j['parent_id'])}" if j.get("parent_id") else "manual")
             say(f"  job {j['name']}: {sched}" + (f", {len(runs)} active run(s)" if runs else ""))
         return
     if action == "stop":

@@ -116,17 +116,51 @@ def test_spend_and_subledger_never_act_on_each_other(plat, monkeypatch):
     ]
 
 
-def test_subledger_names_match_its_deploy_scripts_and_has_no_cai_yet(plat, capsys, monkeypatch):
+def test_subledger_names_match_its_deploy_scripts_and_its_cai_profile(plat):
+    from ci.cai_profiles import SPEND, SUBLEDGER
     prj = plat.PROJECTS["subledger"]
     jobs = (ROOT / "cde" / "scripts" / "deploy_subl_jobs.sh").read_text()
     dag = (ROOT / "cde" / "scripts" / "deploy_subl_dag.sh").read_text()
     assert prj["cde_job_prefix"] == re.search(r'JOB_PREFIX:-([\w-]+)\}', jobs).group(1) + "-"
     assert prj["cde_dag_jobs"] == [re.search(r'DAG_JOB_NAME:-([\w-]+)\}', dag).group(1)]
     assert plat.PROJECTS["spend"]["cde_exclude_prefixes"] == [prj["cde_job_prefix"]]
-    monkeypatch.setattr(plat, "PRJ", prj)
-    monkeypatch.setattr(plat, "Cai", lambda: pytest.fail("no CAI call for the sub-ledger"))
-    plat.cai_project("stop")
-    assert "no CAI project yet" in capsys.readouterr().out
+    assert prj["cai_project"] == SUBLEDGER.name and prj["cai_models"] == [SUBLEDGER.model["name"]]
+    assert all(j["name"].startswith(prj["cai_job_prefix"]) for j in SUBLEDGER.jobs) and prj["cai_apps"] == []
+    # each project's own key: stopping the sub-ledger can never authenticate as Spend
+    assert (prj["cai_host_env"], prj["cai_key_env"]) == (list(SUBLEDGER.host_env), SUBLEDGER.key_env)
+    spend = plat.PROJECTS["spend"]
+    assert (spend["cai_host_env"], spend["cai_key_env"]) == (list(SPEND.host_env), SPEND.key_env)
+
+
+def test_subledger_cai_stop_touches_only_its_scorer_and_subl_runs(plat, monkeypatch):
+    monkeypatch.setattr(plat, "PRJ", plat.PROJECTS["subledger"])
+    c = FakeCai("APPLICATION_RUNNING", "deployed")
+    c.app = None
+    c.deps = [({"id": "m9", "name": "subledger-scorer"}, {"id": "b9"},
+               {"id": "d9", "status": "deployed", "created_at": "2026-12-08"})]
+    c.job = {"id": "j9", "name": "subl-score-breaks", "schedule": "", "paused": False, "environment": {}}
+    c.apps = lambda: []
+    c.active_runs = lambda job: [{"id": "r9", "status": "ENGINE_RUNNING"}]
+    plat.cai_project("stop", c)
+    assert c.calls == [("POST", "/models/m9/builds/b9/deployments/d9:stop"), ("POST", "/jobs/j9/runs/r9:stop")]
+
+
+def test_the_cai_client_uses_the_projects_own_key(plat, tmp_path, monkeypatch):
+    env = tmp_path / ".env"
+    env.write_text("SPEND_CAI_HOST=https://cai.example\nSPEND_CAI_API_KEY=spend-k\nSUBL_CAI_API_KEY=subl-k\n")
+    real = plat.dotenv
+    monkeypatch.setattr(plat, "dotenv", lambda path=None: real(env))
+    seen = []
+    monkeypatch.setattr(plat.requests, "request", lambda m, url, headers=None, **kw: seen.append(headers) or
+                        types.SimpleNamespace(status_code=200, text="x", json=lambda: {
+                            "projects": [{"id": "p", "name": plat.PRJ["cai_project"]}]}))
+    for name, key in (("spend", "spend-k"), ("subledger", "subl-k")):
+        monkeypatch.setattr(plat, "PRJ", plat.PROJECTS[name])
+        plat.Cai()
+        assert seen[-1]["Authorization"] == f"Bearer {key}"
+    env.write_text("SPEND_CAI_HOST=https://cai.example\nSPEND_CAI_API_KEY=spend-k\n")
+    with pytest.raises(SystemExit, match="SUBL_CAI_API_KEY"):
+        plat.Cai()
 
 
 def test_cde_start_unpauses_and_dry_run_acts_on_nothing(plat, monkeypatch):
@@ -261,8 +295,11 @@ def test_restart_is_cai_applications_only(plat, monkeypatch):
 
 
 def test_subledger_restart_touches_nothing_and_says_it_has_no_apps(plat, monkeypatch, capsys):
-    monkeypatch.setattr(plat, "Cai", lambda: pytest.fail("no CAI call for the sub-ledger"))
+    c = FakeCai("APPLICATION_RUNNING", "deployed")
+    c.apps = lambda: []
+    monkeypatch.setattr(plat, "Cai", lambda: c)
     plat.main(["restart", "--only", "cai", "--project", "subledger"])
+    assert c.calls == []
     out = capsys.readouterr().out
     assert plat.ACTIONS == 0
     assert "no apps" in out and "nothing to restart" in out

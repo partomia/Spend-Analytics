@@ -7,15 +7,17 @@ cai/subledger/model/predict.py (cai/subledger/model/cdsw-build.sh) is deployed w
 SUBL_SCORER_LOCAL_RUN_ID / SUBL_SCORER_REGISTRY_VERSION in its environment, so the replica serves that
 champion or fails to start, and ci/model_deploy.py redeploys the last good build when a new one fails.
 
-Idempotent: a deployment already up for the same registered version is left alone (exit 0). Creates the
-model (authentication on) when it is missing. Standard library only.
+Idempotent: a deployment already up for the same registered version is left alone (exit 0), or with
+--refresh restarted so its replicas load the newest as_of (the nightly DAG's subl-deploy-scorer job,
+cai/subledger/jobs/deploy_scorer.py). Creates the model (authentication on) when it is missing.
+Standard library only. In a CAI engine it calls the API with the engine's own key (CDSW_APIV2_KEY).
 
   set -a; source .env; set +a
   python ci/deploy_subl_scorer.py --dry-run     # SUBL_CAI_API_KEY (SUBL_CAI_HOST / SPEND_CAI_HOST)
   python ci/deploy_subl_scorer.py
 
-Exit codes: 0 serving the registered version; 1 the new build failed (the fallback's result printed);
-2 nothing registered.
+Exit codes: 0 serving the registered version; 1 the new build (or the restart) failed, the fallback's
+result printed; 2 nothing registered.
 """
 from __future__ import annotations
 
@@ -67,12 +69,23 @@ def pinned_env(version: dict) -> dict:
     return {"SUBL_SCORER_LOCAL_RUN_ID": version["local_run_id"], "SUBL_SCORER_REGISTRY_VERSION": str(version["number"])}
 
 
+def workbench() -> Workbench:
+    """The caller's key (.env), else, in a CAI engine, the engine's."""
+    if os.environ.get(SUBLEDGER.key_env):
+        return Workbench(host(SUBLEDGER), os.environ[SUBLEDGER.key_env])
+    if os.environ.get("CDSW_APIV2_KEY") and os.environ.get("CDSW_DOMAIN"):
+        return Workbench(f"https://{os.environ['CDSW_DOMAIN']}", os.environ["CDSW_APIV2_KEY"])
+    raise SystemExit(f"set {SUBLEDGER.key_env} (source .env) first")
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--version", type=int, default=None, help="registered version (default: the highest)")
-    args = p.parse_args(argv)
-    wb = Workbench(host(SUBLEDGER), os.environ[SUBLEDGER.key_env])
+    p.add_argument("--refresh", action="store_true",
+                   help="already serving the version: restart it so it loads the newest as_of")
+    args, _ = p.parse_known_args(argv)
+    wb = workbench()
     pid = find_project(wb, SUBLEDGER.name)["id"]
     version = registered(wb, args.version)
     if version is None or not version.get("local_run_id"):
@@ -90,7 +103,11 @@ def main(argv=None) -> int:
         now = model_deploy.environment(up[1]) if up else {}
         if up and all(now.get(k) == v for k, v in env.items()):
             print(f"{m['name']}: already serving version {version['number']} (build {up[0]['id']})")
-            return 0
+            if not args.refresh or args.dry_run:
+                return 0
+            out = model_deploy.restart(wb, pid, model["id"])
+            print(json.dumps({"model": m["name"], "registered_version": version["number"], "restart": True, **out}))
+            return 0 if out["ok"] else 1
     if args.dry_run:
         print(f"would {'create ' + m['name'] + ' and ' if model is None else ''}build {m['file']} "
               f"({BUILD_SCRIPT}) and deploy it ({m['cpu']} vCPU / {m['memory']} GB) with {sorted(env)}")
