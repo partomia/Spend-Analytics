@@ -2261,3 +2261,52 @@ before anything else was changed.
   - subl-deploy-scorer (k243pj0r7fwi9z5l) ended ENGINE_TIMEDOUT after 50 s while its deployment completed
     at 10:21: the job is to submit the build, poll until the deployment is deployed or failed, exit with
     that result, and get a job timeout that covers the build.
+
+### "go schedule"; scorer answers carry the amount difference and a runtime block; one deploy; contract PASS
+
+- **go schedule (approved by Ravi, 16:19 IST):** Airflow Variable SUBL_CAI_ENABLED = "true" (about 10:50
+  UTC). `subledger_pipeline`: unpaused, 16 tasks, next run 2026-12-09T01:00Z. The four CAI tasks (cai_sync,
+  cai_retrain on Sundays, cai_score, cai_deploy) run after dq_check; any error alerts and skips the task, so
+  the CDE result is not affected.
+- **Scorer change (ce0de10):**
+  - every match answer (pair mode, item mode, each candidate and the top level) carries amount_diff,
+    amount_diff_pct and amount_mismatch (|amount_diff| above the matching tolerance), whatever the band,
+    NO_MATCH included;
+  - every answer (errors included) carries `runtime`: model (subledger-match), registry_version (from
+    SUBL_SCORER_REGISTRY_VERSION), model_version (MLflow), local_run_id, numpy, scikit_learn, python;
+  - the contract test now checks both: changed_pair must answer amount_mismatch = true, identical_pair
+    false, and every answer's runtime must name the champion and the runtime's numpy
+    (`ci/runtime_constraints`);
+  - tests: `tests/subledger/test_scorer_answers.py` (3), `test_jobs.py` (the gold and Spark scorers still
+    agree, the served-only fields aside), the contract and deploy tests.
+- **subl-deploy-scorer:** builds with auto-deploy and waits for the deployment to be deployed or failed (25
+  min), then for the last-good fallback (15 min), and exits with that result (rc 1 raises, so the run
+  fails). `--rebuild` (job env SUBL_DEPLOY_REBUILD=1) builds the registered version even when it is already
+  serving (a scorer code change); the nightly cai_deploy is unchanged (`--refresh`: restart when the
+  version serves). Job timeout 45 min (40 min of waiting, under the DAG's 50 min limit; a test holds the
+  three in order). Set on the cluster by a targeted PATCH (runtime, timeout 45, kill_on_timeout), not a
+  `setup_cai` apply: `setup_cai` now sends only the timeout when that is the only change.
+- **Resource-group drift, not reverted:** between 09:42 and 10:48 UTC someone else changed five subl jobs
+  (sync-code, training, register-champion, deploy-scorer, score-breaks) to 4 vCPU / 8 GB in resource group 3
+  ("Second Resource Group", m5.8xlarge, autoscale 4-8); evaluation stays 2 / 24 GB in group 0. The profile
+  still says the old sizes, so a full `setup_cai --profile subledger` apply would revert them: do not run one
+  until the profile is aligned (needs Ravi's decision). Why k243pj0r7fwi9z5l timed out at 50 s with job
+  timeout 0 (no job_errors row) is still unexplained.
+- **Same-day cluster runs:**
+  - subl-sync-code kloxr4airy5erqwg (EXPECTED_GIT_SHA ce0de10): ENGINE_SUCCEEDED 11:06:03-11:06:08 UTC;
+    scorer.py, deploy_subl_scorer.py, model_deploy.py, deploy_scorer.py, test_endpoint.py match git by size.
+  - subl-deploy-scorer ryqe9wzcxs6l7cfo (SUBL_DEPLOY_REBUILD=1): ENGINE_SUCCEEDED 11:07:01-11:09:05 UTC
+    (2 min 4 s; the job now outlives the build). New build 7919f375, deployment d4bc859e **deployed**
+    (v2, local run 151848a3); a817ecca stopped at 11:08:09. The new deployment came up, so **the last-good
+    fallback was not exercised**: its first real test is still to come (unit-tested only).
+  - Live contract test 11:09-11:10 UTC on d4bc859e: **PASS all actions** (exit 0, 6 requests, 44.3 s; items
+    picked in 29.6 s). Latencies: open_break 0.69 s; the 25-break ranking 10.0 s (0.40 s per call);
+    top_pair 0.38 s (L499463b121d19dd89213817, MATCH 0.999383); identical_pair 0.23 s (MATCH 0.999364,
+    amount_mismatch false); changed_pair 0.23 s (NO_MATCH 0.566, amount_diff -310.00, amount_diff_pct
+    -0.1, **amount_mismatch true**); classify_break 1.11 s; explain_balance 2.04 s. Every answer:
+    runtime model subledger-match, registry_version 2, model_version 4, **numpy 1.26.4**, scikit-learn
+    1.9.1, python 3.11.15.
+- **Tomorrow's first check, the 2026-12-09 01:00 UTC run:** the 11 stages and dq_check, then each CAI
+  task: cai_sync; cai_retrain skipped (not Sunday); cai_score wrote model_match and break_triage for as_of
+  2026-12-07 (or a logged skip or failure if CAI stalled, with the CDE result unaffected); cai_deploy
+  (restart of d4bc859e).
