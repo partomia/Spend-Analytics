@@ -114,6 +114,22 @@ def champion() -> dict | None:
             "as_of": params.get("as_of"), "feature_hash": params.get("feature_hash")}
 
 
+def diagnose() -> str:
+    """Why champion() found nothing: what the store holds, and the registry error champion() hides."""
+    root = store()
+    models = root / "models" / config.settings()["registry"]["model_name"]
+    held = sorted(p.name for p in root.iterdir()) if root.is_dir() else "absent"
+    versions = sorted(p.name for p in models.iterdir()) if models.is_dir() else "absent"
+    try:
+        import mlflow
+        n = len(_mlflow().MlflowClient().search_model_versions(
+            f"name='{config.settings()['registry']['model_name']}'"))
+        err = f"{n} versions found, mlflow {mlflow.__version__}"
+    except Exception as e:  # noqa: BLE001 - reported, not raised
+        err = f"{type(e).__name__}: {str(e)[:300]}"
+    return f"store holds {held}; {models.name}: {versions}; registry: {err}"
+
+
 def load_champion():
     """(model, champion dict) or (None, None)."""
     champ = champion()
