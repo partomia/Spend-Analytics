@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Sub-ledger CAI job subl-register-champion (Phase 5b, after subl-model-evaluation): the gated
-champion into the Cloudera AI Registry (subledger/cai_registry.py). subl-model-evaluation --register
-does the same in its own process.
+Sub-ledger CAI job subl-register-champion (Phase 5b, manual): the gated champion into the Cloudera
+AI Registry (subledger/cai_registry.py). The nightly chain registers inside subl-model-evaluation
+(--register, SUBL_EVAL_REGISTER=1 in the project environment); this job does the same alone.
 
 Runs under job_log.run: unbuffered output, faulthandler, a pre-flight that fails fast with a clear
 message, and any traceback printed and recorded in subl_ref.job_errors. Nothing to register (no

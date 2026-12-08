@@ -11,7 +11,7 @@ project (ci/cai_profiles.py): spend (default, rsingh-spend-analytics) or subledg
      environment, never printed).
   3. The profile's jobs (script, vCPU, memory, runtime, runtime add-ons, no arguments); a job
      with a parent runs after it (a CAI job dependency), the others are manual; an existing
-     job is resized to match.
+     job is resized and re-parented to match.
   4. The profile's model (authentication on), built and deployed once; its URL and access key
      become <PREFIX>_URL / _ACCESS_KEY in the project environment, with <PREFIX>_API_KEY (a
      Model API key) when the caller sets it (SPEND_ENDPOINT_* / SUBL_ENDPOINT_*).
@@ -129,12 +129,15 @@ def ensure_jobs(wb: Workbench, project: dict, dry_run: bool, profile: Profile = 
             have_addons = list(have.get("runtime_addon_identifiers") or [])
             extra = [a for a in have_addons if a not in addons and not a.startswith(CAI_DEFAULT_ADDON)]
             resize = {k: have.get(k) for k in size} != size
-            if not resize and set(addons) <= set(have_addons) and not extra:
+            parent = ids.get(job["parent"], "") if job.get("parent") else ""
+            reparent = (have.get("parent_id") or "") != parent
+            if not resize and set(addons) <= set(have_addons) and not extra and not reparent:
                 print(f"job {job['name']}: exists ({have['id']})")
                 continue
             what = ", ".join([*([f"resize to {job['cpu']} vCPU / {job['memory']} GB"] if resize else []),
                               *([f"add-ons {addons}"] if not set(addons) <= set(have_addons) else []),
-                              *([f"remove add-ons {extra}"] if extra else [])])
+                              *([f"remove add-ons {extra}"] if extra else []),
+                              *([f"run after {job['parent']}" if parent else "make manual"] if reparent else [])])
             if dry_run:
                 print(f"job {job['name']}: would {what}")
                 continue
@@ -143,6 +146,8 @@ def ensure_jobs(wb: Workbench, project: dict, dry_run: bool, profile: Profile = 
             body = {**size, "runtime_identifier": have.get("runtime_identifier") or RUNTIME}
             if addons or extra:
                 body["runtime_addon_identifiers"] = [a for a in have_addons if a.startswith(CAI_DEFAULT_ADDON)] + addons
+            if reparent:   # CAI 2.1 ignores parent_job_id in a PATCH; parent_id "" clears the dependency
+                body["parent_id"] = parent
             wb("PATCH", f"/projects/{project['id']}/jobs/{have['id']}", body=body)
             print(f"job {job['name']}: {what} ({have['id']})")
             continue

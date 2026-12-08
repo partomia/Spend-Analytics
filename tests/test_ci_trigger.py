@@ -168,10 +168,14 @@ class FakeWorkbench:
         if path == "/projects/p1/jobs" and method == "GET":
             return {"jobs": self.jobs}
         if path == "/projects/p1/jobs" and method == "POST":
-            self.jobs.append({"name": body["name"], "id": f"j{len(self.jobs)}", **body})
+            # CAI reports a job's parent as parent_id ("" when manual)
+            self.jobs.append({"name": body["name"], "id": f"j{len(self.jobs)}", **body,
+                              "parent_id": body.get("parent_job_id", "")})
             return self.jobs[-1]
         if path.startswith("/projects/p1/jobs/") and method == "PATCH":
-            next(j for j in self.jobs if j["id"] == path.rsplit("/", 1)[1]).update(body)
+            # CAI 2.1 ignores parent_job_id in a PATCH
+            next(j for j in self.jobs if j["id"] == path.rsplit("/", 1)[1]).update(
+                {k: v for k, v in body.items() if k != "parent_job_id"})
             return {}
         if path.startswith("/projects/p1/jobs/") and method == "DELETE":
             self.jobs = [j for j in self.jobs if j["id"] != path.rsplit("/", 1)[1]]
@@ -296,12 +300,13 @@ def test_subledger_profile_chains_its_own_jobs_with_its_own_keys(monkeypatch, ca
     # R44: training heads the chain; the jobs are pandas only, no Spark add-on
     assert "parent_job_id" not in jobs["subl-sync-code"] and "parent_job_id" not in jobs["subl-model-training"]
     assert jobs["subl-model-evaluation"]["parent_job_id"] == ids["subl-model-training"]
-    assert jobs["subl-register-champion"]["parent_job_id"] == ids["subl-model-evaluation"]
+    assert "parent_job_id" not in jobs["subl-register-champion"]      # manual: evaluation registers
     assert not [n for n, b in jobs.items() if b.get("runtime_addon_identifiers")]
     build = next(b for m, p, b in writes if p.endswith("/builds"))
     assert build["file_path"] == "cai/subledger/model/predict.py"
     env = json.loads(next(b for m, p, b in writes if m == "PATCH")["environment"])
     assert env["GIT_BRANCH"] == "feature/subledger" and env["SUBL_ENDPOINT_API_KEY"] == "mkey-secret"
+    assert env["SUBL_EVAL_REGISTER"] == "1"
     assert not [k for k in env if k.startswith("SPEND_")]                     # R37: no Spend key or login
     assert not [p for m, p, b in writes if "applications" in p]               # no application yet
     assert "secret" not in out
@@ -325,6 +330,30 @@ def test_a_resize_keeps_the_runtime_addons(monkeypatch):
     assert wb.calls[-1][2]["runtime_addon_identifiers"] == ["hadoop-cli", SPARK_ADDON]
     n = len(wb.calls)
     fe["runtime_addon_identifiers"] = ["hadoop-cli", SPARK_ADDON]
+    setup_cai.ensure_jobs(wb, project, dry_run=False, profile=p)
+    assert not [c for c in wb.calls[n:] if c[0] == "PATCH"]
+
+
+def test_a_dependency_the_profile_dropped_is_cleared(capsys):
+    """subl-register-champion ran after subl-model-evaluation until the evaluation registered itself."""
+    from ci import cai_profiles, setup_cai
+    p, wb = cai_profiles.SUBLEDGER, FakeWorkbench()
+    project = setup_cai.ensure_project(wb, dry_run=False, profile=p)
+    ids = setup_cai.ensure_jobs(wb, project, dry_run=False, profile=p)
+    reg = next(j for j in wb.jobs if j["name"] == "subl-register-champion")
+    assert reg["parent_id"] == ""
+    reg["parent_id"] = ids["subl-model-evaluation"]
+    n = len(wb.calls)
+    setup_cai.ensure_jobs(wb, project, dry_run=True, profile=p)
+    assert "job subl-register-champion: would make manual" in capsys.readouterr().out
+    assert not [c for c in wb.calls[n:] if c[0] == "PATCH"]
+    setup_cai.ensure_jobs(wb, project, dry_run=False, profile=p)
+    patches = [c for c in wb.calls[n:] if c[0] == "PATCH"]
+    assert [c[1] for c in patches] == [f"/projects/p1/jobs/{reg['id']}"] and patches[0][2]["parent_id"] == ""
+    assert reg["parent_id"] == ""
+    ev = next(j for j in wb.jobs if j["name"] == "subl-model-evaluation")
+    assert ev["parent_id"] == ids["subl-model-training"]          # an unchanged dependency is left alone
+    n = len(wb.calls)
     setup_cai.ensure_jobs(wb, project, dry_run=False, profile=p)
     assert not [c for c in wb.calls[n:] if c[0] == "PATCH"]
 

@@ -5,8 +5,9 @@ The CAI projects ci/setup_cai.py builds, one profile each (docs/SUBLEDGER_SPEC.m
              exactly what setup_cai.py built before profiles (tests/test_ci_trigger.py checks it).
   subledger  rsingh-subledger, cloned from the same repo and kept on feature/subledger
              (GIT_BRANCH): subl-sync-code, then the chain subl-model-training ->
-             subl-model-evaluation -> subl-register-champion (the gated champion into the CAI
-             Registry) through CAI job dependencies, and the model
+             subl-model-evaluation through a CAI job dependency (SUBL_EVAL_REGISTER=1: the
+             evaluation registers the gated champion in the CAI Registry in its own engine),
+             subl-register-champion (manual, the same registration alone), and the model
              subledger-scorer. No application yet (Phase 6). Its own API v2 and Model API
              keys (SUBL_CAI_API_KEY, SUBL_ENDPOINT_API_KEY), so either project rotates alone.
 
@@ -72,7 +73,7 @@ SPEND = Profile(
              ("spend-model-evaluation", "SPEND_CAI_EVALUATE_JOB_ID")),
 )
 
-SUBL_CHAIN = ["subl-model-training", "subl-model-evaluation", "subl-register-champion"]
+SUBL_CHAIN = ["subl-model-training", "subl-model-evaluation"]
 SUBLEDGER = Profile(
     name="rsingh-subledger",
     description="Sub-ledger reconciliation: match model, gate, scorer (github.com/partomia/Spend-Analytics, "
@@ -80,14 +81,15 @@ SUBLEDGER = Profile(
     host_env=("SUBL_CAI_HOST", "SPEND_CAI_HOST"),
     key_env="SUBL_CAI_API_KEY",
     env_from_caller=("SUBL_IMPALA_USER", "SUBL_IMPALA_PASSWORD"),
-    project_env={"HF_HOME": "/home/cdsw/.hf_cache", "GIT_BRANCH": "feature/subledger"},
+    project_env={"HF_HOME": "/home/cdsw/.hf_cache", "GIT_BRANCH": "feature/subledger", "SUBL_EVAL_REGISTER": "1"},
     jobs=[
         {"name": "subl-sync-code", "script": "cai/jobs/sync_code.py", "cpu": 2, "memory": 8},
         {"name": "subl-model-training", "script": "cai/subledger/jobs/train_models.py", "cpu": 2, "memory": 16},
         {"name": "subl-model-evaluation", "script": "cai/subledger/jobs/evaluate_models.py", "cpu": 2, "memory": 24,
          "parent": "subl-model-training"},
+        # manual: the nightly registration runs inside subl-model-evaluation (no second engine)
         {"name": "subl-register-champion", "script": "cai/subledger/jobs/register_champion.py", "cpu": 2,
-         "memory": 8, "parent": "subl-model-evaluation"},
+         "memory": 8},
     ],
     model={"name": "subledger-scorer", "file": "cai/subledger/model/predict.py", "cpu": 2, "memory": 8,
            "description": "Sub-ledger match, classify_break and explain_balance (R29)"},
