@@ -1,0 +1,12 @@
+# rsingh-subledger CAI project (R46): installed by subl-sync-code and the subledger-scorer build, always with
+# -c ci/cai_runtime_constraints.txt, so the runtime's own packages (numpy, pandas, cloudpickle, pyyaml, impyla,
+# requests, mlflow, cml, cmlapi) are kept and only what it lacks is installed. Spend's requirements.txt
+# (torch, sentence-transformers, streamlit) is not the sub-ledger's.
+pandas[pyarrow]>=2.2,<3
+numpy
+scipy
+scikit-learn
+cloudpickle
+pyyaml
+impyla
+requests

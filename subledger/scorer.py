@@ -76,6 +76,8 @@ def load(gold: gold_reader.Gold | None = None, as_of: date | None = None, champi
     if model is None:
         raise RuntimeError(f"no champion in the file store {tracking.store()} ({tracking.diagnose()}): "
                            "run subl-model-evaluation (gate)")
+    from ci.runtime_constraints import check_numpy_major
+    check_numpy_major(champ.get("packages"))
     if champ.get("threshold") is None:
         raise RuntimeError(f"champion v{champ['version']} has no AUTO_MATCH threshold")
     want = os.environ.get("SUBL_SCORER_LOCAL_RUN_ID")

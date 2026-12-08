@@ -745,3 +745,11 @@ only, misses included, and the generator is never tuned to make a model pass.
     the 765 a zero-false Wilson bound of 0.995 needs. The cluster book has ~11x the matches per
     month. If the cluster gate fails at 6 months, the next step is 9 months (3 more backfill
     months), on approval.
+66. **Train and serve under the CAI runtime's packages (R46, Phase 5b).** The v1 champion was
+    pickled under numpy 2.4.6 (the project's `~/.local`, from Spend's requirements.txt) and the
+    scorer's build has the runtime's numpy 1.26.4, so deployment 3385588e failed. The fix is the
+    runtime's own versions everywhere in rsingh-subledger: `ci/cai_runtime_constraints.txt` (the
+    image's pip freeze, `ci/gen_runtime_constraints.py`) constrains subl-sync-code's install of
+    `requirements-subledger.txt` and the model build; sync removes user-site copies of runtime
+    packages first; the champion records its training versions; the scorer refuses a numpy-major
+    mismatch. The champion is retrained under the runtime and registered as v2. Spend unchanged.

@@ -9,15 +9,17 @@ from sklearn.linear_model import LogisticRegression
 from subledger import champion_bundle
 
 
-def _champ(run="run-a"):
+def _champ(run="run-a", packages=None):
+    import numpy
     m = LogisticRegression().fit([[0.0], [1.0], [2.0], [3.0]], [0, 0, 1, 1])
-    return m, {"version": 3, "run_id": run, "threshold": 0.9, "suggest_threshold": 0.5, "feature_hash": "h"}
+    return m, {"version": 3, "run_id": run, "threshold": 0.9, "suggest_threshold": 0.5, "feature_hash": "h",
+               "packages": packages or {"numpy": numpy.__version__, "scikit-learn": "9.9.9"}}
 
 
 def test_export_then_load_gives_the_same_model_and_operating_point(tmp_path):
     model, champ = _champ()
     meta = champion_bundle.export("run-a", tmp_path, champion=(model, champ))
-    assert set(meta["packages"]) == {"scikit-learn", "numpy", "cloudpickle"}
+    assert meta["packages"] == champ["packages"]              # the training engine's, not this engine's (R46)
     got, got_champ = champion_bundle.load(tmp_path)
     assert (got.predict_proba([[1.5]]) == model.predict_proba([[1.5]])).all()
     assert {k: got_champ[k] for k in champ} == champ
@@ -29,6 +31,9 @@ def test_only_the_registered_versions_run_is_exported(tmp_path):
         champion_bundle.export("run-b", tmp_path, champion=_champ("run-a"))
     with pytest.raises(RuntimeError, match="no champion"):
         champion_bundle.export("run-a", tmp_path, champion=(None, None))
+    model, champ = _champ()
+    with pytest.raises(RuntimeError, match="records no training packages"):
+        champion_bundle.export("run-a", tmp_path, champion=(model, {**champ, "packages": None}))
     assert champion_bundle.load(tmp_path) is None
 
 
@@ -45,7 +50,7 @@ def test_the_bundle_folder_is_in_the_build_snapshot():
     assert tracked.strip() == ""
 
 
-def test_the_build_installs_the_versions_the_champion_was_exported_with():
+def test_the_build_installs_the_champions_training_versions():
     script = (champion_bundle.DIR.parent / "cdsw-build.sh").read_text()
-    assert "champion/champion.json" in script and "['packages']" in script and "$PINS" in script
+    assert "champion/champion.json" in script and "$PINS" in script
     assert "set -euo pipefail" in script          # no bundle: the build fails, the last good one serves

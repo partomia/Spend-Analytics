@@ -9,12 +9,20 @@ with cloudpickle (skops is not installed).
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
 from subledger import config
 
 OPERATING_POINT = ("auto_threshold", "suggest_threshold", "noise_gap")
+
+
+def training_packages() -> dict[str, str]:
+    """The training engine's versions of what the model is pickled and served with (R46): the param
+    "packages" of every training run, carried into the champion bundle and checked by the scorer."""
+    from ci.runtime_constraints import installed
+    return installed()
 
 
 def _env() -> None:
@@ -54,6 +62,7 @@ def log_training(params: dict, metrics: dict, model, files: list[Path]) -> str:
     mlflow.set_experiment(config.settings()["tracking"]["experiment"])
     with mlflow.start_run(run_name=f"match-{params.get('as_of')}") as run:
         mlflow.log_params({k: str(v) for k, v in params.items()})
+        mlflow.log_param("packages", json.dumps(training_packages(), sort_keys=True))
         mlflow.log_metrics({k: float(v) for k, v in metrics.items() if v is not None})
         import mlflow.sklearn
         mlflow.sklearn.log_model(model, "model", serialization_format="cloudpickle")   # positional: MLflow 2 and 3
@@ -111,7 +120,8 @@ def champion() -> dict | None:
     auto = _num(meta.get("auto_threshold", meta.get("threshold")))
     return {"version": int(mv.version), "run_id": mv.run_id, "threshold": auto,
             "suggest_threshold": _num(meta.get("suggest_threshold")), "noise_gap": _num(meta.get("noise_gap")),
-            "as_of": params.get("as_of"), "feature_hash": params.get("feature_hash")}
+            "as_of": params.get("as_of"), "feature_hash": params.get("feature_hash"),
+            "packages": json.loads(params["packages"]) if params.get("packages") else None}
 
 
 def diagnose() -> str:
@@ -131,10 +141,13 @@ def diagnose() -> str:
 
 
 def load_champion():
-    """(model, champion dict) or (None, None)."""
+    """(model, champion dict) or (None, None). RuntimeError, before unpickling, when the champion was trained
+    on another numpy major version than this engine's (R46)."""
     champ = champion()
     if champ is None:
         return None, None
+    from ci.runtime_constraints import check_numpy_major
+    check_numpy_major(champ.get("packages"))
     mlflow = _mlflow()
     import mlflow.sklearn
     name = config.settings()["registry"]["model_name"]

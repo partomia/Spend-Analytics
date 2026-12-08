@@ -116,6 +116,19 @@ def record_error(app: str, exc: BaseException, tb: str, gold=None) -> bool:
         return False
 
 
+def runtime_unchanged() -> None:
+    """R46, in a project that sets PIP_CONSTRAINT: a job never runs on changed runtime packages (a shadowing
+    numpy 2 would train a champion the runtime cannot unpickle). RuntimeError naming them."""
+    path = os.environ.get("PIP_CONSTRAINT")
+    if not (on_cai() and path and Path(path).is_file()):
+        return
+    from ci import runtime_constraints
+    problems = runtime_constraints.verify(runtime_constraints.read(Path(path)))
+    if problems:
+        raise RuntimeError(f"R46: runtime packages changed ({'; '.join(problems)}): run subl-sync-code, which "
+                           "removes their user-site copies")
+
+
 def run(app: str, fn, *args, **kwargs):
     """A CAI job's entry point: unbuffered output (python -u), faulthandler (a hard crash dumps every
     thread's stack to stdout), the project log (start), and a top-level handler that prints the
@@ -133,6 +146,7 @@ def run(app: str, fn, *args, **kwargs):
     start(app)
     print(f"{app}: started, python {sys.version.split()[0]}, {memory_line()}", flush=True)
     try:
+        runtime_unchanged()
         out = fn(*args, **kwargs)
     except BaseException as e:
         if isinstance(e, SystemExit) and e.code in (None, 0):

@@ -14,6 +14,11 @@ CAI Job spend-sync-code: the first job GitHub Actions starts through the CAI API
   3. EXPECTED_GIT_SHA (set by the trigger in the run's environment) stops the chain
      if the branch has already moved on; the newer push runs its own chain.
 
+With PIP_CONSTRAINT in the project environment (rsingh-subledger, R46: ci/cai_runtime_constraints.txt) the
+install keeps the runtime's packages: user-site copies of them are uninstalled first, SYNC_REQUIREMENTS
+(requirements-subledger.txt) is installed with -c the constraints (the hash covers both files), and the job
+fails if any runtime package then has another version. Without it (Spend's project) nothing changes.
+
 Jobs > New Job: script cai/jobs/sync_code.py, Python 3.11 runtime, 2 vCPU / 8 GB (pip is
 killed at 2 GB while it installs the torch and CUDA wheels).
 SPEND_SKIP_GIT=1 skips step 1 (a project not cloned from Git).
@@ -57,6 +62,34 @@ def install_requirements(root: Path, pip=None) -> bool:
     return True
 
 
+def install_constrained(root: Path, requirements: str, constraints: str, pip=None, rc=None) -> bool:
+    """R46: user-site copies of runtime packages out, requirements under the constraints, then verified."""
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    from ci import runtime_constraints as rc_  # noqa: PLC0415 - only the constrained project has it
+    rc = rc or rc_
+    reqs, cons = root / requirements, Path(constraints)
+    removed = rc.clean(rc.read(cons))
+    print(f"user-site copies of runtime packages removed: {', '.join(removed) or 'none'}", flush=True)
+    digest = hashlib.sha256(reqs.read_bytes() + cons.read_bytes()).hexdigest()
+    marker = root / "artifacts" / ".requirements.sha256"
+    done = False
+    if removed or not marker.exists() or marker.read_text().strip() != digest:
+        print(f"installing {requirements} under {cons.name} ({digest[:12]})", flush=True)
+        (pip or (lambda: subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "--user",
+                                                "-r", str(reqs), "-c", str(cons)])))()
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text(digest)
+        done = True
+    else:
+        print(f"{requirements} and {cons.name} unchanged ({digest[:12]}): nothing to install")
+    problems = rc.verify(rc.read(cons))
+    if problems:
+        raise RuntimeError(f"R46: runtime packages changed after the install: {'; '.join(problems)}")
+    print("runtime packages unchanged (R46)")
+    return done
+
+
 def main() -> int:
     root = _repo_root()
     branch = os.environ.get("GIT_BRANCH", "main")
@@ -70,7 +103,10 @@ def main() -> int:
         if expected and not sha.startswith(expected):
             print(f"expected commit {expected} but origin/{branch} is {sha[:12]} (a newer push?): stopping the chain")
             return 1
-    install_requirements(root)
+    if os.environ.get("PIP_CONSTRAINT"):
+        install_constrained(root, os.environ.get("SYNC_REQUIREMENTS", "requirements.txt"), os.environ["PIP_CONSTRAINT"])
+    else:
+        install_requirements(root)
     return 0
 
 

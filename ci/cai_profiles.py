@@ -82,7 +82,10 @@ SUBLEDGER = Profile(
     host_env=("SUBL_CAI_HOST", "SPEND_CAI_HOST"),
     key_env="SUBL_CAI_API_KEY",
     env_from_caller=("SUBL_IMPALA_USER", "SUBL_IMPALA_PASSWORD"),
-    project_env={"HF_HOME": "/home/cdsw/.hf_cache", "GIT_BRANCH": "feature/subledger", "SUBL_EVAL_REGISTER": "1"},
+    # R46: every pip in the project runs under the runtime's freeze; subl-sync-code installs the sub-ledger's own list
+    project_env={"HF_HOME": "/home/cdsw/.hf_cache", "GIT_BRANCH": "feature/subledger", "SUBL_EVAL_REGISTER": "1",
+                 "PIP_CONSTRAINT": "/home/cdsw/ci/cai_runtime_constraints.txt",
+                 "SYNC_REQUIREMENTS": "requirements-subledger.txt"},
     jobs=[
         {"name": "subl-sync-code", "script": "cai/jobs/sync_code.py", "cpu": 2, "memory": 8},
         {"name": "subl-model-training", "script": "cai/subledger/jobs/train_models.py", "cpu": 2, "memory": 16},
