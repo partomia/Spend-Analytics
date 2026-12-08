@@ -2,7 +2,7 @@
 Build and deploy a CAI workbench model with a last-good fallback (Phase 5b step 3), shared by the
 deploy scripts (ci/deploy_subl_scorer.py; Spend's ci/deploy_registered_model.py later).
 
-deploy() notes the model's last good build (the newest whose deployment is or was up), builds the new
+deploy() notes the model's last good build (the one serving when it starts), builds the new
 one with auto-deploy and waits for its deployment. If the build or the deployment fails, or does not
 come up within the deadline (that deployment is stopped), the last good build is redeployed with its
 own resources and environment, and the result says so: the model never stays down because a new
@@ -15,7 +15,6 @@ import time
 
 POLL_S, DEADLINE_S = 20, 45 * 60
 UP = "deployed"
-WAS_UP = {"deployed", "stopped"}
 
 
 def environment(dep: dict) -> dict:
@@ -34,15 +33,15 @@ def _deployments(wb, base: str, model_id: str, build_id: str) -> list[dict]:
 
 
 def last_good(wb, base: str, model_id: str) -> tuple[dict, dict] | None:
-    """(build, deployment) of the newest build that serves now, else of the newest that served before
-    (its deployment stopped when a later one replaced it); None for a model never up."""
-    seen = []
+    """(build, deployment) of the newest build that serves now, else None. A stopped deployment is no
+    proof: CAI also reports "stopped" for one stopped while it never came up (no field says it served)."""
     for b in sorted(_builds(wb, base, model_id), key=lambda x: x.get("created_at") or "", reverse=True):
         deps = sorted(_deployments(wb, base, model_id, b["id"]), key=lambda x: x.get("created_at") or "",
                       reverse=True)
-        seen += [(b, dep) for dep in deps if str(dep.get("status", "")).lower() in WAS_UP]
-    up = [x for x in seen if str(x[1].get("status", "")).lower() == UP]
-    return (up or seen or [None])[0]
+        up = [dep for dep in deps if str(dep.get("status", "")).lower() == UP]
+        if up:
+            return b, up[0]
+    return None
 
 
 def serving(wb, base: str, model_id: str) -> tuple[dict, dict] | None:

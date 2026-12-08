@@ -132,13 +132,14 @@ def test_no_good_build_means_no_fallback():
     assert not [c for c in api.calls if c[0] == "POST" and c[1].endswith("/deployments")]
 
 
-def test_the_last_good_build_is_the_one_serving_else_the_newest_that_served():
+def test_the_last_good_build_is_the_one_serving_never_a_stopped_one():
     api = FakeModels()
     b1, _ = api.add_good()
     b2, d2 = api.add_good()
     assert model_deploy.last_good(api, BASE, "m1")[0]["id"] == b2["id"]
-    d2["status"] = "failed"
-    assert model_deploy.last_good(api, BASE, "m1")[0]["id"] == b1["id"]   # b1 stopped when b2 came up
+    # 8 Dec: a deployment stopped while it never came up also reads "stopped"
+    d2["status"] = "stopped"
+    assert model_deploy.last_good(api, BASE, "m1") is None
 
 
 class FakeWorkbench(FakeModels):
