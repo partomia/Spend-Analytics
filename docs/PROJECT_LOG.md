@@ -2310,3 +2310,57 @@ before anything else was changed.
   task: cai_sync; cai_retrain skipped (not Sunday); cai_score wrote model_match and break_triage for as_of
   2026-12-07 (or a logged skip or failure if CAI stalled, with the CDE result unaffected); cai_deploy
   (restart of d4bc859e).
+
+### cai_deploy deploys only a new champion; resource groups in code (R47); fallback test planned
+
+- **cai_deploy conditional (e9c9d8c):** subl-deploy-scorer compares the registered champion with the one
+  the serving deployment names (its environment's SUBL_SCORER_LOCAL_RUN_ID / SUBL_SCORER_REGISTRY_VERSION).
+  The same: it logs "champion unchanged, no deploy" and succeeds, with no build and no restart. A newer
+  version: built and deployed with the last-good fallback. SUBL_DEPLOY_RESTART=1 restarts the serving
+  version, SUBL_DEPLOY_REBUILD=1 rebuilds it. This replaces the nightly restart, which supersedes the
+  "cai_deploy (restart of d4bc859e)" check above. The replica keeps the as_of it loaded at start-up
+  (scorer.load), so **the endpoint answers for as_of 2026-12-06 until the next champion deploy or a
+  SUBL_DEPLOY_RESTART=1 run**; the nightly batch scoring (cai_score) is not affected.
+  - Tests: both paths (unchanged: no write call, the deployment kept; a new version: one build, served),
+    and the job's switches. The only DAG change is the cai_deploy line of the module docstring.
+- **Resource groups (R47, Decision 67):** the default resource group's nodes stall (60 min in
+  ENGINE_SCHEDULING at ~5% quota); Second Resource Group schedules in seconds. Ravi moved the jobs on
+  2026-12-08, deliberately. `ci/cai_profiles.py` now carries each job's size and `resource_group_id`, as
+  on the cluster; `setup_cai` checks a job's group when the profile names one and moves it back if it
+  differs (on create, and in a PATCH with the size).
+
+  | Workload | Size | Resource group |
+  |---|---|---|
+  | subl-sync-code, subl-model-training, subl-score-breaks, subl-deploy-scorer, subl-register-champion | 4 vCPU / 8 GB | 3, Second Resource Group (m5.8xlarge, autoscale 4-8) |
+  | subl-model-evaluation | 2 vCPU / 24 GB | 0, default |
+  | subledger-scorer model and deployment d4bc859e | 2 vCPU / 8 GB | 0, default |
+
+  - `setup_cai --profile subledger --dry-run`: every job "exists", project environment up to date: no
+    changes (exit 0). `--profile spend --dry-run`: identical to before. Spend's jobs stay on the default
+    group; moving them, the evaluation job or the scorer deployment is Ravi's decision.
+  - Not exercised on the cluster: a PATCH carrying resource_group_id (no job needed one).
+- **Tests:** full suite 519 passed, 5 warnings in 540.38 s (exit 0).
+- **Cluster, same day:**
+  - DAG: `deploy_subl_dag.sh` (dry run, then real, exit 0) at 11:30 UTC; repository
+    rsingh-spend-anl-subl-pipeline at e9c9d8c; Airflow parsed it at 11:30:47, its source has the new
+    text, unpaused, 16 tasks, SUBL_CAI_ENABLED "true", next run created after 2026-12-09T01:00Z.
+  - CAI project: subl-sync-code owu76cftptgj8gus (EXPECTED_GIT_SHA e9c9d8c) ENGINE_SUCCEEDED
+    11:31:48-11:31:53; deploy_subl_scorer.py, deploy_scorer.py, cai_profiles.py, setup_cai.py match git
+    by size.
+  - subl-deploy-scorer qhur39gdp1ukma1f (no env, the nightly path): submitted 11:32:12, running
+    11:32:31 (19 s scheduling in Second Resource Group), ENGINE_SUCCEEDED 11:32:35 (4 s). No new build;
+    d4bc859e still deployed with the same environment. The job's log file
+    (subl-deploy-scorer-20261208T113231.log) is listed but the API key cannot download it (404), so the
+    "champion unchanged, no deploy" line itself is read in the CAI UI.
+- **Planned, not run:** a controlled fallback test (a build that fails at import through
+  SUBL_SCORER_FAIL_IMPORT=1; the fallback must bring the last good build back; the endpoint's downtime
+  measured), in `docs/sessions/PHASE5_2_SESSION.md`. Untested so far: the fallback on the cluster.
+- **Tomorrow's first check (after 02:15 UTC), the 2026-12-09 01:00 UTC run:**
+  - the 11 CDE stages succeeded and dq_check passed 30/30;
+  - cai_sync succeeded; cai_retrain skipped (not Sunday);
+  - cai_score wrote model_match and break_triage for as_of 2026-12-07 (row counts, the AUTO / SUGGEST /
+    NO_MATCH split), or a logged skip or failure with the CDE result unaffected;
+  - cai_deploy succeeded in seconds with no new build and d4bc859e unchanged ("champion unchanged, no
+    deploy" in the job's log);
+  - one live match call answers on d4bc859e;
+  - any CAI submit that timed out, and each CAI task's scheduling time.
