@@ -376,6 +376,25 @@ differ in as_of (the windows move a day) and in the training environment, so the
 attributable to either alone; with 855 SUGGEST matches its standard error is about 1.6 pp, so the move
 is within one standard error.
 
+**The R49 retrain (2026-12-09): not done; v2 keeps serving.** After the reproducibility fix was synced
+to the CAI project, `subl-model-training` was submitted twice. CAI ended both runs as ENGINE_TIMEDOUT
+after 32 s and 9 s, with no model written and no Python error recorded (the job timeout is 0, meaning
+none), so there is no v3 and no cluster gate result yet (PROJECT_LOG 2026-12-09). The
+stability check was measured read-only on the laptop against the 2026-12-07 training set and its
+test window (2026-11-03 to 2026-12-07), not on the cluster. All 5 permuted refits passed; min / median /
+max:
+
+| Across the 5 permuted refits | min | median | max |
+|---|---|---|---|
+| AUTO_MATCH threshold | 0.8598 | 0.8832 | 0.8929 |
+| AUTO_MATCH matches | 7,755 | 7,868 | 7,938 |
+| false matches | 13 | 16 | 23 |
+| precision | 0.99703 | 0.99796 | 0.99836 |
+| Wilson LB | 0.99555 | 0.99669 | 0.99720 |
+
+The refits took 459 s together on the laptop (84 to 95 s each). The deterministic notebook fit on
+the same set chose 0.89070 and made 16 false matches out of 7,882.
+
 For reference, on the 10% laptop sample with full history (Phase 5.1, champion version 3 of the local
 registry): AUTO_MATCH 1,999 matches, 1 false, precision 0.9995, Wilson LB 0.9972; SUGGEST 168 matches,
 precision 0.762.

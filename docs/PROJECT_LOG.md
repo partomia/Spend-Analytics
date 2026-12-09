@@ -2653,3 +2653,53 @@ Session file `docs/sessions/PHASE6B_SESSION.md`. No job code changed; no CDE rep
   `test_truth_isolation.py`, `PROJECT_LOG.md` and `SUBLEDGER_MODEL.md` equal a64e717 by size. The notebook
   has not yet been run inside a CAI session; it is built to (the project's environment and the runtime's
   packages).
+
+## 2026-12-09 (cont.): R49, reproducible retraining and a row-order stability gate; the retrain did not run, branch `feature/subledger`
+
+- **Recorded first:** R49 in SUBLEDGER_SPEC.md, Decision 69 in SUBLEDGER_PLAN.md.
+- **Deterministic input (8c0de25):** `Gold.read(..., order=)`; `train_models.train_rows` reads the train
+  window with `ORDER BY pair_id`; `match_model.fit` sorts by `pair_id` again and calls `match_model.train`
+  (the fit on the order given). `evaluate_models.pair_rows` reads the validate / test pairs `ORDER BY
+  pair_id` and the breaks `ORDER BY break_side, item_id`. Unit test `test_fit_is_independent_of_row_order`
+  (250,000 rows, over the classifier's 200,000-row binning sample): `fit` on two orders gives a max
+  absolute prediction difference of 0; the control, `train` on the shuffled order, differs.
+- **Stability check:** `evaluate_models.assess` (the operating point, bands, KPIs and `gate.evaluate`,
+  shared by the model and the refits and by the notebook) and `evaluate_models.stability` (refits on the
+  training rows in `model.stability_seeds` [1-5] permutations of pair_id order, each assessed the same
+  way). `gate.with_stability`: PASS needs the deterministic run and >= `gate.stability_min_passes` (4) of
+  5; not measured is a FAIL. subl_model_run gains `stability_runs`, `stability_passed_runs`,
+  `stability_{auto_threshold,matches,false_matches,precision,wilson_lb}_{min,median,max}`,
+  `stability_duration_s` and `stability_json` (added by ALTER TABLE ADD COLUMNS on the next write).
+- **Time:** measured read-only on the laptop against Impala (as_of 2026-12-07, `stability()` called
+  directly, nothing written): 459 s for the 5 refits (84-95 s each). 5 of 5 passed: AUTO threshold
+  0.8598 / 0.8832 / 0.8929 (min / median / max), matches 7,755 / 7,868 / 7,938, false matches 13 / 16 /
+  23, precision 0.99703 / 0.99796 / 0.99836, Wilson LB 0.99555 / 0.99669 / 0.99720. On CAI (2 vCPU) the
+  time is not measured yet.
+- **Tests:** full suite 578 passed, 5 warnings in 728.46 s (exit 0), after updating
+  `test_impala_writes_add_the_columns_a_table_lacks` to take the table's last two columns from the schema.
+- **Pushed** 8c0de25. **CAI sync:** subl-sync-code rifanqumiraeo5i0 (13:28:44 UTC) ended ENGINE_TIMEDOUT
+  after 3 s of running, with the old files still in the project; resubmitted once as pb8nzlp73mcbwf9y
+  (13:29:32, scheduled 0.2 min, ran 5 s), ENGINE_SUCCEEDED; the seven changed files equal 8c0de25 by size.
+- **Retrain: not done.** subl-model-training u4ux0z57fgurco11 (created 13:30:14, scheduled 0.2 min)
+  ended ENGINE_TIMEDOUT after 32 s of running; resubmitted once as ybx2sd5cb2iq3led (13:31:34, scheduled
+  0.3 min), ENGINE_TIMEDOUT after 9 s. Neither wrote a model folder (only 2026-12-05 and 2026-12-06 exist)
+  or a row in subl_ref.job_errors (no Python exception: the engine was ended from outside); each left a
+  1.5 KB project log (`artifacts/subledger/logs/subl-model-training-20261209T1330*.log`,
+  `...T133153.log`), which the API v2 key cannot download. The job settings are unchanged (timeout 0,
+  4 vCPU / 8 GB, profile 7, last updated 2026-12-08); the last training runs (2026-12-08 07:22 and
+  10:11) succeeded in 1.3 min. Stopped there: subl-model-evaluation was not run, nothing was registered,
+  **v2 (MLflow 4) keeps serving**, and tonight's DAG does not retrain (Wednesday; retraining is Sunday) or
+  redeploy (no champion change). Same family as the unexplained ENGINE_TIMEDOUT of k243pj0r7fwi9z5l
+  (12-08) and kkgbeup6rjbpatah, but here the job did not finish its work.
+- **Untested on the cluster:** 8c0de25 (the training read, `fit`, the stability check and its columns).
+  Needed, first in the next window, and for Ravi to decide after the ENGINE_TIMEDOUT is understood (the
+  run's console log in the CAI UI is the first place to look): subl-model-training, then
+  subl-model-evaluation with SUBL_EVAL_REGISTER=1, once; report its stability_duration_s against the
+  ~10 min budget.
+- **Docs:** SUBLEDGER_MODEL.md: section 4, only 28 of 53,115 rejections name a scored candidate, so almost
+  all negatives are implicit; section 6, the reproducibility fix; section 9, the stability rule and table
+  row; section 10, the retrain not done and the laptop stability band; the row-order item removed from
+  section 11. Notebook: section 6 uses `train_rows` and `match_model.fit`, section 7 `evaluate_models.assess`,
+  and a new cell shows the stability recorded in subl_model_run (none yet). Re-executed on the laptop
+  (4.4 min, exit 0), repeating the earlier run exactly: AUTO 0.89070, 7,882 matches / 16 false, PASS.
+  The hub is unchanged (no v3).
