@@ -14,14 +14,19 @@ Spark SQL locally and in the tests) with no Spark session, so the model runs pan
 The champion is the project's file-store champion (subledger/tracking.py); SUBL_SCORER_LOCAL_RUN_ID (the
 registered version's local_run_id, set on the deployment by ci/deploy_subl_scorer.py) makes a different
 champion an error at start-up, so a build serves the registered version or does not start. The as_of
-is match_scoring_set's latest when the context loads; each table is pinned on first read (restart the
-model to serve a newer run). No answer key here.
+is the latest dq-passed as_of when the context loads (match_scoring_set's latest when no run has passed
+dq); each table is pinned on first read. Freshness (R48) re-reads the latest dq-passed as_of at most every
+endpoint.refresh_ttl_s and switches to it in-process, the model unchanged. No answer key here.
 """
 
 from __future__ import annotations
 
+import copy
+import logging
 import os
-from dataclasses import dataclass
+import threading
+import time
+from dataclasses import dataclass, replace
 from datetime import date
 
 import numpy as np
@@ -33,8 +38,11 @@ from subledger.gold_reader import d, lit
 from subledger.match_model import proposed, suggest_released
 from subledger.recon_names import OPS_PREFIX
 
+logger = logging.getLogger(__name__)
+
 SET = "match_scoring_set"
 SPEND_EVENT = "src_spend_event"
+DQ_BLOCKING = ("critical", "critical-provisional")     # subledger/checks.BLOCKING (pyspark-free here)
 
 
 @dataclass
@@ -85,12 +93,68 @@ def load(gold: gold_reader.Gold | None = None, as_of: date | None = None, champi
         raise RuntimeError(f"champion run {champ.get('run_id')} is not the registered version's run {want}")
     if champ.get("feature_hash") and champ["feature_hash"] != feature_hash():
         raise RuntimeError(f"champion feature_hash {champ['feature_hash']} != code {feature_hash()}")
+    if as_of is None:
+        try:
+            as_of = latest_passed_as_of(gold)
+        except Exception as e:  # noqa: BLE001  no dq tables (a bare test warehouse): the scoring set's latest
+            logger.warning("latest dq-passed as_of not readable (%s): using %s's latest", e, SET)
     as_of = as_of or gold.latest_as_of(SET)
     if as_of is None:
         raise RuntimeError(f"{config.table(SET)} has no rows: run the CDE stage build-training-set")
     sug = champ.get("suggest_threshold")
     return Context(gold, model, float(champ["threshold"]), as_of, champ.get("version"), champ.get("feature_hash"),
                    None if sug is None else float(sug), champ.get("run_id"))
+
+
+def latest_passed_as_of(gold: gold_reader.Gold) -> date | None:
+    """R48: the latest as_of in source_snapshot whose run's latest dq run passed every blocking check."""
+    blocking = ", ".join(lit(s, "STRING") for s in DQ_BLOCKING)
+    r = gold.src("dq_results")
+    v = gold.query(
+        f"SELECT MAX(s.as_of) AS a FROM {gold.src('source_snapshot')} s JOIN ("
+        f"SELECT q.run_id FROM {r} q JOIN (SELECT run_id, MAX(run_ts) AS ts FROM {r} GROUP BY run_id) l "
+        f"ON l.run_id = q.run_id AND l.ts = q.run_ts WHERE q.severity IN ({blocking}) GROUP BY q.run_id "
+        f"HAVING SUM(CASE WHEN q.success THEN 0 ELSE 1 END) = 0) p ON p.run_id = s.run_id")["a"].iloc[0]
+    return None if v is None or pd.isna(v) else pd.Timestamp(v).date()
+
+
+class Freshness:
+    """R48: the served context, switched to the latest dq-passed as_of when it changes. Checked on a request
+    at least ttl_s after the last check; the model stays loaded. A failed check keeps the current context."""
+
+    def __init__(self, ctx: Context, ttl_s: float | None = None, clock=time.monotonic, log=None):
+        self.ctx, self.clock = ctx, clock
+        self.ttl_s = float(config.settings()["endpoint"]["refresh_ttl_s"] if ttl_s is None else ttl_s)
+        self.checked = clock()
+        self.log = log or (lambda msg: print(msg, flush=True))
+        self._lock = threading.Lock()
+
+    def current(self) -> Context:
+        if self.clock() - self.checked >= self.ttl_s and self._lock.acquire(blocking=False):
+            try:
+                if self.clock() - self.checked >= self.ttl_s:
+                    self.refresh()
+            finally:
+                self._lock.release()
+        return self.ctx
+
+    def refresh(self) -> None:
+        self.checked = self.clock()
+        try:
+            gold = copy.copy(self.ctx.gold)
+            gold.pins = {}
+            latest = latest_passed_as_of(gold)
+            if latest is None or latest == self.ctx.as_of:
+                return
+            n = int(gold.query(f"SELECT COUNT(*) AS n FROM {gold.src(SET)} t WHERE t.as_of = {d(latest)}")["n"].iloc[0])
+            if not n:
+                self.log(f"subledger-scorer: as_of refresh kept {self.ctx.as_of}: {config.table(SET)} has no rows "
+                         f"for the dq-passed as_of {latest}")
+                return
+            self.log(f"subledger-scorer: as_of {self.ctx.as_of} -> {latest}")
+            self.ctx = replace(self.ctx, gold=gold, as_of=latest)
+        except Exception as e:  # noqa: BLE001  any failure keeps serving the current as_of
+            self.log(f"subledger-scorer: as_of refresh failed, kept {self.ctx.as_of}: {type(e).__name__}: {e}")
 
 
 def _rows(ctx: Context, kind: str, item_id: str, side: str | None = None) -> pd.DataFrame:
@@ -113,7 +177,8 @@ _VERSIONS: dict | None = None
 
 def runtime(ctx: Context | None) -> dict:
     """What serves the answer: the registered model and its version (SUBL_SCORER_REGISTRY_VERSION, set on the
-    deployment), the champion's file-store version and run, and the engine's numpy, scikit-learn and python."""
+    deployment), the champion's file-store version and run, the as_of answered (R48), and the engine's
+    numpy, scikit-learn and python."""
     global _VERSIONS
     if _VERSIONS is None:
         import platform
@@ -124,7 +189,7 @@ def runtime(ctx: Context | None) -> dict:
     reg = os.environ.get("SUBL_SCORER_REGISTRY_VERSION")
     return {"model": config.settings()["registry"]["model_name"], "registry_version": int(reg) if reg else None,
             "model_version": ctx.version if ctx else None, "local_run_id": ctx.local_run_id if ctx else None,
-            **_VERSIONS}
+            "as_of": str(ctx.as_of) if ctx and ctx.as_of else None, **_VERSIONS}
 
 
 def _match(req: dict, ctx: Context) -> dict:

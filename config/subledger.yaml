@@ -275,6 +275,7 @@ endpoint:
   url: ""                           # SUBL_ENDPOINT_URL (subledger-scorer)
   access_key: ""
   api_key: ""
+  refresh_ttl_s: 600                # R48: the scorer re-reads the latest dq-passed as_of at most this often
 
 # rule triage of open breaks (R26, Decision 47)
 triage:

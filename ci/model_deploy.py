@@ -3,10 +3,10 @@ Build and deploy a CAI workbench model with a last-good fallback (Phase 5b step 
 deploy scripts (ci/deploy_subl_scorer.py; Spend's ci/deploy_registered_model.py later).
 
 deploy() notes the model's last good build (the one serving when it starts), builds the new
-one with auto-deploy and waits for its deployment. If the build or the deployment fails, or does not
-come up within the deadline (that deployment is stopped), the last good build is redeployed with its
-own resources and environment, and the result says so: the model never stays down because a new
-build failed. Standard library only.
+one with auto-deploy and waits for its deployment. If the build or the deployment fails, stays
+"deploying" (no healthy replica) for stall_s, or does not come up within the deadline (that deployment
+is stopped), the last good build is redeployed with its own resources and environment, and the result
+says so: the model never stays down because a new build failed. Standard library only.
 """
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ import time
 
 POLL_S, DEADLINE_S = 20, 45 * 60
 UP = "deployed"
+STALLING = {"deploying"}                     # replicas started, none healthy yet
 
 
 def environment(dep: dict) -> dict:
@@ -51,9 +52,10 @@ def serving(wb, base: str, model_id: str) -> tuple[dict, dict] | None:
 
 
 def wait(fetch, deadline_s: float = DEADLINE_S, poll_s: float = POLL_S, sleep=time.sleep, clock=time.time,
-         log=print, what: str = "deployment") -> tuple[str, dict]:
-    """(final status, last answer) of fetch(): deployed, a failure, stopped, or timedout."""
-    t_end, last, ans = clock() + deadline_s, None, {}
+         log=print, what: str = "deployment", stall_s: float | None = None) -> tuple[str, dict]:
+    """(final status, last answer) of fetch(): deployed, a failure, stopped, timedout, or stalled (with stall_s:
+    "deploying" for stall_s without a healthy replica)."""
+    t_end, last, ans, since = clock() + deadline_s, None, {}, None
     while clock() < t_end:
         ans = fetch()
         status = str(ans.get("status", "")).lower()
@@ -62,6 +64,10 @@ def wait(fetch, deadline_s: float = DEADLINE_S, poll_s: float = POLL_S, sleep=ti
             last = status
         if status == UP or "fail" in status or status in {"stopped", "timedout"}:
             return status, ans
+        since = (since or clock()) if status in STALLING else None
+        if stall_s is not None and since is not None and clock() - since >= stall_s:
+            log(f"  {what}: deploying with no healthy replica for {stall_s / 60:.0f} min")
+            return "stalled", ans
         sleep(poll_s)
     return "timedout", ans
 
@@ -101,9 +107,11 @@ def restart(wb, project_id: str, model_id: str, *, deadline_s=DEADLINE_S, poll_s
 
 
 def deploy(wb, project_id: str, model_id: str, build_body: dict, deploy_cfg: dict, *, deadline_s=DEADLINE_S,
-           fallback_deadline_s=None, poll_s=POLL_S, sleep=time.sleep, clock=time.time, log=print) -> dict:
-    """Build build_body (auto-deployed with deploy_cfg) and wait up to deadline_s; on failure redeploy the last
-    good build and wait up to fallback_deadline_s (default deadline_s).
+           fallback_deadline_s=None, stall_s=None, poll_s=POLL_S, sleep=time.sleep, clock=time.time,
+           log=print) -> dict:
+    """Build build_body (auto-deployed with deploy_cfg) and wait up to deadline_s (a deployment "deploying" for
+    stall_s is a failure); on failure redeploy the last good build and wait up to fallback_deadline_s (default
+    deadline_s).
     {"ok", "status", "build_id", "deployment_id", "fallback": None | {...}}."""
     base = f"/projects/{project_id}/models"
     good = last_good(wb, base, model_id)
@@ -120,14 +128,14 @@ def deploy(wb, project_id: str, model_id: str, build_body: dict, deploy_cfg: dic
         deps = _deployments(wb, base, model_id, build["id"])
         return deps[0] if deps else {"status": f"build {str(b.get('status') or 'waiting').lower()}"}
 
-    status, dep = wait(deployment, deadline_s, poll_s, sleep, clock, log)
+    status, dep = wait(deployment, deadline_s, poll_s, sleep, clock, log, stall_s=stall_s)
     out = {"ok": status == UP, "status": status, "build_id": build["id"], "deployment_id": dep.get("id"),
            "fallback": None}
     if out["ok"]:
         return out
-    if status == "timedout" and dep.get("id"):
+    if status in ("timedout", "stalled") and dep.get("id"):
         wb("POST", f"{base}/{model_id}/builds/{build['id']}/deployments/{dep['id']}:stop", body={})
-        log(f"deployment {dep['id']}: stopped after {deadline_s / 60:.0f} min")
+        log(f"deployment {dep['id']}: stopped ({status})")
     if good is None:
         out["fallback"] = {"status": "none: the model has no earlier good build"}
         log("fallback: none (no earlier good build)")

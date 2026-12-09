@@ -6,7 +6,8 @@ Contract test of subledger-scorer (R29, Phase 5b step 3): every action answers i
   python cai/subledger/model/test_endpoint.py --local                  # in-process: local warehouse + champion
   python cai/subledger/model/test_endpoint.py --remote --print-request # the requests only
 
-Items come from gold as of match_scoring_set's latest as_of (the scorer's):
+Items come from gold as of the latest dq-passed as_of (the scorer's, R48; every answer's runtime.as_of must
+equal it):
   open_break       match: the top-k of an open break with candidates
   top_pair         match: the open pair the live scorer rates highest among the --scan breaks whose pairs
                    look closest (R3-suggested, same reference, smallest amount difference first); its
@@ -127,14 +128,16 @@ def check_band(name: str, resp: dict, champ: dict, tol: float) -> list[str]:
     return bad
 
 
-def check_runtime(name: str, resp: dict, champ: dict | None, numpy: str | None) -> list[str]:
-    """Every answer names what served it: the model, its versions, numpy (the runtime's pin), scikit-learn,
-    python."""
+def check_runtime(name: str, resp: dict, champ: dict | None, numpy: str | None, as_of=None) -> list[str]:
+    """Every answer names what served it: the model, its versions, the as_of answered (R48: the latest
+    dq-passed as_of), numpy (the runtime's pin), scikit-learn, python."""
     rt = resp.get("runtime")
     if not isinstance(rt, dict):
         return [f"{name}: no runtime block"]
-    bad = [f"{name}: runtime without {k}" for k in ("model", "registry_version", "model_version", "numpy",
+    bad = [f"{name}: runtime without {k}" for k in ("model", "registry_version", "model_version", "as_of", "numpy",
                                                     "scikit_learn", "python") if rt.get(k) is None]
+    if as_of is not None and rt.get("as_of") is not None and rt.get("as_of") != str(as_of):
+        bad.append(f"{name}: runtime as_of {rt.get('as_of')} != the latest dq-passed as_of {as_of}")
     if champ and rt.get("model_version") != champ["model_version"]:
         bad.append(f"{name}: runtime model_version {rt.get('model_version')} != champion {champ['model_version']}")
     if numpy and rt.get("numpy") != numpy:
@@ -214,8 +217,10 @@ def main() -> None:
     else:
         os.environ.setdefault("SUBL_DATABASES_PREFIX", "rsingh_spend_anl")
         from subledger import gold_reader
+        from subledger import scorer
         gold = gold_reader.connect()
-        as_of, call = gold.latest_as_of("match_scoring_set"), (None if args.print_request else remote_caller())
+        as_of = scorer.latest_passed_as_of(gold) or gold.latest_as_of("match_scoring_set")
+        call = None if args.print_request else remote_caller()
     pk = picks(gold, as_of, args.scan)
     print(f"as of {as_of}: items picked in {time.time() - t0:.1f}s")
     failed, results = [], {}
@@ -239,7 +244,7 @@ def main() -> None:
         print(f"\n# {name}: {json.dumps(req)}\n  answered in {time.time() - t1:.2f}s")
         print(json.dumps(resp, indent=2, default=str)[:3000])
         failed.extend(check(name, resp))
-        failed.extend(check_runtime(name, resp, champ, numpy))
+        failed.extend(check_runtime(name, resp, champ, numpy, as_of))
         results[name] = resp
         return resp
     if pk["open"].empty:

@@ -760,4 +760,15 @@ only, misses included, and the generator is never tuned to make a model pass.
     (subl-model-evaluation stays 2 / 24 GB on the default group, and so does the subledger-scorer
     deployment). Spend's jobs stay on the default group. The nightly cai_deploy builds and deploys only
     when the registered champion differs from the one serving, else logs "champion unchanged, no
-    deploy"; the replica keeps the as_of it loaded until the next deploy or a SUBL_DEPLOY_RESTART=1 run.
+    deploy"; the replica keeps the as_of it loaded until the next deploy or a SUBL_DEPLOY_RESTART=1 run
+    (superseded by Decision 68).
+68. **The scorer follows the latest dq-passed as_of (R48, Phase 5b).** `scorer.Freshness` wraps the
+    loaded context: on a request at least `endpoint.refresh_ttl_s` (600 s) after its last check, it
+    reads the latest as_of of `subl_ref.source_snapshot` whose run's latest dq run passed every
+    blocking check, and when that differs from the served as_of and `match_scoring_set` has rows for
+    it, re-pins a copy of the gold reader and swaps in a context for it, the champion unchanged. A
+    failure keeps the current context and is logged. `runtime.as_of` names the as_of of every answer;
+    the contract test checks it against the latest dq-passed as_of. The same day: subl-deploy-scorer
+    falls back when the new deployment stays "deploying" for 8 min (`SUBL_DEPLOY_STALL_MIN`), not at the
+    25-min deadline; subl-model-evaluation moves to Second Resource Group at 2 vCPU / 24 GB (Ravi), the
+    subledger-scorer deployment stays on the default group.

@@ -7,7 +7,8 @@ The champion is the one ci/deploy_subl_scorer.py exported into the build (subled
 a build's git snapshot leaves out the gitignored file store), locally the file-store champion; either
 is checked against the registered version (SUBL_SCORER_LOCAL_RUN_ID, set on the deployment). On CAI the context loads
 when the replica starts, so a build that cannot serve (no champion, the wrong one, no gold) fails its
-deployment and ci/model_deploy.py redeploys the last good build. Restart the model to serve a newer run.
+deployment and ci/model_deploy.py redeploys the last good build. The replica then follows the latest
+dq-passed as_of in-process (scorer.Freshness, R48): no restart is needed for a newer run.
 Request / response format: see subledger/scorer.py; cai/subledger/model/test_endpoint.py checks all three
 actions (--local in-process, --remote against the deployment).
 """
@@ -38,13 +39,14 @@ except ImportError:  # outside CAI (local tests)
         return fn
 
 ON_CAI = bool(os.environ.get("CDSW_PROJECT_ID"))
-_CTX = None
+_FRESH = None
 
 
 def context():
-    """Impala on CAI; locally a Spark session on the local warehouse, through the same reader."""
-    global _CTX
-    if _CTX is None:
+    """Impala on CAI; locally a Spark session on the local warehouse, through the same reader. The served
+    context, on the latest dq-passed as_of (R48)."""
+    global _FRESH
+    if _FRESH is None:
         from subledger import gold_reader
         if ON_CAI:
             gold = gold_reader.connect()
@@ -60,10 +62,12 @@ def context():
         if ON_CAI and bundle is None:
             raise RuntimeError(f"no champion in this build ({champion_bundle.DIR}): deploy through the CAI job "
                                "subl-deploy-scorer, which exports it before the build")
-        _CTX = scorer.load(gold, champion=bundle)
-        print(f"subledger-scorer: champion v{_CTX.version} (run {_CTX.local_run_id}), "
-              f"threshold {_CTX.threshold:.6f}, as of {_CTX.as_of}", flush=True)
-    return _CTX
+        ctx = scorer.load(gold, champion=bundle)
+        _FRESH = scorer.Freshness(ctx)
+        print(f"subledger-scorer: champion v{ctx.version} (run {ctx.local_run_id}), "
+              f"threshold {ctx.threshold:.6f}, as of {ctx.as_of}, as_of refresh every {_FRESH.ttl_s:.0f} s",
+              flush=True)
+    return _FRESH.current()
 
 
 if ON_CAI:

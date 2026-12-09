@@ -729,14 +729,39 @@ Phase 5.1 is accepted (verify 40/40, gate PASS).
   now carries each job's size and `resource_group_id`, matching the cluster:
   - subl-sync-code, subl-model-training, subl-score-breaks, subl-deploy-scorer and
     subl-register-champion: 4 vCPU / 8 GB in Second Resource Group (id 3, m5.8xlarge, autoscale 4-8);
-  - subl-model-evaluation: 2 vCPU / 24 GB in the default group (id 0);
+  - subl-model-evaluation: 2 vCPU / 24 GB in the default group (id 0); moved to Second Resource Group
+    at the same size on 2026-12-09, Ravi's go (its nodes have 32 vCPU / 128 GiB);
   - the subledger-scorer model and its deployment: the default group (0), 2 vCPU / 8 GB.
   `setup_cai --profile subledger` checks a job's group only when the profile names one, and moves a job
   back to it. Moving the evaluation job or the scorer deployment is Ravi's decision. Spend's jobs stay
   on the default group; their stalls are logged and moving them is Ravi's decision.
 - The nightly cai_deploy builds only a new champion: when the deployment's environment already names
   the registered version, it logs "champion unchanged, no deploy" and succeeds, without a restart. The
-  replica keeps the as_of it loaded; `SUBL_DEPLOY_RESTART=1` restarts it onto the newest as_of.
+  replica keeps the as_of it loaded; `SUBL_DEPLOY_RESTART=1` restarts it onto the newest as_of
+  (superseded by R48: the replica now follows the as_of itself).
+
+### Ruling R48 (Phase 5b, 2026-12-09). Recorded as Decision 68 in SUBLEDGER_PLAN.md
+
+- **R48 Endpoint data freshness.** On 2026-12-09 the live scorer still answered for as_of 2026-12-06
+  while the night's run had published 2026-12-07: with deploys only on a new champion (R47), a replica
+  served the as_of it loaded at start-up for as long as the champion stayed the same.
+  - The scorer re-reads the latest dq-passed as_of at most every `endpoint.refresh_ttl_s` seconds
+    (default 600; `SUBL_ENDPOINT_REFRESH_TTL_S`), checked on the next request. The latest dq-passed
+    as_of is the latest as_of in `subl_ref.source_snapshot` whose run's latest dq run (in
+    `subl_ref.dq_results`) passed every blocking check (critical and critical-provisional).
+  - It switches to a newer as_of in-process, only when `match_scoring_set` has rows for it: every table
+    is re-pinned to its current snapshot, and the model stays loaded (no restart, no rebuild).
+  - A failed refresh (a query error, or no scoring rows for the new as_of) keeps the current as_of and
+    logs the reason; the next check is one TTL later.
+  - Every answer's runtime block carries the as_of it used (`runtime.as_of`), and the live contract test
+    checks it equals the latest dq-passed as_of.
+  - Unit tests: a switch to a newer as_of, a failed refresh, and the TTL.
+  - `SUBL_DEPLOY_RESTART=1` stays available but is no longer needed for freshness.
+- **Deploy fallback on a stall (2026-12-09).** subl-deploy-scorer treats a new deployment still
+  "deploying" with no healthy replica after 8 minutes as failed: it stops it and redeploys the last good
+  build then, not at NEW_DEADLINE_S (25 min), which stays as the outer limit. The 8 minutes start when the
+  deployment first reads "deploying" (the build does not count); `SUBL_DEPLOY_STALL_MIN` or `--stall-min`
+  changes it. On 2026-12-08 deployment 7558182d stayed "deploying" for 94 min with its replica restarting.
 
 ### Volume notes
 

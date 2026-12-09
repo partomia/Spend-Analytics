@@ -41,8 +41,8 @@ def test_every_band_carries_the_amount_difference(ctx):
 
 def test_every_answer_has_the_runtime_block(ctx):
     want = {"model": config.settings()["registry"]["model_name"], "registry_version": 2, "model_version": 4,
-            "local_run_id": "151848a3", "numpy": np.__version__, "scikit_learn": sklearn.__version__,
-            "python": platform.python_version()}
+            "local_run_id": "151848a3", "as_of": "2026-12-06", "numpy": np.__version__,
+            "scikit_learn": sklearn.__version__, "python": platform.python_version()}
     assert scorer.score(_pair(), ctx)["runtime"] == want
     assert scorer.score({"action": "nope"}, ctx)["runtime"] == want
     assert scorer.score({"action": "match"}, ctx)["runtime"] == want              # missing field: an error

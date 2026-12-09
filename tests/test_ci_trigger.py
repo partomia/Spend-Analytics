@@ -258,9 +258,11 @@ def test_the_subledger_jobs_sit_where_the_cluster_has_them():
     from ci.cai_profiles import SECOND_RESOURCE_GROUP, SUBLEDGER
     at = {j["name"]: (j["cpu"], j["memory"], j["resource_group_id"]) for j in SUBLEDGER.jobs}
     assert at == {"subl-sync-code": (4, 8, SECOND_RESOURCE_GROUP), "subl-model-training": (4, 8, SECOND_RESOURCE_GROUP),
-                  "subl-model-evaluation": (2, 24, 0), "subl-score-breaks": (4, 8, SECOND_RESOURCE_GROUP),
+                  "subl-model-evaluation": (2, 24, SECOND_RESOURCE_GROUP),
+                  "subl-score-breaks": (4, 8, SECOND_RESOURCE_GROUP),
                   "subl-deploy-scorer": (4, 8, SECOND_RESOURCE_GROUP),
                   "subl-register-champion": (4, 8, SECOND_RESOURCE_GROUP)}
+    assert "resource_group_id" not in SUBLEDGER.model                 # the scorer stays on the default group
 
 
 def test_setup_cai_deploys_the_model_then_the_app_once_the_model_key_is_set(monkeypatch, capsys):

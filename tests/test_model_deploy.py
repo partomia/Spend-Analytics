@@ -126,6 +126,42 @@ def test_a_failed_build_redeploys_the_last_good_one(outcome):
     assert any("fallback: redeploying last good build" in x for x in logs)
 
 
+def test_deploying_with_no_healthy_replica_falls_back_at_the_stall_limit():
+    """A replica that keeps restarting leaves the deployment "deploying": after stall_s it is stopped and the
+    last good build redeployed, long before the deadline."""
+    api, logs, c = FakeModels("hang"), [], Clock()
+    old, _ = api.add_good({"V": "1"})
+    out = model_deploy.deploy(api, "p1", "m1", {"file_path": "predict.py"},
+                              {"cpu": 2, "memory": 8, "replicas": 1, "environment": {"V": "2"}},
+                              deadline_s=25 * 60, stall_s=8 * 60, poll_s=20, sleep=c.sleep, clock=c, log=logs.append)
+    assert out["status"] == "stalled" and out["fallback"]["build_id"] == old["id"]
+    assert out["fallback"]["status"] == "deployed"
+    assert 8 * 60 <= c.t < 9 * 60                      # fell back at ~8 min, not at the 25-min deadline
+    assert len([x for x in api.calls if x[1].endswith(":stop")]) == 1
+    assert any("no healthy replica for 8 min" in x for x in logs)
+
+
+def test_the_stall_clock_starts_when_the_deployment_starts_deploying():
+    c, seen = Clock(), iter(["build building"] * 30 + ["deploying"] * 23 + ["deployed"])
+    status, _ = model_deploy.wait(lambda: {"status": next(seen)}, deadline_s=3600, poll_s=20, stall_s=8 * 60,
+                                  sleep=c.sleep, clock=c, log=lambda m: None)
+    assert status == "deployed"                         # 10 min building, 7.7 min deploying: no stall
+    c, seen = Clock(), iter(["deploying", "pending", "deploying"] + ["deploying"] * 30)
+    status, _ = model_deploy.wait(lambda: {"status": next(seen)}, deadline_s=3600, poll_s=20, stall_s=8 * 60,
+                                  sleep=c.sleep, clock=c, log=lambda m: None)
+    assert status == "stalled" and c.t == 8 * 60 + 40   # any other status resets the clock
+
+
+def test_the_stall_limit_is_8_minutes_by_default_and_configurable(monkeypatch):
+    from ci import deploy_subl_scorer as dss
+    monkeypatch.delenv("SUBL_DEPLOY_STALL_MIN", raising=False)
+    assert dss.stall_s() == 8 * 60
+    monkeypatch.setenv("SUBL_DEPLOY_STALL_MIN", "5")
+    assert dss.stall_s() == 5 * 60
+    assert dss.stall_s(3) == 3 * 60                     # --stall-min wins
+    assert dss.stall_s() < dss.NEW_DEADLINE_S
+
+
 def test_no_good_build_means_no_fallback():
     api, logs = FakeModels("deploy_fail"), []
     out = _deploy(api, logs)

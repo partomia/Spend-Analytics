@@ -1,6 +1,7 @@
 """cai/subledger/model/test_endpoint.py: the checks of the live contract test, on canned answers."""
 
 import math
+from datetime import date
 
 from tests.conftest import ROOT, _load
 
@@ -55,9 +56,18 @@ def test_the_invariants_need_auto_for_the_copy_and_a_flag_for_the_changed_amount
 
 
 def test_every_answer_must_name_its_runtime():
-    rt = {"model": "subledger-match", "registry_version": 2, "model_version": 4, "numpy": "1.26.4",
-          "scikit_learn": "1.9.1", "python": "3.11.15"}
-    assert te.check_runtime("x", {"runtime": rt}, CHAMP, "1.26.4") == []
+    rt = {"model": "subledger-match", "registry_version": 2, "model_version": 4, "as_of": "2026-12-07",
+          "numpy": "1.26.4", "scikit_learn": "1.9.1", "python": "3.11.15"}
+    assert te.check_runtime("x", {"runtime": rt}, CHAMP, "1.26.4", date(2026, 12, 7)) == []
     assert te.check_runtime("x", {}, CHAMP, "1.26.4") == ["x: no runtime block"]
     bad = te.check_runtime("x", {"runtime": {**rt, "numpy": "2.4.6", "model_version": 3}}, CHAMP, "1.26.4")
     assert any("numpy 2.4.6" in b for b in bad) and any("model_version 3" in b for b in bad)
+
+
+def test_the_runtime_as_of_must_be_the_latest_dq_passed_one():
+    rt = {"model": "subledger-match", "registry_version": 2, "model_version": 4, "as_of": "2026-12-06",
+          "numpy": "1.26.4", "scikit_learn": "1.9.1", "python": "3.11.15"}
+    bad = te.check_runtime("x", {"runtime": rt}, CHAMP, "1.26.4", date(2026, 12, 7))
+    assert bad == ["x: runtime as_of 2026-12-06 != the latest dq-passed as_of 2026-12-07"]
+    assert te.check_runtime("x", {"runtime": {k: v for k, v in rt.items() if k != "as_of"}}, CHAMP,
+                            "1.26.4") == ["x: runtime without as_of"]

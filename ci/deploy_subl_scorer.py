@@ -43,6 +43,14 @@ BUILD_SCRIPT = "cai/subledger/model/cdsw-build.sh"
 # the job subl-deploy-scorer waits for both inside its own timeout (ci/cai_profiles.py), itself inside the
 # DAG's deploy limit (cde/dags/subledger_dag.py CAI_JOBS); a build and its deployment take ~2 min
 NEW_DEADLINE_S, FALLBACK_DEADLINE_S = 25 * 60, 15 * 60
+# a new deployment "deploying" this long with no healthy replica is a failure: fall back then, not at 25 min
+STALL_MIN = 8
+
+
+def stall_s(arg: float | None = None) -> float:
+    """--stall-min, else SUBL_DEPLOY_STALL_MIN, else STALL_MIN, in seconds."""
+    v = arg if arg is not None else os.environ.get("SUBL_DEPLOY_STALL_MIN") or STALL_MIN
+    return float(v) * 60
 
 
 def _kv(items) -> dict:
@@ -104,6 +112,9 @@ def main(argv=None) -> int:
                    help="already serving the version: restart it so it loads the newest as_of")
     p.add_argument("--rebuild", action="store_true",
                    help="build and deploy even when the version already serves (a scorer code change)")
+    p.add_argument("--stall-min", type=float, default=None,
+                   help=f"fall back when the new deployment is deploying with no healthy replica this long "
+                        f"(default SUBL_DEPLOY_STALL_MIN or {STALL_MIN})")
     args, _ = p.parse_known_args(argv)
     wb = workbench()
     pid = find_project(wb, SUBLEDGER.name)["id"]
@@ -145,7 +156,7 @@ def main(argv=None) -> int:
              "comment": f"{REGISTERED} v{version['number']} (local run {version['local_run_id'][:12]})"}
     cfg = {"cpu": m["cpu"], "memory": m["memory"], "replicas": 1, "environment": env}
     out = model_deploy.deploy(wb, pid, model["id"], build, cfg, deadline_s=NEW_DEADLINE_S,
-                              fallback_deadline_s=FALLBACK_DEADLINE_S)
+                              fallback_deadline_s=FALLBACK_DEADLINE_S, stall_s=stall_s(args.stall_min))
     print(json.dumps({"model": m["name"], "registered_version": version["number"], **out}))
     return 0 if out["ok"] else 1
 

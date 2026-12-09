@@ -7,7 +7,7 @@ Current champion: **subledger-match v2** in the CAI Registry (in-project MLflow 
 151848a3040c, gate as_of 2026-12-06), served by deployment d4bc859e.
 
 The detail behind every section is in [SUBLEDGER_SPEC.md](SUBLEDGER_SPEC.md) (rulings R20, R23, R30,
-R31, R45, R46, R47) and [SUBLEDGER_PLAN.md](SUBLEDGER_PLAN.md) (Decisions 44, 45, 50). Every number
+R31, R45, R46, R47, R48) and [SUBLEDGER_PLAN.md](SUBLEDGER_PLAN.md) (Decisions 44, 45, 50). Every number
 below is from [PROJECT_LOG.md](PROJECT_LOG.md) or the gate output it records. The product overview is
 [SUBLEDGER_README.md](SUBLEDGER_README.md).
 
@@ -329,13 +329,18 @@ Gate on the cluster book, 6-month lookback, both PASS (PROJECT_LOG 2026-12-07 an
 | AUTO_MATCH precision / Wilson LB | 0.99937 / 0.99853 | 0.99936 / 0.99849 |
 | combined rules + AUTO_MATCH precision | 0.999998 | 0.999998 |
 | automation, AUTO_MATCH (share of manual confirmations made first) | 0.0461 | 0.0455 |
-| automation, SUGGEST (one-click share) | 0.0027 | not recorded |
+| automation, SUGGEST (one-click share) | 0.0027 | 0.0031 |
 | SUGGEST matches / precision | 752 / 0.654 | 855 / 0.669 |
 | triage macro F1 | 0.837 | 0.830 |
 | candidate coverage | 0.246 | 0.248 |
-| recall AUTO_MATCH / with SUGGEST | 0.137 / 0.145 | not recorded |
-| noise gap | 0.005 | not recorded |
-| test window / positives | 2026-10-31 to 2026-12-05 / 20,120 | not recorded |
+| recall AUTO_MATCH / with SUGGEST | 0.137 / 0.145 | 0.134 / 0.143 |
+| noise gap | 0.0046 | 0.0047 |
+| test window / positives | 2026-10-31 to 2026-12-05 / 20,120 | 2026-11-02 to 2026-12-06 / 20,096 |
+
+Source: `subl_gold.subl_model_run`, runs `subl-20261205-47675aba` (v1: model_version 3, MLflow run
+60aac1bf) and `subl-20261206-951d0f7a` (v2: model_version 4, MLflow run 151848a3),
+both gate_passed; the one-click share, recall and noise gap from their `kpis_json` (`one_click_share`,
+`model_recall`, `recall_with_suggest`, `noise_gap`).
 
 Only SUGGEST precision moves by more than 1 percentage point between the two (+1.5 pp). The runs
 differ in as_of (the windows move a day) and in the training environment, so the move is not
@@ -397,20 +402,22 @@ serving runtime's numpy 1.26.4. v2 was trained under the runtime's own packages 
 - **Deploy only on a champion change** (R47). `cai_deploy` runs `subl-deploy-scorer`, which compares
   the registered champion with the one the serving deployment names. If they are the same it logs
   "champion unchanged, no deploy" and exits. A new version is built and deployed.
-- **Last-good fallback.** When a new build fails or does not come up within 25 minutes,
-  `ci/model_deploy.py` redeploys the last good build (15 minutes allowed) and the job fails. This
-  path is unit-tested; its first controlled test on the cluster is planned in
+- **Last-good fallback.** When a new build fails, its deployment stays "deploying" with no healthy
+  replica for 8 minutes (`SUBL_DEPLOY_STALL_MIN`), or it does not come up within 25 minutes,
+  `ci/model_deploy.py` stops it, redeploys the last good build (15 minutes allowed) and the job fails.
+  This path is unit-tested; its first controlled test on the cluster is planned in
   `docs/sessions/PHASE5_2_SESSION.md`.
-- **Endpoint data freshness.** The scorer loads its as_of when the replica starts. Without a new
-  champion it keeps answering for that as_of (2026-12-06 for d4bc859e) until the next champion
-  deploy or a `SUBL_DEPLOY_RESTART=1` run, which restarts it onto the newest as_of. The nightly batch
-  scoring is not affected. (Documented in R47 and the 2026-12-08 PROJECT_LOG entry; the spec has no
-  separate ruling for it.)
+- **Endpoint data freshness** (R48). The scorer re-reads the latest dq-passed as_of (the latest
+  `subl_ref.source_snapshot` as_of whose run's latest dq run passed every blocking check) at most every
+  `endpoint.refresh_ttl_s` seconds (600; `SUBL_ENDPOINT_REFRESH_TTL_S`) and switches to it in-process,
+  the model still loaded, once `match_scoring_set` has rows for it. A failed refresh keeps the current
+  as_of and is logged. Every answer's `runtime.as_of` names the as_of it used. No restart or rebuild is
+  needed after a nightly run.
 - **Serving versions in the runtime block.** Every scorer answer, errors included, carries a
-  `runtime` block: model name, registry version, MLflow model version, local run id, and the serving
-  engine's numpy, scikit-learn and python versions. The live contract test
-  (`cai/subledger/model/test_endpoint.py --remote`) checks that it names the champion and the
-  runtime's numpy.
+  `runtime` block: model name, registry version, MLflow model version, local run id, the as_of served,
+  and the serving engine's numpy, scikit-learn and python versions. The live contract test
+  (`cai/subledger/model/test_endpoint.py --remote`) checks that it names the champion, the runtime's
+  numpy and the latest dq-passed as_of.
 - **The constraints file (R46).** The sub-ledger trains and serves under the CAI runtime's own
   packages. `ci/cai_runtime_constraints.txt` is the runtime image's pip freeze (generated by
   `ci/gen_runtime_constraints.py`, never edited by hand). Every pip install in the project uses it,

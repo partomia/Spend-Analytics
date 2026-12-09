@@ -89,15 +89,16 @@ SUBLEDGER = Profile(
     project_env={"HF_HOME": "/home/cdsw/.hf_cache", "GIT_BRANCH": "feature/subledger", "SUBL_EVAL_REGISTER": "1",
                  "PIP_CONSTRAINT": "/home/cdsw/ci/cai_runtime_constraints.txt",
                  "SYNC_REQUIREMENTS": "requirements-subledger.txt"},
-    # R47: Second Resource Group (m5.8xlarge, autoscale 4-8) schedules in seconds where the default group's
-    # nodes stall; subl-model-evaluation stays on the default group (0)
+    # R47: Second Resource Group (m5.8xlarge, 32 vCPU / 128 GiB nodes, autoscale 4-8) schedules in seconds where
+    # the default group's nodes stall; subl-model-evaluation moved there too on 2026-12-09 (Ravi). The
+    # subledger-scorer deployment stays on the default group.
     jobs=[
         {"name": "subl-sync-code", "script": "cai/jobs/sync_code.py", "cpu": 4, "memory": 8,
          "resource_group_id": SECOND_RESOURCE_GROUP},
         {"name": "subl-model-training", "script": "cai/subledger/jobs/train_models.py", "cpu": 4, "memory": 8,
          "resource_group_id": SECOND_RESOURCE_GROUP},
         {"name": "subl-model-evaluation", "script": "cai/subledger/jobs/evaluate_models.py", "cpu": 2, "memory": 24,
-         "resource_group_id": DEFAULT_RESOURCE_GROUP},
+         "resource_group_id": SECOND_RESOURCE_GROUP},
         {"name": "subl-score-breaks", "script": "cai/subledger/jobs/score_breaks.py", "cpu": 4, "memory": 8,
          "resource_group_id": SECOND_RESOURCE_GROUP},
         # timeout (minutes) covers ci/deploy_subl_scorer.py's waits, inside the DAG's 50-minute deploy limit
