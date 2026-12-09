@@ -2424,3 +2424,43 @@ before anything else was changed.
 - **Pending (Ravi's go):** find why c5a16880 failed (the replica's log in the CAI UI, or a one-off CAI
   job running predict.py's start-up under the runtime), then one more SUBL_DEPLOY_REBUILD=1 deploy
   (about 3 min of downtime if it fails again) and the live contract test.
+
+## 2026-12-09 (cont.): R48 amended (start-up without Impala) and live; contract test PASS, branch `feature/subledger`
+
+- **Replica log of c5a16880:** not checked (the API key cannot read it; not read in the CAI UI either).
+- **Design change (Ravi), spec R48 amendment, Decision 68:**
+  - `scorer.serve`: the replica loads the champion and serves the as_of its bundle records
+    (`serving_as_of`, which subl-deploy-scorer reads before the build, bounded at 60 s), else the gate as_of.
+    No Impala call at start-up.
+  - `Freshness`: a background thread refreshes once after start-up, then every 600 s, each time on its own
+    Impala connection; the connect and each query are bounded at 20 s (`endpoint.connect_timeout_s`,
+    `endpoint.query_timeout_s`). impyla's HTTP transport connects lazily, so for an unreachable host the
+    first query's bound is the one that fires (checked: logged at 7.9 s with a 5 s bound). A failure keeps
+    the as_of and goes to stdout and stderr.
+  - `predict.py`: a start-up error goes to stdout and stderr, then to job_errors (bounded at 20 s).
+  - Laptop check on live Impala: serving after 2.8 s on the local champion's as_of, switched to 2026-12-07 in
+    the background at 16 s; with an unroutable host, serving after 0.1 s.
+- **Tests:** unreachable Impala serves within 5 s, the background switch, the query and connect timeouts,
+  stderr logging, the loop's TTL, the bundle's serving_as_of. Full suite 538 passed, 5 warnings in 634.98 s
+  (exit 0). Commit 9d4e3ff.
+- **Cluster:**
+  - CDE repository rsingh-spend-anl-subl-pipeline synced at 06:01 UTC, signature 9d4e3ff.
+  - subl-sync-code 5xs1lwmrw19y6uc9 (EXPECTED_GIT_SHA 9d4e3ff) ENGINE_SUCCEEDED 06:01:38-06:01:57; the 5
+    changed files match git by size.
+  - **subl-deploy-scorer 5z8byqefrq7hegsy (SUBL_DEPLOY_REBUILD=1): ENGINE_SUCCEEDED**, 06:02:16-06:05:14
+    (3.1 min, scheduled 0.3 min). Build a5a8312e, deployment **cd2b07d8 deployed** (v2, created 06:02:52);
+    0f5d94d6 stopped at 06:04:29. The gap was at most about 45 s (not probed). No job_errors since 06:00.
+  - One match call: runtime.as_of 2026-12-07, registry_version 2, numpy 1.26.4.
+  - **Live contract test** (`test_endpoint.py --remote`): **PASS all actions (6 requests, 57.9 s)**, exit 0,
+    runtime.as_of 2026-12-07 (the latest dq-passed as_of).
+- **cai_score's ENGINE_TIMEDOUT (kkgbeup6rjbpatah, 38 s, all output written): still unexplained.** Its job
+  settings match the other subl jobs: timeout "0" (minutes; no limit) and kill_on_timeout true for all of
+  them; subl-deploy-scorer alone has timeout 45 (minutes). Sizes and resource profile differ only for
+  evaluation (2 vCPU / 24 GB, profile 0, against 4 / 8, profile 7). The run's own record differs:
+  exit_code -1 with an empty Kubernetes reason, where the successful runs show 0 / "Completed". Nothing
+  changed.
+- **PHASE5_2_SESSION.md:** fallback on the "failed" path proven live today (3.3 min of downtime); the
+  "stuck deploying" path (the 8-minute stall rule) is still to test.
+- Tonight's run (2026-12-10 01:00 UTC) is the first nightly on R48: cai_deploy should log "champion
+  unchanged, no deploy", and cd2b07d8 should switch to as_of 2026-12-08 in the background within 10 min
+  of the run's dq passing.
