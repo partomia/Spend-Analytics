@@ -2579,3 +2579,72 @@ before anything else was changed.
   - Health page, "App container memory" (cgroup v2), after every page was visited: in use 517 MB,
     **peak 518 MB**, limit 7,565 MB (the cgroup limit of the 8 GB application); the Streamlit process
     293 MB RSS (peak 293 MB). Peak = 7% of the limit.
+
+## 2026-12-09 (cont.): Phase 6b, the knowledge hub and the ML demo notebook in the repo, branch `feature/subledger`
+
+Session file `docs/sessions/PHASE6B_SESSION.md`. No job code changed; no CDE repository sync.
+
+- **Step 1, knowledge hub** (`docs/hub/index.html`, Ravi's file `Spend_Analytics_Subledger_Hub.html`
+  renamed with `git mv`; commit 2ffb476). Targeted text replacements only, each count asserted; the
+  scripts, styles and embedded images are byte-for-byte unchanged (script-block hashes equal before and
+  after). Changes:
+
+  | Where | Old | New | Source |
+  |---|---|---|---|
+  | "Numbers and decisions", Coverage row | 0.248 / share of residual breaks auto-matched | 0.248 / share of the test window's true pairs that are among the candidates at all: the ceiling on recall | SUBLEDGER_MODEL.md section 2 (coverage 0.246 v1, 0.248 v2) |
+  | test count, 8 visible places | 561 | 574 | this log, 2026-12-09 cockpit 4 vCPU entry: "full suite 574 passed, 5 warnings in 735.57 s" |
+  | suite runtime, 2 places | 684 s | 736 s | the same line |
+  | Phase 6 status | step 1 done, CAI app in progress | steps 1-2 done, live on CAI (9 Dec) | this log, 2026-12-09 Phase 6 steps 1b and 2, and the restart entry |
+  | Phase 6 caveat (sources panel) | step 2 described as in progress | "Phase 6 step 2 (the cockpit as a CAI application) went live later on 9 Dec." | the same entries |
+
+  Left as they were: "561 tests at Phase 6" twice inside a script block (scripts stay byte-for-byte), the
+  historical "final 561-pass run", and the sources line naming commit 8c89c82. Headless Chrome: loaded in
+  5.1 s, 0 console errors, 0 exceptions, 0 warnings, 31 views; external requests only to Google Fonts.
+  `docs/hub/README.md` added from the session template.
+- **Step 2, `notebooks/subledger_ml_demo.ipynb`**, sections 0-10 as the session file lists, each a
+  what / why / how cell, code calling the production modules (`app/subledger/queries.py` and
+  `scorer_client.py`, `subledger.gold_reader`, `match_model`, `feature_names`, `gate`, the CAI jobs'
+  `train_models.counts` / `split` and `evaluate_models.scored_sets` / `triaged`), and its outputs.
+  Read-only, every query filtered by the as_of; nothing is written (the jobs' `run()` is not called).
+  - **Executed** with `jupyter nbconvert --to notebook --execute --inplace` against live Impala and the
+    live `subledger-scorer`, 12:05-12:09 UTC: exit 0, **252 s** wall (the notebook's own timer 247 s);
+    section 7 alone about 180 s (the answer-key read, scoring 840k pairs, 219 thresholds). Committed with
+    its outputs.
+  - **Kernel:** a venv built outside the repo (`~/.venvs/subledger-cai`) from `requirements-subledger.txt`
+    under `ci/cai_runtime_constraints.txt`, so section 0's check passes against the champion's `train_*`
+    columns: numpy 1.26.4, pandas 2.2.3, scikit-learn 1.9.1, scipy 1.17.1, cloudpickle 3.1.0, Python 3.11
+    (3.11.16 here, 3.11.15 on CAI; compared on major.minor). `evaluate_models` imports `cai_registry`,
+    which imports mlflow: mlflow-skinny 3.18.0 copied in with `--no-deps` (the constraints do not pin
+    mlflow, and pip's resolver backtracked for over 15 minutes), plus typing_extensions 4.16.0 for
+    pydantic. Neither changes a training library.
+  - **Results, as_of 2026-12-07** (the latest dq-passed as_of): dq 23 critical + 1 warning pass, 6
+    reports; 110,563 of 110,563 journals balance; 103 of 103 branches net to zero. Ledger lines closed by
+    rules 96.94% (96,991 of 100,050). R3 flagged 198 of 117,365 candidate pairs. 25,778 open breaks,
+    23,510 with candidates. Labels: 894,662 implicit negatives; of the team's 53,115 rejections only 28
+    name a pair among the top-5 candidates. Notebook model (fitted on this as_of's train window, 600,818
+    pairs): AUTO_MATCH 0.89070, SUGGEST 0.60093, noise gap 0.00441; gate PASS on 2026-11-03 to 2026-12-07,
+    7,882 AUTO_MATCH matches, 16 false, precision 0.998, Wilson LB 0.997, coverage 0.249. Scorer: match
+    (MATCH_WITH_EXCEPTION, score 0.998) and classify_break (MATCH) for a 3-day card break,
+    explain_balance (ties) for an account, runtime registry version 2 / MLflow version 4.
+  - **Truth isolation:** `tests/subledger/test_truth_isolation.py` now scans `notebooks/*.ipynb` cell by
+    cell. Only code cells under a heading containing "evaluation only" may name an answer key or import,
+    directly or through repo modules, a module that reads one. A planted notebook proves it catches a
+    name, a direct import and an indirect one, and that a sub-heading does not end the section. The demo
+    has exactly one such section (7), and that section reads the answer key, so the scan is not vacuous.
+  - `requirements-dev.txt`: nbconvert, ipykernel, matplotlib (the CAI runtime already ships them; no CAI
+    or CDE requirements file changed).
+- **Finding: a retrain is not reproducible.** `HistGradientBoostingClassifier` bins each feature from a
+  200,000-row sample drawn by row position, and `train_models` reads the train window from Impala with no
+  ORDER BY. Two notebook runs on the same 600,818 rows chose AUTO_MATCH 0.87669 and 0.87330 and made 12
+  and 31 false test matches; the first passed the gate, the second failed it (Wilson LB 0.994 < 0.995).
+  Direct check: two fits on the same order give identical scores; a shuffled copy gives different bin
+  thresholds and moves 33,426 pairs' scores by more than 0.01 (up to 0.78). The notebook now sorts by
+  `pair_id` before `match_model.train` and repeats exactly (two runs: 0.89070 both, PASS both).
+  SUBLEDGER_MODEL.md section 6's claim "the same training rows always give the same model" is corrected
+  and the issue is added to its limitations. **Not fixed in production:** sorting in `match_model.train` or
+  `train_models` changes the training job and needs its own cluster run (subl-model-training, then
+  subl-model-evaluation); for Ravi to decide. The served champion (v2 / MLflow 4) is unaffected.
+- **Step 3, links:** `docs/SUBLEDGER_README.md` "Learning and demo material" (the hub, the notebook, the
+  cockpit, the talk track: ask Ravi); root `README.md` Products, one line to the hub;
+  `docs/SUBLEDGER_MODEL.md` notebook links under section 6 (Algorithm) and section 8 (Thresholds).
+- **Tests:** full suite 576 passed, 5 warnings in 777.67 s (exit 0; the two new notebook tests included).

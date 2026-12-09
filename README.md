@@ -25,6 +25,7 @@ Two products share this repo and the same synthetic banking data:
 - **Sub-ledger**: a deposit and card sub-ledger with settlement reconciliation and an ML match model,
   built on Spend's silver data in its own `subl_*` databases. See
   [docs/SUBLEDGER_README.md](docs/SUBLEDGER_README.md).
+- **Knowledge hub**: both products explained end to end in one page, [docs/hub/index.html](docs/hub/index.html).
 
 ## Architecture
 

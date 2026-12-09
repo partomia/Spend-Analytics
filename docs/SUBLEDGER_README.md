@@ -258,6 +258,20 @@ CAI project is set up with `ci/setup_cai.py --profile subledger`.
 .venv/bin/python scripts/run_subl_local.py verify --smoke --as-of 2026-09-25 --prefix-as-of 2026-06-29   # 10% customer sample
 ```
 
+## Learning and demo material
+
+- [hub/index.html](hub/index.html): the knowledge hub, one self-contained page (open it in a browser, no
+  server) that explains the repo end to end, layer by layer, with an interview track. For learning and
+  interview prep; how it is kept current is in [hub/README.md](hub/README.md).
+- [../notebooks/subledger_ml_demo.ipynb](../notebooks/subledger_ml_demo.ipynb): the ML walkthrough for
+  data-science audiences, committed with its outputs. It calls the production modules against live Impala
+  (read-only, every query filtered by the as_of) and runs in about 4.5 minutes, in a CAI session of
+  `rsingh-subledger` or locally with the champion's library versions (`-c ci/cai_runtime_constraints.txt`).
+  Only its section 7, marked "evaluation only", reads the answer key; `tests/subledger/test_truth_isolation.py`
+  checks that.
+- The reconciliation cockpit (section above): the live demo.
+- The talk track is kept outside the repo; ask Ravi for the link.
+
 ## Documents
 
 - [SUBLEDGER_SPEC.md](SUBLEDGER_SPEC.md): the specification and every ruling (R1-R47), the source of truth.

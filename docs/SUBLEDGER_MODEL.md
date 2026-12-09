@@ -208,12 +208,17 @@ before training and never adjusted by data (section 7).
 
 **What is chosen from data after training:** the two decision thresholds (section 8).
 
-The fit is deterministic: `random_state=0` and no early stopping, so the same training rows always
-give the same model.
+The fit is deterministic for a fixed row order: `random_state=0` and no early stopping. It is not
+independent of the order, though (section 11): the feature bins are computed from a 200,000-row sample
+drawn by row position, and the training job reads its rows from Impala in no fixed order.
 
 **From scores to matches** (`match_model.decide`). Scores alone can match one item twice. Day by day,
 the pairs at or above a threshold are taken in score order, best first, and a pair is kept only if
 its break, its ledger item and its settlement line are all still free. The result is one-to-one.
+
+The fit with live outputs (the time split, the effective hyperparameters read from the fitted object,
+permutation importance): [notebooks/subledger_ml_demo.ipynb](../notebooks/subledger_ml_demo.ipynb),
+section 6.
 
 ## 7. Hyperparameters
 
@@ -289,6 +294,10 @@ the generator writes it. A real deployment would replace it like this (a design,
   random sample of the team's confirmations and rejections, and the measured error rate is the gap;
 - set the AUTO_MATCH label target to 0.995 minus that audited gap, with the Wilson bound computed on
   the audited sample, and repeat the audit when the team, the files or the model change.
+
+The operating point with live outputs (the precision-recall curve, both thresholds, the noise gap, the
+Wilson bound and the gate table, computed through `evaluate_models`' code path):
+[notebooks/subledger_ml_demo.ipynb](../notebooks/subledger_ml_demo.ipynb), section 7.
 
 ## 9. The gate (R31) and registration
 
@@ -383,6 +392,13 @@ serving runtime's numpy 1.26.4. v2 was trained under the runtime's own packages 
   the 0.85 target; v1's per-label F1: MATCH 0.729, WRITE_OFF 0.826, CLAIM 0.815. R26 makes a triage
   classifier trained on the team's record due; it is in Phase 5.2's scope.
 - **Hyperparameters are untuned** (section 7).
+- **A retrain is not reproducible yet.** `HistGradientBoostingClassifier` bins each feature from a
+  200,000-row sample drawn by row position, and `train_models` reads the train window from Impala with
+  no ORDER BY. On the 2026-12-07 training set (600,818 rows), two fits on the same rows in different
+  orders gave different bins, and 33,426 pairs' scores moved by more than 0.01 (up to 0.78). Two
+  notebook runs on that set chose AUTO_MATCH thresholds of 0.877 and 0.873 and made 12 and 31 false test
+  matches: the first passed the gate, the second failed it on the Wilson bound (0.994). The fix, sorting
+  the rows by `pair_id` before the fit, is a change to the training job and needs its own cluster run.
 - **The answer key exists only because the data is synthetic.** Threshold choice and the gate read
   `break_truth`. Every KPI above is measured against a generator's truth, and the generator also
   decides how hard the breaks are; real data would bring break patterns it does not model. A real
