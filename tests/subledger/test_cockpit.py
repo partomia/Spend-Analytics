@@ -26,8 +26,18 @@ COCKPIT = str(Path(__file__).resolve().parents[2] / "app" / "subledger" / "cockp
 A = date(2026, 12, 7)
 P = A - timedelta(days=1)
 R7, R6 = "subl-20261207-test", "subl-20261206-test"
-SPEND_EVENT_DDL = ("event_id string, source string, account_id string, txn_ts timestamp, txn_date date, "
-                   "amount double, channel string, merchant_text string, mcc int, payee_vpa string")
+DDL = {
+    "src_spend_event": "event_id string, source string, account_id string, txn_ts timestamp, txn_date date, "
+                       "amount double, channel string, merchant_text string, mcc int, payee_vpa string, "
+                       "event_city_code string, event_city string, event_state string, event_city_tier int",
+    "src_pincode_geo": "pincode string, city string, state string, city_tier int, lat double, lon double, "
+                       "city_code string",
+    "src_atm_location": "atm_id string, pincode string, city string, state string, city_tier int",
+    "src_atm_txn": "txn_id string, card_hash string, atm_id string, txn_ts timestamp, amount double, "
+                   "batch_as_of date",
+}
+PAGES = ("Overview", "Break queue", "Break detail", "Trial balance", "Account explainer", "Geography",
+         "Data sources and lineage", "Model and data health")
 KEYWORDS = {"WHERE", "JOIN", "LEFT", "GROUP", "ORDER", "LIMIT", "ON", "UNION", "INNER"}
 
 
@@ -36,9 +46,10 @@ def ts(day: date, hour: int = 2) -> datetime:
 
 
 def frame(spark, name: str, rows: list[dict]):
-    if name == "src_spend_event":
-        cols, ddl = [c.split()[0] for c in SPEND_EVENT_DDL.split(", ")], SPEND_EVENT_DDL
-        types = dict(c.split() for c in SPEND_EVENT_DDL.split(", "))
+    if name in DDL:
+        ddl = DDL[name]
+        cols = [c.split()[0] for c in ddl.split(", ")]
+        types = dict(c.split() for c in ddl.split(", "))
     else:
         spec = schema.TABLES[name]
         cols = [c for c, _ in spec]
@@ -66,8 +77,8 @@ def jl(jid, posting, gl, dr, cr, kind="spend_event", source="E1", account="CA1",
             "dr_amount": dr, "cr_amount": cr, "ext_ref": f"REF-{jid}", "channel": "CARD", "run_id": R7}
 
 
-def tb(day, gl, branch, product, closing, dr, cr):
-    return {"balance_date": day, "gl_code": gl, "branch_code": branch, "product": product,
+def tb(day, gl, branch, product, closing, dr, cr, sub_key=None):
+    return {"balance_date": day, "gl_code": gl, "gl_sub_key": sub_key, "branch_code": branch, "product": product,
             "opening_balance": closing - dr + cr, "dr_total": dr, "cr_total": cr, "closing_balance": closing,
             "n_lines": 1, "run_id": R7}
 
@@ -85,8 +96,12 @@ def build_frames(spark) -> dict:
         "gl_chart": [{"gl_code": g, "gl_name": n, "gl_type": t, "net_zero_daily": False}
                      for g, n, t in (("1100", "Settlement account with RBI", "ASSET"), ("2300", "UPI clearing", "LIABILITY"),
                                      ("2320", "Card network clearing", "LIABILITY"), ("2900", "Suspense", "LIABILITY"))],
-        "source_snapshot": [{"run_id": R7, "as_of": A, "source_table": "spend_event", "pinned_at": ts(A + timedelta(2))},
-                            {"run_id": R6, "as_of": P, "source_table": "spend_event", "pinned_at": ts(P + timedelta(2))}],
+        "source_snapshot": [{"run_id": R7, "as_of": A, "source_table": "src_spend_event", "snapshot_id": 111,
+                             "snapshot_ts": ts(A + timedelta(1), 21), "row_count": 3, "pinned_at": ts(A + timedelta(2))},
+                            {"run_id": R7, "as_of": A, "source_table": "src_atm_txn", "snapshot_id": 222,
+                             "snapshot_ts": ts(A + timedelta(1), 21), "row_count": 1, "pinned_at": ts(A + timedelta(2))},
+                            {"run_id": R6, "as_of": P, "source_table": "src_spend_event", "snapshot_id": 100,
+                             "snapshot_ts": ts(P + timedelta(1), 21), "row_count": 2, "pinned_at": ts(P + timedelta(2))}],
         # an earlier dq run of R7 failed; the header shows the latest, which passed
         "dq_results": dq_rows(A, R7, ts(A + timedelta(2), 1), fail=True) + dq_rows(A, R7, ts(A + timedelta(2), 3))
                       + dq_rows(P, R6, ts(P + timedelta(2), 3)),
@@ -97,6 +112,7 @@ def build_frames(spark) -> dict:
             bq("L-S4", "LEDGER", "SUSPENSE", "2320", 800.0, A - timedelta(40), bucket="31-90", journal="J4",
                suspense_amount=800.0, transferred_on=A - timedelta(35)),
             bq("L-P5", "LEDGER", "PENDING", "2300", 90.0, A, journal="J5"),
+            bq("L-B6", "LEDGER", "BREAK", "2330", 2000.0, A - timedelta(5), bucket="4-7", journal="J6"),
             bq("L-B1", "LEDGER", "BREAK", "2320", 1500.0, A - timedelta(10), as_of=P, bucket="8-30", journal="J1"),
         ],
         "model_match": [
@@ -143,13 +159,16 @@ def build_frames(spark) -> dict:
             for i, (sid, amt) in enumerate((("S2", 250.0), ("S10", 100.0), ("S11", 200.0), ("S20", 300.0),
                                              ("S-C1", 1500.0)))],
         "journal_line": [jl("J1", A - timedelta(10), "2320", 1500.0, 0.0),
-                         jl("J3", A, "2300", 12000.0, 0.0, kind="generated_leg", source="G1"),
+                         jl("J3", A, "2300", 12000.0, 0.0, kind="generated_leg", source="G1", branch="MUM01"),
+                         jl("J6", A - timedelta(5), "2330", 2000.0, 0.0, source="E2"),
                          jl("J30", A, "2320", 0.0, 1000.0, kind="generated_leg", source="G1"),
                          jl("J31", A, "1100", 1000.0, 0.0, kind="settlement_batch", source="BATCH1")],
         "trial_balance_daily": [tb(A, "1100", "B1", "SAVINGS", 1000.0, 1000.0, 0.0),
                                 tb(A, "2320", "B1", "SAVINGS", -1000.0, 0.0, 1000.0),
                                 tb(A, "1100", "B2", "CURRENT", 500.0, 500.0, 0.0),
-                                tb(A, "2300", "B2", "CURRENT", -500.0, 0.0, 500.0)],
+                                tb(A, "2300", "B2", "CURRENT", -500.0, 0.0, 500.0),
+                                tb(A, "1300", "B1", "ATM", 5000.0, 5000.0, 0.0, sub_key="ATM1"),
+                                tb(A, "2330", "B1", "ATM", -5000.0, 0.0, 5000.0)],
         "account_balance_daily": [{"account_id": "CA1", "balance_date": A, "product": "SAVINGS", "branch_code": "B1",
                                    "gl_code": "2100", "opening_balance": 5000.0, "dr_total": 1500.0, "cr_total": 0.0,
                                    "closing_balance": 3500.0, "n_lines": 1, "run_id": R7}],
@@ -160,7 +179,19 @@ def build_frames(spark) -> dict:
                            "txn_ts": ts(A), "amount": 1000.0, "branch_code": "B1", "clearing_gl": "2320",
                            "run_id": R7}],
         "src_spend_event": [{"event_id": "E1", "source": "card", "account_id": "CA1", "txn_ts": ts(A - timedelta(10)),
-                             "txn_date": A - timedelta(10), "amount": 1500.0, "channel": "CARD"}],
+                             "txn_date": A - timedelta(10), "amount": 1500.0, "channel": "CARD",
+                             "event_city_code": "DEL", "event_city": "Delhi", "event_state": "Delhi"},
+                            {"event_id": "E2", "source": "atm", "account_id": "CA1", "txn_ts": ts(A - timedelta(5)),
+                             "txn_date": A - timedelta(5), "amount": 2000.0, "channel": "ATM",
+                             "event_city_code": "MUM", "event_city": "Mumbai", "event_state": "Maharashtra"}],
+        "src_pincode_geo": [{"pincode": pc, "city": c, "state": st_, "city_tier": 1, "lat": la, "lon": lo,
+                             "city_code": cc}
+                            for pc, c, st_, la, lo, cc in (("110001", "Delhi", "Delhi", 28.61, 77.21, "DEL"),
+                                                           ("400001", "Mumbai", "Maharashtra", 19.08, 72.88, "MUM"),
+                                                           ("560001", "Bengaluru", "Karnataka", 12.97, 77.59, "BLR"))],
+        "src_atm_location": [{"atm_id": "ATM1", "pincode": "560001", "city": "Bengaluru", "state": "Karnataka",
+                              "city_tier": 1}],
+        "src_atm_txn": [{"txn_id": "E2", "atm_id": "ATM1", "txn_ts": ts(A - timedelta(5)), "amount": 2000.0}],
         "match_scoring_set": [
             {"as_of": A, "row_kind": "PAIR", "row_id": f"P{i}", "pair_id": f"P{i}", "break_side": "SETTLEMENT",
              "item_id": "S-B2", "l_id": f"J{i}#1", "stl_line_id": "S2", "amount_diff": diff,
@@ -219,6 +250,11 @@ class StubReader:
             return self.gold.src(name)
 
     src = table
+
+    def table_updates(self, names: list[str]):
+        import pandas as pd
+        return pd.DataFrame({"name": names, "snapshot_id": [1000 + i for i in range(len(names))],
+                             "committed_at": [ts(A + timedelta(2), 1)] * len(names)})
 
     def query(self, sql: str):
         with self._lock:
@@ -293,8 +329,7 @@ def text(at: AppTest) -> str:
     return "\n".join(parts)
 
 
-@pytest.mark.parametrize("page", [
-    "Overview", "Break queue", "Break detail", "Trial balance", "Account explainer", "Model and data health"])
+@pytest.mark.parametrize("page", PAGES)
 def test_every_page_renders(stub, page):
     at = run(page)
     assert not at.error, [e.value for e in at.error]
@@ -309,7 +344,7 @@ def test_header_shows_as_of_dq_status_and_model_version(stub):
     head = " ".join(str(m.value) for m in at.markdown)
     assert f"**As of** {A}" in head
     assert "**DQ** 23 critical + 1 warning pass, 6 reports" in head
-    assert "registry v2 (model version 4, scoring as of 2026-12-07)" in head
+    assert "**Serving model** subledger-match v2" in head and "model version" not in head
     assert at.selectbox(key="as_of").value == A
 
 
@@ -320,7 +355,7 @@ def test_overview_figures(stub):
     assert "3 of 4 ledger lines" in body
     assert queries.LEDGER_CLOSED_DEF in body
     assert "AUTO_MATCH 2" in body and "SUGGEST (REVIEW_RANKED) 1" in body
-    assert "Open breaks 3" in body and "Suspense (2900) items 1" in body
+    assert "Open breaks 4" in body and "Suspense (2900) items 1" in body
 
 
 def test_queue_labels_and_no_approval(stub):
@@ -384,8 +419,7 @@ def test_health_shows_champion_stages_dq_errors_runtime(stub):
     assert at.json and at.json[0].value
 
 
-@pytest.mark.parametrize("page", [
-    "Overview", "Break queue", "Break detail", "Trial balance", "Account explainer", "Model and data health"])
+@pytest.mark.parametrize("page", PAGES)
 def test_endpoint_down_renders_from_gold(stub, monkeypatch, page):
     monkeypatch.setattr(scorer_client, "call", scorer_down)
     at = run(page)
@@ -394,7 +428,8 @@ def test_endpoint_down_renders_from_gold(stub, monkeypatch, page):
     assert not at.error, [e.value for e in at.error]
     body = text(at)
     assert "**Serving model** scorer unavailable" in body
-    if page in ("Break queue", "Break detail", "Account explainer", "Model and data health"):
+    if page in ("Break queue", "Break detail", "Account explainer", "Model and data health",
+                "Data sources and lineage"):
         assert "scorer unavailable" in "\n".join(str(w.value) for w in [*at.warning, *at.caption])
     if page == "Break queue":                     # the pipeline's pairs instead of the scored candidates
         assert at.dataframe[1].value["candidate_rank"].tolist() == [1, 2]
@@ -428,3 +463,74 @@ def test_paged_reads_are_limited(stub):
     run("Break queue")
     page = [x for x in stub.sql if "ORDER BY q.age_days DESC" in x]
     assert page and all(f"LIMIT {queries.PAGE_ROWS} OFFSET 0" in x for x in page)
+
+
+def geo_tables(at: AppTest) -> list:
+    return [df.value for df in at.dataframe]
+
+
+@pytest.mark.parametrize("tiles", ["off", "auto-unreachable", "on"])
+def test_geography_renders_with_and_without_tiles(stub, monkeypatch, tiles):
+    import requests
+    if tiles == "auto-unreachable":
+        monkeypatch.delenv("SUBL_COCKPIT_TILES", raising=False)
+
+        def no_network(*a, **k):
+            raise requests.ConnectionError("no route to basemaps.cartocdn.com")
+        monkeypatch.setattr(requests, "get", no_network)
+    else:
+        monkeypatch.setenv("SUBL_COCKPIT_TILES", tiles)
+    at = run("Geography")
+    assert not at.error, [e.value for e in at.error]
+    base = at.radio(key="geo_base").value
+    if tiles == "on":
+        assert base.startswith("Map tiles") and at.get("deck_gl_json_chart")
+    else:
+        assert base.startswith("No base map") and at.get("vega_lite_chart") and not at.get("deck_gl_json_chart")
+    cities, atm = geo_tables(at)[:2]
+    got = dict(zip(cities["city"], cities["breaks"]))
+    assert got == {"Delhi": 1, "Mumbai": 1, "Bengaluru": 1}        # event city, posting branch, ATM (not E2's MUM)
+    assert set(cities.columns) == {"city", "state", "tier", "breaks", "amount"}
+    row = atm[atm["city"] == "Bengaluru"].iloc[0]
+    assert row["cash"] == "5,000.00" and row["breaks"] == 1 and row["atms"] == 1
+    body = text(at)
+    assert "Settlement side (no location) 1" in body and "Open breaks 4" in body
+    assert not stub.violations, "\n".join(stub.violations)
+
+
+def test_geography_filters(stub, monkeypatch):
+    monkeypatch.setenv("SUBL_COCKPIT_TILES", "off")
+    at = run("Geography")
+    at.selectbox(key="geo_file").set_value("atm_switch").run()
+    assert dict(zip(geo_tables(at)[0]["city"], geo_tables(at)[0]["breaks"])) == {"Bengaluru": 1}
+    at.selectbox(key="geo_bucket").set_value("8-30").run()
+    assert "Open breaks 0" in text(at)                      # no ATM break aged 8-30 days
+    assert not at.exception and not stub.violations
+
+
+def test_lineage_page(stub):
+    at = run("Data sources and lineage")
+    assert not at.error, [e.value for e in at.error]
+    assert at.get("graphviz_chart")
+    dot = at.get("graphviz_chart")[0].proto.spec
+    for node in ("cde_check-pins", "t_break_queue", "cai_reg", "cai_ep", '"app"', "src_spend_event"):
+        assert node in dot
+    src = geo_tables(at)[0]
+    pinned = src[src["note"] == "pinned by check-pins"]
+    assert set(pinned["snapshot_id"]) == {"111", "222"} and set(pinned["layer"]) == {"Spend silver", "Spend bronze"}
+    assert set(src["type"]) >= {"Iceberg table", "CDE job", "CAI job", "model (CAI Registry)", "endpoint", "application"}
+    bq = src[src["name"].str.endswith(".break_queue")].iloc[0]
+    assert bq["rows"] == "6" and bq["snapshot_id"] != "-" and bq["last_updated"] != "-"
+    layers = geo_tables(at)[1]
+    assert list(layers["layer"]) == ["gold"] and layers["critical"].iloc[0] == "23 of 23 pass"
+    body = text(at)
+    assert "23 critical + 1 warning pass, 6 reports" in body
+    assert queries.ANSWER_KEYS in body
+    services = geo_tables(at)[2]
+    assert {"CDE (Spark 3.5, Iceberg)", "CDW Impala", "Airflow (CDE)", "CAI application"} <= set(services["service"])
+    assert not stub.violations, "\n".join(stub.violations)
+
+
+def test_health_shows_mlflow_version(stub):
+    at = run("Model and data health")
+    assert "in-project MLflow model version 4" in text(at)

@@ -32,8 +32,8 @@ from app.subledger import queries, scorer_client  # noqa: E402
 from subledger import config, triage  # noqa: E402
 SUSPENSE_GL = queries.SUSPENSE_GL
 
-PAGES = ("Overview", "Break queue", "Break detail", "Trial balance", "Account explainer",
-         "Model and data health")
+PAGES = ("Overview", "Break queue", "Break detail", "Trial balance", "Account explainer", "Geography",
+         "Data sources and lineage", "Model and data health")
 CACHE_TTL_S = 300
 SCORER_TTL_S = 60
 FOOTER = ("Synthetic data: every account, transaction, settlement file and balance in this cockpit is generated "
@@ -163,10 +163,19 @@ def table(df, **kw) -> None:
 
 
 def model_text(rt: dict) -> str:
-    if rt.get("unavailable") or "model_version" not in rt:
+    """The serving champion as the CAI Registry names it, e.g. "subledger-match v2"."""
+    if rt.get("unavailable") or "registry_version" not in rt:
         return scorer_client.UNAVAILABLE
-    return (f"{rt.get('model', 'subledger-match')} registry v{rt.get('registry_version', '?')} "
-            f"(model version {rt.get('model_version')}, scoring as of {rt.get('as_of', '?')})")
+    return f"{rt.get('model', 'subledger-match')} v{rt['registry_version']}"
+
+
+def model_detail(rt: dict) -> str:
+    if rt.get("unavailable") or "registry_version" not in rt:
+        return rt.get("error", scorer_client.UNAVAILABLE)
+    return (f"{model_text(rt)} (CAI Registry), in-project MLflow model version {rt.get('model_version')}, "
+            f"MLflow run {rt.get('local_run_id', '-')}, scoring as of {rt.get('as_of', '?')}; "
+            f"numpy {rt.get('numpy', '-')}, scikit-learn {rt.get('scikit_learn', '-')}, "
+            f"Python {rt.get('python', '-')}")
 
 
 def bucket_key(b) -> float:
@@ -471,6 +480,258 @@ def page_explainer(a: date) -> None:
     table(gold)
 
 
+TILE_URL = "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"
+BASE_TILES, BASE_NONE = "Map tiles", "No base map (lat/lon axes)"
+FILE_NAMES = {"npci_upi": "UPI", "card_network": "Card", "atm_switch": "ATM / NFS", "bbps": "BBPS",
+              "neft_inward": "NEFT"}
+
+
+@st.cache_resource(show_spinner=False)
+def _tile_probe() -> dict:
+    return {}
+
+
+def tiles_reachable() -> bool:
+    """Whether the base-map tile server answers from here (SUBL_COCKPIT_TILES=on/off overrides; probed every
+    10 minutes). The tiles load in the viewer's browser, so the page offers both views either way."""
+    mode = os.environ.get("SUBL_COCKPIT_TILES", "auto").lower()
+    if mode in ("on", "off"):
+        return mode == "on"
+    box = _tile_probe()
+    if "ok" not in box or time.time() - box["at"] > 600:
+        try:
+            import requests
+            ok = requests.get(TILE_URL, timeout=3).status_code < 400
+        except Exception:
+            ok = False
+        box.update(ok=ok, at=time.time())
+    return box["ok"]
+
+
+def _colour(values: pd.Series) -> list[list[int]]:
+    """Amounts as colours from amber (smallest) to dark red (largest), by rank."""
+    if values.empty:
+        return []
+    f = values.rank(pct=True).fillna(0).to_numpy()
+    return [[int(255 - 115 * x), int(190 * (1 - x)), 0, 190] for x in f]
+
+
+def point_map(layers: list[dict], base: str, geo: pd.DataFrame) -> None:
+    """Bubbles on a tiled map (pydeck), or on lat/lon axes with state labels (Altair, no network).
+    Each layer: data (lat, lon, size column, colour column or fixed colour), label, tooltip fields."""
+    if base == BASE_TILES:
+        import pydeck as pdk
+        decks = []
+        for ly in layers:
+            df = ly["data"].copy()
+            if df.empty:
+                continue
+            top = float(df[ly["size"]].max()) or 1.0
+            df["radius"] = (df[ly["size"]] / top) ** 0.5 * ly.get("max_radius", 60000)
+            df["colour"] = _colour(df[ly["colour"]]) if ly.get("colour") else [ly["fixed"]] * len(df)
+            decks.append(pdk.Layer("ScatterplotLayer", df, get_position=["lon", "lat"], get_radius="radius",
+                                   get_fill_color="colour", pickable=True, stroked=True, get_line_color=[60, 60, 60],
+                                   line_width_min_pixels=1, opacity=0.8))
+        tip = {"html": "<b>{city}</b>, {state}<br/>" + "<br/>".join(f"{c}: {{{c}}}" for c in layers[0]["tooltip"])}
+        st.pydeck_chart(pdk.Deck(layers=decks, map_provider="carto", map_style="light", tooltip=tip,
+                                 initial_view_state=pdk.ViewState(latitude=22.5, longitude=79.0, zoom=3.6)))
+        return
+    import altair as alt
+    states = geo.groupby("state").agg(lat=("lat", "mean"), lon=("lon", "mean")).reset_index() if len(geo) else geo
+    x = alt.X("lon:Q", title="longitude", scale=alt.Scale(domain=[67, 98]))
+    y = alt.Y("lat:Q", title="latitude", scale=alt.Scale(domain=[7, 36]))
+    charts = [alt.Chart(states).mark_text(color="#888", fontSize=10).encode(x=x, y=y, text="state:N")]
+    for ly in layers:
+        df = ly["data"]
+        if df.empty:
+            continue
+        enc = {"x": x, "y": y, "size": alt.Size(f"{ly['size']}:Q", title=ly["label"]),
+               "tooltip": ["city:N", "state:N", *[f"{c}:Q" for c in ly["tooltip"]]]}
+        if ly.get("colour"):
+            enc["color"] = alt.Color(f"{ly['colour']}:Q", scale=alt.Scale(scheme="orangered"), title="amount")
+            mark = alt.Chart(df).mark_circle(opacity=0.75, stroke="#444", strokeWidth=0.5)
+        else:
+            r, g, b, _ = ly["fixed"]
+            mark = alt.Chart(df).mark_circle(opacity=0.5, color=f"rgb({r},{g},{b})")
+        charts.append(mark.encode(**enc))
+    st.altair_chart(alt.layer(*charts).resolve_scale(size="independent").properties(height=560), width="stretch")
+
+
+def page_geography(a: date) -> None:
+    geo = safe("geo_ref", default=pd.DataFrame(columns=["pincode", "city", "state", "city_tier", "lat", "lon",
+                                                         "city_code"]))
+    br = safe("geo_breaks", a, default=None)
+    if br is None or geo is None:
+        return
+    c = st.columns([1, 1, 2])
+    files = c[0].selectbox("Settlement file", ("All", *queries.FILES), key="geo_file",
+                           format_func=lambda f: FILE_NAMES.get(f, f))
+    buckets = sorted(br["ageing_bucket"].dropna().unique(), key=bucket_key)
+    bucket = c[1].selectbox("Ageing bucket", ("All", *buckets), key="geo_bucket")
+    reach = tiles_reachable()
+    base = c[2].radio("Base map", (BASE_TILES, BASE_NONE), index=0 if reach else 1, key="geo_base",
+                      horizontal=True)
+    st.caption(f"Map tiles load in your browser from basemaps.cartocdn.com (this server "
+               f"{'reaches' if reach else 'does not reach'} it). Without them, the points are drawn on latitude and "
+               "longitude axes with state labels.")
+    f = br
+    if files != "All":
+        f = f[f["file"] == files]
+    if bucket != "All":
+        f = f[f["ageing_bucket"] == bucket]
+    loc = queries.locate(f, geo)
+    city = queries.by_city(loc, geo)
+    how = loc.groupby("located_by")["n"].sum()
+    k = st.columns(4)
+    k[0].metric("Open breaks", f"{int(loc['n'].sum()):,}")
+    k[1].metric("Located", f"{int(loc.loc[loc['city_code'].notna(), 'n'].sum()):,}")
+    k[2].metric("Settlement side (no location)", f"{int(loc.loc[loc['item_side'] == 'SETTLEMENT', 'n'].sum()):,}")
+    k[3].metric("Ledger side, not located", f"{int(loc.loc[(loc['item_side'] == 'LEDGER') & loc['city_code'].isna(), 'n'].sum()):,}")
+    st.caption("A ledger break is placed at its ATM's city (ATM events and generated ATM legs), else the Spend event's "
+               "city, else the posting branch's city; head-office lines and settlement lines carry no location. "
+               f"Located by: {', '.join(f'{k_} {int(v):,}' for k_, v in how.items()) or '-'}.")
+    st.subheader("Open breaks by city")
+    point_map([{"data": city, "size": "breaks", "colour": "amount", "label": "open breaks",
+                "tooltip": ["breaks", "amount"]}], base, geo)
+    st.caption("Bubble size: open breaks; colour: their amount.")
+    show = city[["city", "state", "city_tier", "breaks", "amount"]].rename(columns={"city_tier": "tier"})
+    table(show.assign(amount=show["amount"].map(amt)))
+
+    st.subheader("ATM cash (GL 1300) by ATM city, with ATM / NFS breaks")
+    cash = safe("atm_cash", a, default=pd.DataFrame(columns=["atm_id", "cash"]))
+    atms = safe("atm_ref", default=pd.DataFrame(columns=["atm_id", "pincode", "city", "state", "city_tier"]))
+    pin = dict(zip(geo["pincode"], geo["city_code"]))
+    held = cash.merge(atms[["atm_id", "pincode"]], on="atm_id", how="left")
+    held["city_code"] = held["pincode"].map(pin)
+    per = held.dropna(subset=["city_code"]).groupby("city_code").agg(atms=("atm_id", "nunique"),
+                                                                     cash=("cash", "sum")).reset_index()
+    per = queries.cities(geo).merge(per, on="city_code", how="inner")
+    atm_br = queries.locate(br[(br["gl_code"] == "2330") & ((br["ageing_bucket"] == bucket) if bucket != "All"
+                                                             else True)], geo)
+    atm_city = queries.by_city(atm_br, geo)
+    merged = per.merge(atm_city[["city_code", "breaks", "amount"]], on="city_code", how="outer")
+    merged = merged.merge(queries.cities(geo), on="city_code", how="left", suffixes=("", "_c"))
+    for col in ("city", "state", "city_tier", "lat", "lon"):
+        merged[col] = merged[col].fillna(merged[f"{col}_c"])
+    merged = merged[["city", "state", "city_tier", "lat", "lon", "atms", "cash", "breaks", "amount"]]
+    merged[["atms", "cash", "breaks", "amount"]] = merged[["atms", "cash", "breaks", "amount"]].fillna(0)
+    point_map([{"data": merged[merged["cash"] > 0], "size": "cash", "fixed": [30, 100, 200, 120],
+                "label": "ATM cash", "tooltip": ["atms", "cash", "breaks"], "max_radius": 70000},
+               {"data": merged[merged["breaks"] > 0], "size": "breaks", "fixed": [200, 30, 30, 200],
+                "label": "ATM / NFS breaks", "tooltip": ["breaks", "amount"], "max_radius": 35000}], base, geo)
+    st.caption(f"Blue: ATM cash held at the day's close ({amt(cash['cash'].sum())} in {len(cash):,} ATMs, "
+               f"{int(held['city_code'].isna().sum()):,} without a known city). Red: open ATM / NFS breaks (GL 2330).")
+    show = merged.sort_values("cash", ascending=False)[["city", "state", "city_tier", "atms", "cash", "breaks",
+                                                        "amount"]].rename(columns={"city_tier": "tier"})
+    table(show.assign(cash=show["cash"].map(amt), amount=show["amount"].map(amt),
+                      atms=show["atms"].astype(int), breaks=show["breaks"].astype(int)))
+
+
+def _layer(db: str) -> str:
+    pre = config.settings()["databases"]["prefix"]
+    rest = db.removeprefix(pre).strip("_")
+    return {"silver": "Spend silver", "bronze": "Spend bronze", "ref": "Spend ref"}.get(
+        rest, rest.replace("subl_", "sub-ledger "))
+
+
+def lineage_dot(sources: pd.DataFrame, rt: dict) -> str:
+    """Spend sources -> sub-ledger CDE stages -> gold tables -> CAI jobs and model -> scorer -> this app."""
+    def node(n, label, shape="box", fill="#ffffff"):
+        return f'"{n}" [label="{label}", shape={shape}, style="filled,rounded", fillcolor="{fill}"];'
+
+    srcs = [str(x) for x in sources["source_table"]] if sources is not None and len(sources) else []
+    cde = ["check-pins", "generate-legs", "generate-settlement", "generate-ops-actions", "build-journal",
+           "build-balances", "gl-rollup", "reconcile", "match-candidates", "build-training-set", "dq-check"]
+    gold = ["trial_balance_daily", "break_queue", "recon_match", "match_scoring_set", "dq_results",
+            "model_match", "break_triage", "subl_model_run"]
+    model = model_text(rt) if not rt.get("unavailable") else "subledger-match"
+    out = ["digraph lineage {", 'rankdir=LR; node [fontsize=10, fontname="Helvetica"]; edge [color="#777"];',
+           'subgraph cluster_spend { label="Spend (CDE, Iceberg; pinned snapshots)"; color="#bbb";',
+           *[node(sname, f"{config.table(sname).split('.')[0].removeprefix('rsingh_spend_anl_')}.\\n"
+                  f"{config.table(sname).split('.')[1]}", fill="#eef5ff") for sname in srcs], "}",
+           'subgraph cluster_cde { label="Sub-ledger CDE stages (Airflow subledger_pipeline)"; color="#bbb";',
+           *[node(f"cde_{x}", x, fill="#fff6e6") for x in cde], "}",
+           'subgraph cluster_gold { label="Sub-ledger gold and ref (Iceberg)"; color="#bbb";',
+           *[node(f"t_{x}", x, shape="cylinder", fill="#f3f3f3") for x in gold], "}",
+           'subgraph cluster_cai { label="CAI"; color="#bbb";',
+           node("cai_train", "subl-model-training", fill="#eefaf0"),
+           node("cai_eval", "subl-model-evaluation", fill="#eefaf0"),
+           node("cai_score", "subl-score-breaks", fill="#eefaf0"),
+           node("cai_reg", f"Registry\\n{model}", shape="component", fill="#eefaf0"),
+           node("cai_ep", "subledger-scorer\\n(model endpoint)", shape="component", fill="#eefaf0"), "}",
+           node("impala", "CDW Impala", shape="ellipse", fill="#ffffff"),
+           node("app", "Sub-ledger Reconciliation\\nCockpit (CAI application)", shape="doubleoctagon",
+                fill="#fffbe0")]
+    out += [f'"{x}" -> "cde_check-pins";' for x in srcs]
+    out += [f'"cde_{x}" -> "cde_{y}";' for x, y in zip(cde, cde[1:])]
+    out += ['"cde_gl-rollup" -> "t_trial_balance_daily";', '"cde_reconcile" -> "t_break_queue";',
+            '"cde_reconcile" -> "t_recon_match";', '"cde_build-training-set" -> "t_match_scoring_set";',
+            '"cde_dq-check" -> "t_dq_results";', '"t_match_scoring_set" -> "cai_train";',
+            '"t_match_scoring_set" -> "cai_eval";', '"t_match_scoring_set" -> "cai_score";',
+            '"cai_train" -> "cai_eval";', '"cai_eval" -> "t_subl_model_run";', '"cai_eval" -> "cai_reg";',
+            '"cai_reg" -> "cai_ep";', '"cai_score" -> "t_model_match";', '"cai_score" -> "t_break_triage";',
+            *[f'"t_{x}" -> "impala";' for x in gold], '"impala" -> "app";', '"impala" -> "cai_ep" [style=dashed];',
+            '"cai_ep" -> "app" [label="match, classify_break,\\nexplain_balance", fontsize=8];', "}"]
+    return "\n".join(out)
+
+
+def page_lineage(a: date, dq: dict, rt: dict) -> None:
+    src = safe("pinned_sources", a, default=pd.DataFrame())
+    upd = safe("table_updates", default=pd.DataFrame(columns=["name", "snapshot_id", "committed_at"]))
+    stages = safe("stage_status", a, default=pd.DataFrame(columns=["stage", "output", "n_rows", "status"]))
+    layers = safe("dq_layers", a, default=pd.DataFrame())
+    st.markdown(f"Everything below is for as_of **{a}**, run {src['run_id'].iloc[0] if len(src) else '-'}.")
+    st.graphviz_chart(lineage_dot(src, rt), width="stretch")
+
+    st.subheader("Sources read for this as_of")
+    rows = []
+    for x in src.to_dict("records") if len(src) else []:
+        t = config.table(x["source_table"])
+        rows.append({"layer": _layer(t.split(".")[0]), "type": "Iceberg table", "name": t,
+                     "snapshot_id": str(x["snapshot_id"]), "rows": f"{int(x['row_count']):,}",
+                     "last_updated": str(x["snapshot_ts"])[:19], "note": "pinned by check-pins"})
+    rows_for = dict(zip(stages["output"], stages["n_rows"])) if len(stages) else {}
+    snap = {str(n): (s_, c_) for n, s_, c_ in zip(upd["name"], upd["snapshot_id"], upd["committed_at"])}
+    for layer, name in queries.SUBL_TABLES:
+        s_, c_ = snap.get(name, (None, None))
+        n = rows_for.get(name)
+        rows.append({"layer": layer, "type": "Iceberg table", "name": config.table(name),
+                     "snapshot_id": "-" if s_ is None or pd.isna(s_) else str(int(s_)),
+                     "rows": "-" if n is None else f"{int(n):,}",
+                     "last_updated": "-" if c_ is None or pd.isna(c_) else str(c_)[:19],
+                     "note": "rows for this as_of; current snapshot" if n is not None else "current snapshot"})
+    done = dict(zip(stages["stage"], stages["status"])) if len(stages) else {}
+    for stage in ("check-pins", "generate-legs", "generate-settlement", "generate-ops-actions", "build-journal",
+                  "build-balances", "gl-rollup", "reconcile", "match-candidates", "build-training-set", "dq-check"):
+        status = next((v for k_, v in done.items() if k_.split(" (")[0] == stage), "-")
+        rows.append({"layer": "sub-ledger CDE", "type": "CDE job", "name": f"rsingh-spend-anl-subl-{stage}",
+                     "snapshot_id": "-", "rows": "-", "last_updated": "-", "note": status})
+    for job in ("subl-model-training", "subl-model-evaluation", "subl-score-breaks", "subl-deploy-scorer"):
+        rows.append({"layer": "CAI", "type": "CAI job", "name": job, "snapshot_id": "-", "rows": "-",
+                     "last_updated": "-", "note": ""})
+    up = not rt.get("unavailable") and "registry_version" in rt
+    rows.append({"layer": "CAI", "type": "model (CAI Registry)", "name": model_text(rt) if up else "subledger-match",
+                 "snapshot_id": "-", "rows": "-", "last_updated": "-",
+                 "note": f"MLflow model version {rt.get('model_version')}" if up else scorer_client.UNAVAILABLE})
+    rows.append({"layer": "CAI", "type": "endpoint", "name": "subledger-scorer", "snapshot_id": "-", "rows": "-",
+                 "last_updated": "-", "note": f"serving as_of {rt.get('as_of')}" if up else scorer_client.UNAVAILABLE})
+    rows.append({"layer": "CAI", "type": "application", "name": "Sub-ledger Reconciliation Cockpit",
+                 "snapshot_id": "-", "rows": "-", "last_updated": "-", "note": "reads CDW Impala only"})
+    table(pd.DataFrame(rows))
+    if not up:
+        st.caption(f"{scorer_client.UNAVAILABLE}: the model and endpoint rows have no runtime block.")
+    st.caption("Spend tables: the snapshot the run pinned, its row count and commit time. Sub-ledger tables: the "
+               "rows written for this as_of where the table is partitioned by it, and the table's current Iceberg "
+               "snapshot.")
+
+    st.subheader("Data quality by layer")
+    st.markdown(f"Run {dq.get('run_id') or '-'}: {dq['text']}")
+    table(layers)
+    st.subheader("Platform services")
+    table(pd.DataFrame(queries.SERVICES, columns=["service", "used for"]))
+    st.markdown(queries.ANSWER_KEYS)
+
+
 def page_health(a: date, dq: dict, rt: dict) -> None:
     runs = safe("model_runs", a, default=pd.DataFrame())
     ch = queries.champion(runs) if runs is not None else {}
@@ -506,6 +767,7 @@ def page_health(a: date, dq: dict, rt: dict) -> None:
     if rt.get("unavailable"):
         st.warning(rt.get("error", scorer_client.UNAVAILABLE))
     else:
+        st.markdown(f"Serving: {model_detail(rt)}")
         st.json(rt)
 
 
@@ -542,6 +804,10 @@ def prefetch(page: str, a: date) -> list[tuple]:
         if acct:
             calls += [("account_day", acct, day), ("scorer:explain_balance", acct, str(day))]
         return calls
+    if page == "Geography":
+        return [("geo_ref",), ("geo_breaks", a), ("atm_cash", a), ("atm_ref",)]
+    if page == "Data sources and lineage":
+        return [("pinned_sources", a), ("table_updates",), ("stage_status", a), ("dq_layers", a)]
     return [("model_runs", a), ("stage_status", a), ("dq_results", a), ("job_errors", a)]
 
 
@@ -586,6 +852,10 @@ def main() -> None:
         page_trial_balance(a)
     elif page == "Account explainer":
         page_explainer(a)
+    elif page == "Geography":
+        page_geography(a)
+    elif page == "Data sources and lineage":
+        page_lineage(a, dq, rt)
     else:
         page_health(a, dq, rt)
     st.divider()

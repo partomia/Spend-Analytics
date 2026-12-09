@@ -60,6 +60,7 @@ FILTERS = {
     "settlement_line": ("settle_date",), "trial_balance_daily": ("balance_date",),
     "account_balance_daily": ("balance_date",), "ops_resolution": ("action_date",),
     "generated_leg": ("value_date",), "subl_model_run": ("run_date",), "src_spend_event": ("txn_date",),
+    "src_atm_txn": ("txn_ts",),
     "dq_results": ("as_of", "run_id"), "source_snapshot": ("as_of", "run_id"), "job_errors": ("error_ts",),
 }
 # Growing tables that may also be read whole through an aggregate (a few rows per run).
@@ -129,6 +130,13 @@ class ImpalaReader:
     def query_all(self, sqls: list[str]) -> list[pd.DataFrame]:
         with ThreadPoolExecutor(max_workers=min(len(sqls), self.POOL) or 1) as ex:
             return list(ex.map(self.query, sqls))
+
+    def table_updates(self, names: list[str]) -> pd.DataFrame:
+        """Each Iceberg table's current snapshot and its commit time, from the metadata tables (one round trip)."""
+        parts = [f"SELECT {s(n)} AS name, x.snapshot_id, x.committed_at FROM {config.table(n)}.snapshots x "
+                 f"JOIN (SELECT MAX(z.committed_at) AS m FROM {config.table(n)}.snapshots z) l ON x.committed_at = l.m"
+                 for n in names]
+        return self.query(" UNION ALL ".join(parts))
 
 
 def query_all(r, sqls: list[str]) -> list[pd.DataFrame]:
@@ -509,7 +517,7 @@ STAGES = (  # (stage, table, filter column) - a stage's output rows for the run'
     ("reconcile (recon_match)", "recon_match", "as_of"),
     ("reconcile (break_queue)", "break_queue", "as_of"),
     ("match-candidates", "match_candidate", "as_of"),
-    ("build-scoring-set", "match_scoring_set", "as_of"),
+    ("build-training-set", "match_scoring_set", "as_of"),
     ("dq-check", "dq_results", "as_of"),
     ("score (model_match)", "model_match", "as_of"),
     ("score (break_triage)", "break_triage", "as_of"),
@@ -544,3 +552,150 @@ def job_errors(r, as_of: date) -> pd.DataFrame:
         f"SELECT e.error_ts, e.app, e.as_of, e.run_id, e.error_type, SUBSTR(e.message, 1, 300) AS message "
         f"FROM {r.table('job_errors')} e WHERE e.error_ts >= {lo} AND e.error_ts < {hi} "
         f"ORDER BY e.error_ts DESC LIMIT 20")
+
+
+# --- Geography ---------------------------------------------------------------------------------------------
+
+def _book_start() -> date:
+    return date.fromisoformat(str(config.settings()["generator"]["opening_date"]))
+
+
+def geo_ref(r) -> pd.DataFrame:
+    """Spend's pincode reference (a few hundred rows): city, state, tier and coordinates."""
+    return r.query(f"SELECT p.pincode, p.city, p.state, p.city_tier, p.lat, p.lon, p.city_code "
+                   f"FROM {r.table('src_pincode_geo')} p ORDER BY p.pincode LIMIT 5000")
+
+
+def atm_ref(r) -> pd.DataFrame:
+    return r.query(f"SELECT a.atm_id, a.pincode, a.city, a.state, a.city_tier FROM {r.table('src_atm_location')} a "
+                   f"ORDER BY a.atm_id LIMIT 5000")
+
+
+def geo_breaks(r, as_of: date) -> pd.DataFrame:
+    """Open breaks by GL, ageing bucket and location key. A ledger break is located by its journal line's
+    source: an ATM event's ATM (atm_txn, then atm_location), another Spend event's event city, a
+    generated leg's ATM, else the posting branch's city. Settlement-side breaks carry no location.
+    Every source is read in the book's window (generator.opening_date to as_of)."""
+    a, lo = d(as_of), d(_book_start())
+    ts_lo, ts_hi = f"CAST('{_book_start()} 00:00:00' AS TIMESTAMP)", f"CAST('{as_of + timedelta(days=1)} 00:00:00' AS TIMESTAMP)"
+    df = r.query(
+        f"SELECT q.item_side, q.gl_code, q.ageing_bucket, al.pincode AS atm_pincode, e.event_city_code, "
+        f"SUBSTR(j.branch_code, 1, 3) AS branch_city, COUNT(*) AS n, SUM(ABS(CAST(q.amount AS DOUBLE))) AS amount "
+        f"FROM {r.table('break_queue')} q "
+        f"LEFT JOIN {r.table('journal_line')} j ON j.journal_id = q.journal_id AND j.line_no = q.line_no "
+        f"AND j.posting_date BETWEEN {lo} AND {a} "
+        f"LEFT JOIN {r.table('src_spend_event')} e ON j.source_kind = 'spend_event' AND e.event_id = j.source_id "
+        f"AND e.txn_date BETWEEN {lo} AND {a} "
+        f"LEFT JOIN {r.table('generated_leg')} g ON j.source_kind = 'generated_leg' AND g.leg_id = j.source_id "
+        f"AND g.value_date BETWEEN {lo} AND {a} "
+        f"LEFT JOIN {r.table('src_atm_txn')} x ON q.gl_code = '2330' AND x.txn_id = e.event_id "
+        f"AND x.txn_ts BETWEEN {ts_lo} AND {ts_hi} "
+        f"LEFT JOIN {r.table('src_atm_location')} al ON al.atm_id = COALESCE(x.atm_id, g.atm_id) "
+        f"WHERE q.as_of = {a} AND q.status = 'BREAK' "
+        f"GROUP BY q.item_side, q.gl_code, q.ageing_bucket, al.pincode, e.event_city_code, SUBSTR(j.branch_code, 1, 3)")
+    df["file"] = df["gl_code"].map(FILE_OF).fillna(df["gl_code"])
+    return df
+
+
+def cities(geo: pd.DataFrame) -> pd.DataFrame:
+    """One row per city code: name, state, tier and the mean of its pincodes' coordinates."""
+    if geo.empty:
+        return pd.DataFrame(columns=["city_code", "city", "state", "city_tier", "lat", "lon"])
+    return (geo.groupby("city_code").agg(city=("city", "first"), state=("state", "first"),
+                                         city_tier=("city_tier", "first"), lat=("lat", "mean"), lon=("lon", "mean"))
+            .reset_index())
+
+
+def locate(breaks: pd.DataFrame, geo: pd.DataFrame) -> pd.DataFrame:
+    """breaks with city_code and located_by (ATM, event city, posting branch); None when not located."""
+    out = breaks.copy()
+    known = set(geo["city_code"].dropna())
+    pin = dict(zip(geo["pincode"], geo["city_code"]))
+    code, how = [], []
+    for p, e, b in zip(out["atm_pincode"], out["event_city_code"], out["branch_city"]):
+        if isinstance(p, str) and p in pin:
+            code.append(pin[p]), how.append("ATM")
+        elif isinstance(e, str) and e in known:
+            code.append(e), how.append("event city")
+        elif isinstance(b, str) and b in known:
+            code.append(b), how.append("posting branch")
+        else:
+            code.append(None), how.append("not located")
+    out["city_code"], out["located_by"] = code, how
+    return out
+
+
+def by_city(located: pd.DataFrame, geo: pd.DataFrame) -> pd.DataFrame:
+    """Open breaks and their amount per located city, with coordinates."""
+    hit = located[located["city_code"].notna()]
+    agg = hit.groupby("city_code").agg(breaks=("n", "sum"), amount=("amount", "sum")).reset_index()
+    return cities(geo).merge(agg, on="city_code", how="inner").sort_values("breaks", ascending=False)
+
+
+def atm_cash(r, as_of: date) -> pd.DataFrame:
+    """ATM cash (GL 1300) per ATM at the day's close: the GL's sub-key is the ATM id."""
+    return r.query(
+        f"SELECT t.gl_sub_key AS atm_id, SUM(CAST(t.closing_balance AS DOUBLE)) AS cash "
+        f"FROM {r.table('trial_balance_daily')} t WHERE t.balance_date = {d(as_of)} AND t.gl_code = '1300' "
+        f"GROUP BY t.gl_sub_key ORDER BY t.gl_sub_key LIMIT 5000")
+
+
+# --- Data sources and lineage ------------------------------------------------------------------------------
+
+SUBL_TABLES = (  # (layer, table) the cockpit and the nightly read or write, in pipeline order
+    ("sub-ledger bronze", "generated_leg"), ("sub-ledger silver", "settlement_line"),
+    ("sub-ledger silver", "ops_resolution"), ("sub-ledger silver", "journal_line"),
+    ("sub-ledger silver", "account_balance_daily"), ("sub-ledger gold", "trial_balance_daily"),
+    ("sub-ledger gold", "recon_match"), ("sub-ledger gold", "recon_match_exact"), ("sub-ledger gold", "break_queue"),
+    ("sub-ledger gold", "match_candidate"), ("sub-ledger gold", "match_scoring_set"),
+    ("sub-ledger gold", "model_match"), ("sub-ledger gold", "break_triage"), ("sub-ledger gold", "subl_model_run"),
+    ("sub-ledger ref", "source_snapshot"), ("sub-ledger ref", "dq_results"), ("sub-ledger ref", "job_errors"),
+)
+ANSWER_KEYS = "Answer-key tables exist for evaluation only and are never read by this app."
+SERVICES = (
+    ("CDE (Spark 3.5, Iceberg)", "the nightly stages: generate, post, roll up, reconcile, candidates, scoring set, dq"),
+    ("Airflow (CDE)", "the subledger_pipeline DAG: 01:00 UTC, one run at a time, dq gates the end"),
+    ("CDW Impala", "every read of this app, and the CAI jobs' reads of gold"),
+    ("CAI jobs", "subl-model-training, subl-model-evaluation, subl-score-breaks, subl-deploy-scorer"),
+    ("CAI Registry", "the gated champion subledger-match"),
+    ("CAI model deployment", "subledger-scorer: match, classify_break, explain_balance"),
+    ("CAI application", "this cockpit"),
+)
+
+
+def pinned_sources(r, as_of: date) -> pd.DataFrame:
+    """The Spend snapshots the as_of's latest run pinned (check-pins)."""
+    df = r.query(
+        f"SELECT s.run_id, s.source_table, s.snapshot_id, s.snapshot_ts, s.row_count, s.pinned_at "
+        f"FROM {r.table('source_snapshot')} s WHERE s.as_of = {d(as_of)} ORDER BY s.pinned_at DESC, s.source_table "
+        f"LIMIT 200")
+    if df.empty:
+        return df
+    return df[df["run_id"] == df["run_id"].iloc[0]].reset_index(drop=True)
+
+
+def table_updates(r) -> pd.DataFrame:
+    """Each sub-ledger table's current snapshot id and commit time (Iceberg metadata; none on a stub)."""
+    if not hasattr(r, "table_updates"):
+        return pd.DataFrame(columns=["name", "snapshot_id", "committed_at"])
+    return r.table_updates([t for _, t in SUBL_TABLES])
+
+
+def dq_layers(r, as_of: date) -> pd.DataFrame:
+    """The as_of's latest dq run per layer: critical and warning checks passed, reports recorded."""
+    t = r.table("dq_results")
+    df = r.query(
+        f"SELECT q.layer, q.severity, COUNT(*) AS n, SUM(CASE WHEN q.success THEN 1 ELSE 0 END) AS ok FROM {t} q "
+        f"JOIN (SELECT MAX(l.run_ts) AS ts FROM {t} l WHERE l.as_of = {d(as_of)}) m ON q.run_ts = m.ts "
+        f"WHERE q.as_of = {d(as_of)} GROUP BY q.layer, q.severity")
+    rows = []
+    for layer, g in df.groupby("layer"):
+        sev = {str(k): (int(ok), int(n)) for k, n, ok in zip(g["severity"], g["n"], g["ok"])}
+        crit = tuple(map(sum, zip(sev.get("critical", (0, 0)), sev.get("critical-provisional", (0, 0)))))
+        warn = sev.get("warning", (0, 0))
+        rows.append({"layer": layer, "critical": f"{crit[0]} of {crit[1]} pass",
+                     "warning": f"{warn[0]} of {warn[1]} pass", "reports": sev.get("info", (0, 0))[1],
+                     "status": "pass" if crit[0] == crit[1] and warn[0] == warn[1] else "FAIL"})
+    order = {"bronze": 0, "silver": 1, "gold": 2}
+    return pd.DataFrame(rows).sort_values("layer", key=lambda c: c.map(order).fillna(9)).reset_index(drop=True) \
+        if rows else pd.DataFrame(columns=["layer", "critical", "warning", "reports", "status"])
