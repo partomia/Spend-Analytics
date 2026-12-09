@@ -21,6 +21,12 @@ from subledger.gold_reader import d, lit
 from subledger.recon_names import CLEARING
 
 SUSPENSE_GL = "2900"                    # subledger.recon.SUSPENSE_GL (a Spark module)
+LEDGER_CLOSED = "Ledger lines closed by rules"
+LEDGER_CLOSED_DEF = ("The share of the ledger lines due on the as_of that the matching rules (R1 exact, R2, R4) "
+                     "closed that day: closed / (closed + ledger breaks opened that day), from the recon outputs.")
+EVAL_CLOSED = "Breaks closed by rules (evaluation)"
+EVAL_CLOSED_DEF = ("The share of the injected breaks that the rules closed, scored against the generator's "
+                   "ground truth in the evaluation / KPI report; the cockpit never reads the ground truth.")
 PAGE_ROWS = 100
 JOURNAL_ROWS = 200
 TREND_DAYS = 30

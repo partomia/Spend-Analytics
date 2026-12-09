@@ -316,8 +316,9 @@ def test_header_shows_as_of_dq_status_and_model_version(stub):
 def test_overview_figures(stub):
     body = text(run("Overview"))
     # rules closed on A: R1 X1 + R2 RM1 + R4 RM2 = 3; due = 3 + the ledger break opened on A (L-B3) = 4
-    assert "Rules close rate (count) 75.0%" in body
+    assert "Ledger lines closed by rules 75.0%" in body
     assert "3 of 4 ledger lines" in body
+    assert queries.LEDGER_CLOSED_DEF in body
     assert "AUTO_MATCH 2" in body and "SUGGEST (REVIEW_RANKED) 1" in body
     assert "Open breaks 3" in body and "Suspense (2900) items 1" in body
 
@@ -372,6 +373,7 @@ def test_health_shows_champion_stages_dq_errors_runtime(stub):
     at = run("Model and data health")
     body = text(at)
     assert "Champion version 4" in body and "Gate passed" in body
+    assert queries.EVAL_CLOSED in body and queries.EVAL_CLOSED_DEF in body
     frames = [df.value for df in at.dataframe]
     stages = next(f for f in frames if "stage" in f)
     assert stages["stage"].tolist() == [x[0] for x in queries.STAGES]

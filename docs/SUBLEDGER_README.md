@@ -135,6 +135,18 @@ Names below are without the `rsingh_spend_anl_` prefix.
 | `posting_anomaly_score` | reserved for the planned anomaly model (not built) |
 | `cash_forecast` | reserved for the planned cash forecast (not built) |
 
+## Two rules metrics
+
+Two different numbers measure the matching rules. Keep the names apart:
+
+- **Ledger lines closed by rules**: the share of the ledger lines due on the as_of that the matching
+  rules (R1 exact, R2, R4) closed that day: closed / (closed + ledger breaks opened that day), from the
+  recon outputs. About 97% (96.9% on 2026-12-07); the cockpit's Overview shows it.
+- **Breaks closed by rules (evaluation)**: the share of the injected breaks that the rules closed,
+  scored against the generator's ground truth (`break_truth`) in the evaluation / KPI report. About 87%
+  (86.89% in the last cluster KPI report). No gold table stores it and the cockpit never reads
+  `break_truth`, so the cockpit names it but shows no value.
+
 ## Data-quality checks
 
 `dq_check` (`cde/jobs/subledger/dq_check_subl.py`, checks in `subledger/checks.py`) validates each run

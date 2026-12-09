@@ -190,10 +190,11 @@ def page_overview(a: date) -> None:
         return int(by_status.loc[x, "n"]) if by_status is not None and x in by_status.index else 0
 
     c = st.columns(4)
-    c[0].metric("Rules close rate (count)", pct(cr.get("rate")))
-    c[0].caption(f"{cr.get('closed', 0):,} of {cr.get('due', 0):,} ledger lines")
-    c[1].metric("Rules close rate (amount)", pct(cr.get("rate_amount")))
-    c[1].caption(f"{amt(cr.get('closed_amount'))} of {amt(cr.get('due_amount'))}")
+    c[0].metric(queries.LEDGER_CLOSED, pct(cr.get("rate")))
+    c[0].caption(f"{cr.get('closed', 0):,} of {cr.get('due', 0):,} ledger lines. {queries.LEDGER_CLOSED_DEF}")
+    c[1].metric(f"{queries.LEDGER_CLOSED} (amount)", pct(cr.get("rate_amount")))
+    c[1].caption(f"{amt(cr.get('closed_amount'))} of {amt(cr.get('due_amount'))}. The same share by amount "
+                 "(the settlement side's amounts).")
     c[2].metric("AUTO_MATCH", f"{int(n_band.get('AUTO_MATCH', 0)):,}")
     c[3].metric("SUGGEST (REVIEW_RANKED)", f"{int(n_band.get('SUGGEST', 0)):,}")
     c = st.columns(4)
@@ -202,10 +203,8 @@ def page_overview(a: date) -> None:
     c[2].metric(f"Suspense ({SUSPENSE_GL}) items", f"{status_n('SUSPENSE'):,}")
     susp = summ[summ["status"] == "SUSPENSE"]
     c[3].metric(f"Suspense ({SUSPENSE_GL}) amount", amt(susp["suspense_amount"].sum() if len(susp) else 0))
-    st.caption("Rules close rate: ledger lines the matching rules closed on the as_of (R1 exact, R2 and R4) over "
-               "those lines plus the ledger breaks opened that day. It is an operational rate from the recon "
-               "outputs; amounts are the settlement side's. AUTO_MATCH and SUGGEST are the model's bands for the "
-               "remaining breaks.")
+    st.caption(f"{queries.LEDGER_CLOSED} is not {queries.EVAL_CLOSED} (Model and data health page). AUTO_MATCH and "
+               "SUGGEST are the model's bands for the remaining breaks.")
     if len(bands):
         b = bands.assign(meaning=[queries.band_label(x, y) for x, y in zip(bands["band"], bands["status"])])
         table(b[["band", "status", "meaning", "n"]])
@@ -239,10 +238,11 @@ def page_overview(a: date) -> None:
     if tr is not None and len(tr):
         t = tr.set_index(pd.to_datetime(tr["as_of"]))
         st.line_chart(t[["open_breaks", "suspense", "auto_match", "suggest"]])
-        st.line_chart(t[["rules_close_rate"]])
+        st.line_chart(t[["rules_close_rate"]].rename(columns={"rules_close_rate": queries.LEDGER_CLOSED}))
         show = tr[["as_of", "rules_close_rate", "open_breaks", "suspense", "auto_match", "suggest"]].copy()
         show["rules_close_rate"] = show["rules_close_rate"].map(pct)
-        table(show)
+        table(show.rename(columns={"rules_close_rate": queries.LEDGER_CLOSED}))
+        st.caption(f"{queries.LEDGER_CLOSED}: {queries.LEDGER_CLOSED_DEF}")
         st.caption("The recon snapshots keep the last daily as_of dates and the month-ends (R22), so the series "
                    "has one point per retained as_of.")
 
@@ -487,6 +487,10 @@ def page_health(a: date, dq: dict, rt: dict) -> None:
         c[2].metric("SUGGEST precision", pct(ch.get("suggest_precision")))
         c[3].metric("Candidate coverage", pct(ch.get("candidate_coverage")))
         st.caption(f"Run {ch.get('run_id')} on {ch.get('run_date')}; gate: {str(ch.get('gate_detail') or '')[:400]}")
+        c = st.columns(4)
+        c[0].metric(queries.EVAL_CLOSED, "see the KPI report")
+        st.caption(f"{queries.EVAL_CLOSED}: {queries.EVAL_CLOSED_DEF} It is not stored in a gold table, so the "
+                   f"cockpit cannot show its value. It is not {queries.LEDGER_CLOSED} (Overview).")
         table(runs.drop(columns=["kpis_json", "gate_detail"], errors="ignore"))
     else:
         st.caption("No model runs recorded in the last 60 days.")

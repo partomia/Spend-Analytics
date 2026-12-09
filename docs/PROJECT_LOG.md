@@ -2464,3 +2464,30 @@ before anything else was changed.
 - Tonight's run (2026-12-10 01:00 UTC) is the first nightly on R48: cai_deploy should log "champion
   unchanged, no deploy", and cd2b07d8 should switch to as_of 2026-12-08 in the background within 10 min
   of the run's dq passing.
+
+## 2026-12-09 (cont.): Phase 6 step 1, the Sub-ledger Reconciliation Cockpit built and run locally against live Impala, branch `feature/subledger`
+
+- **Code:** `app/subledger/` (new; Spend's app unchanged): `queries.py` (every read filtered on its
+  partition column and limited or aggregated; a pool of 6 Impala connections, a page's statements side
+  by side), `scorer_client.py` (match, classify_break, explain_balance, runtime; 15 s timeout, "scorer
+  unavailable" on any failure), `cockpit.py` (six pages, sidebar navigation so only the visited page
+  runs; cache per query, as_of and filters, TTL 300 s, scorer answers 60 s), `run.py` (CAI launcher,
+  port CDSW_APP_PORT, default 8091). WIP commit ef748db pushed first.
+- **Metric names:** "Ledger lines closed by rules" (Overview: 96.9% by count, 96,991 of 100,050, 96.7%
+  by amount on 2026-12-07) is not "Breaks closed by rules (evaluation)" (about 87%, KPI report, scored
+  against the ground truth, not in any gold table; the health page names it without a value). Both
+  definitions are in the cockpit and in SUBLEDGER_README.md.
+- **Tests:** `tests/subledger/test_cockpit.py`, 23 tests: every page renders against a Spark stub, a
+  guard fails any read of a growing table without its filter column or without LIMIT/aggregate, the
+  endpoint down on every page, the header (as_of, "23 critical + 1 warning pass, 6 reports", model
+  version). Full suite 561 passed, 5 warnings in 684.61 s (exit 0); the first run failed truth
+  isolation on the word break_truth in a label, reworded.
+- **Live, as_of 2026-12-07 (read-only, live scorer answering):**
+  - AppTest, one fresh process per page, cold / warm: Overview 4.76 / 0.09 s, Break queue 3.65 / 0.04,
+    Break detail 6.65 / 0.07, Trial balance 5.47 / 0.03, Account explainer 5.52 / 0.03, Model and data
+    health 3.17 / 0.08. Peak RSS 164-196 MB.
+  - `app/subledger/run.py`: HTTP 200 (and /_stcore/health 200) 1-2 s after start. Headless Chrome over
+    CDP on a fresh server: first load 5.58 s, then each page 1.5-6.0 s, no errors; server RSS peak 193 MB.
+  - Header: as_of 2026-12-07 | 23 critical + 1 warning pass, 6 reports | subledger-match registry v2
+    (model version 4). Trial balance nets to zero on all 103 branches; every nightly stage has output.
+- **Step 2 (CAI application) waits for Ravi's go.**
