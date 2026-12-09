@@ -2535,3 +2535,27 @@ before anything else was changed.
 - Full suite: 571 passed, 5 warnings in 791.45 s (exit 0).
 - **Open for Ravi:** the app runs at 4 vCPU while the profile says 2 (who resized it, and should the
   profile follow?); the cause of the five failed starts.
+
+## 2026-12-09 (cont.): cockpit profile at 4 vCPU; break queue default and memory readout prepared (d8512bc), branch `feature/subledger`
+
+- **Profile:** `ci/cai_profiles.py` sets the application to 4 vCPU / 8 GB, as on the cluster (Ravi).
+  `setup_cai` dry runs: subledger "exists", no change; Spend unchanged. `setup_cai` does not compare an
+  existing application's size; the cluster reports 4 vCPU / 8 GB (API and `platform_ctl status`).
+- **The five failed starts, unexplained:** 08:57 UTC at 2 vCPU, then 09:28, 09:34, 09:39:26 and 09:39:55
+  at 4 vCPU, each k8s exit code 1, not OOM; the start at 09:42:57 runs. Likely cause: files still
+  arriving with the 08:56 subl-sync-code run (code, requirements-subledger-app.txt and the Streamlit
+  install by `run.py`) when the starts ran. Not proven: the CAI API v2 has no application log.
+- **Prepared for the next planned restart, not deployed** (the restart waits for Ravi's go):
+  - Break queue: the default view is the items aged 0-30 days with candidate pairs in that as_of's
+    match_scoring_set (an EXISTS filtered on as_of), newest first; "All, oldest first" shows every item.
+    Live Impala, as_of 2026-12-07: 23,477 of 25,778 open breaks, 2.02 s; the first item has 5 pairs.
+  - Health page, "App container memory": in use, peak and limit from the cgroup files (v2
+    `memory.current` / `memory.max` / `memory.peak`, else v1), and this process's RSS and peak from
+    `/proc/self/status`. Standard library only (`app/subledger/memory.py`); on a laptop it says there is
+    no cgroup.
+  - Tests: the default view (only the item with pairs, newest first, the EXISTS and age filter in SQL,
+    no unfiltered read), "All" (oldest first), the memory readout on the page, cgroup v2 / v1 / none.
+    Cockpit and CI tests 62 passed; full suite 574 passed, 5 warnings in 735.57 s (exit 0).
+- **Untested on the cluster:** d8512bc runs on CAI only after subl-sync-code and an app restart
+  (`platform_ctl.py restart --only cai --project subledger`, dry run first). Then check: the break queue
+  default, "All", and the memory readout after visiting every page.
