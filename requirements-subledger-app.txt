@@ -1,0 +1,5 @@
+# Sub-ledger Reconciliation Cockpit (Phase 6): installed by app/subledger/run.py on CAI with --user and
+# -c ci/cai_runtime_constraints.txt (R46), on top of requirements-subledger.txt. Altair and pydeck come with
+# Streamlit; st.graphviz_chart renders DOT in the browser (no graphviz package).
+streamlit==1.64.0
+python-dotenv

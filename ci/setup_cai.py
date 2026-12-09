@@ -232,10 +232,12 @@ def ensure_app(wb: Workbench, project: dict, ready: bool, dry_run: bool, profile
         print(f"application {app_spec['name']}: would create ({app_spec['script']}, {app_spec['cpu']} vCPU / "
               f"{app_spec['memory']} GB)")
     else:
-        app = wb("POST", f"/projects/{pid}/applications", body={
-            "project_id": pid, "name": app_spec["name"], "subdomain": app_spec["subdomain"],
-            "script": app_spec["script"], "cpu": app_spec["cpu"], "memory": app_spec["memory"], "kernel": "python3",
-            "runtime_identifier": RUNTIME, "description": app_spec["description"]})
+        body = {"project_id": pid, "name": app_spec["name"], "subdomain": app_spec["subdomain"],
+                "script": app_spec["script"], "cpu": app_spec["cpu"], "memory": app_spec["memory"],
+                "kernel": "python3", "runtime_identifier": RUNTIME, "description": app_spec["description"]}
+        if "resource_group_id" in app_spec:
+            body["resource_group_id"] = app_spec["resource_group_id"]
+        app = wb("POST", f"/projects/{pid}/applications", body=body)
         print(f"application {app_spec['name']}: created ({app['id']}), subdomain {app_spec['subdomain']}")
 
 

@@ -10,7 +10,8 @@ The CAI projects ci/setup_cai.py builds, one profile each (docs/SUBLEDGER_SPEC.m
              subl-register-champion (the same registration alone), and the model
              subledger-scorer. No job depends on another: the sub-ledger DAG
              (cde/dags/subledger_dag.py) starts each with the night's as_of, which a dependent
-             run would not get. No application yet (Phase 6). Its own API v2 and Model API
+             run would not get. The application Sub-ledger Reconciliation Cockpit
+             (app/subledger/run.py, Phase 6) on the Second Resource Group. Its own API v2 and Model API
              keys (SUBL_CAI_API_KEY, SUBL_ENDPOINT_API_KEY), so either project rotates alone.
 
 A CAI job run takes no arguments: the run's environment (the DAG's SUBL_AS_OF / SUBL_RUN_ID), else the
@@ -111,6 +112,11 @@ SUBLEDGER = Profile(
     model={"name": "subledger-scorer", "file": "cai/subledger/model/predict.py", "cpu": 2, "memory": 8,
            "description": "Sub-ledger match, classify_break and explain_balance (R29)"},
     endpoint_prefix="SUBL_ENDPOINT",
+    # Phase 6: app/subledger/run.py installs requirements-subledger-app.txt (Streamlit) under the constraints itself,
+    # so requirements-subledger.txt and the scorer build stay without it
+    app={"name": "Sub-ledger Reconciliation Cockpit", "subdomain": "rsingh-subledger-cockpit",
+         "script": "app/subledger/run.py", "cpu": 2, "memory": 8, "resource_group_id": SECOND_RESOURCE_GROUP,
+         "description": "Streamlit cockpit over the sub-ledger gold tables (Impala) and subledger-scorer"},
     id_vars=(("subl-sync-code", "SUBL_CAI_SYNC_JOB_ID"), ("subl-model-training", "SUBL_CAI_TRAIN_JOB_ID"),
              ("subl-model-evaluation", "SUBL_CAI_EVALUATE_JOB_ID"), ("subl-score-breaks", "SUBL_CAI_SCORE_JOB_ID"),
              ("subl-deploy-scorer", "SUBL_CAI_DEPLOY_JOB_ID"), ("subl-register-champion", "SUBL_CAI_REGISTER_JOB_ID")),
