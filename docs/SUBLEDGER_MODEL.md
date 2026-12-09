@@ -4,7 +4,7 @@ The registered model `subledger-match`, served by the CAI model `subledger-score
 reconciliation break against its candidate counterparts and decides which pairs to match.
 
 Current champion: **subledger-match v2** in the CAI Registry (in-project MLflow version 4, local run
-151848a3040c, gate as_of 2026-12-06), served by deployment d4bc859e.
+151848a3040c, gate as_of 2026-12-06), served by build 7919f375, deployment 0f5d94d6 (2026-12-09).
 
 The detail behind every section is in [SUBLEDGER_SPEC.md](SUBLEDGER_SPEC.md) (rulings R20, R23, R30,
 R31, R45, R46, R47, R48) and [SUBLEDGER_PLAN.md](SUBLEDGER_PLAN.md) (Decisions 44, 45, 50). Every number
@@ -412,7 +412,8 @@ serving runtime's numpy 1.26.4. v2 was trained under the runtime's own packages 
   `endpoint.refresh_ttl_s` seconds (600; `SUBL_ENDPOINT_REFRESH_TTL_S`) and switches to it in-process,
   the model still loaded, once `match_scoring_set` has rows for it. A failed refresh keeps the current
   as_of and is logged. Every answer's `runtime.as_of` names the as_of it used. No restart or rebuild is
-  needed after a nightly run.
+  needed after a nightly run. **Not live yet:** the 2026-12-09 build with R48 (02c968fc) failed to
+  deploy; the endpoint serves build 7919f375, which loads its as_of at start-up.
 - **Serving versions in the runtime block.** Every scorer answer, errors included, carries a
   `runtime` block: model name, registry version, MLflow model version, local run id, the as_of served,
   and the serving engine's numpy, scikit-learn and python versions. The live contract test

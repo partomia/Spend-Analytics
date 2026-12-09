@@ -2364,3 +2364,63 @@ before anything else was changed.
     deploy" in the job's log);
   - one live match call answers on d4bc859e;
   - any CAI submit that timed out, and each CAI task's scheduling time.
+
+## 2026-12-09: Sub-ledger night 4 GO; R48 coded but its deploy failed (fallback restored v2); evaluation in Second Resource Group, branch `feature/subledger`
+
+- **The 2026-12-09 01:00 UTC run (as_of 2026-12-07, run subl-20261207-51d2084f): GO.**
+  - CDE: orchestration 1628 succeeded, 01:00:01-01:56 (56.0 min); the 11 stages succeeded: check-pins
+    0.9 min, generate-legs 7.1, generate-settlement 4.6, generate-ops-actions 4.5, build-journal 4.5,
+    build-balances 4.3, gl-rollup 2.0, reconcile 7.6, match-candidates 3.1, build-training-set 8.8,
+    dq-check 5.0.
+  - dq: 23 critical + 1 warning checks pass, 6 reports recorded (dq run 01:52:29).
+  - CAI: cai_sync adkhu2yj6ib3dgsh succeeded (scheduled 0.3 min, ran 0.1); cai_retrain skipped (not
+    Sunday); cai_score kkgbeup6rjbpatah (scheduled 0.3 min) ended **ENGINE_TIMEDOUT after 38 s with job
+    timeout 0**, yet wrote its outputs; cai_deploy iyrovn3uhic33cr1 succeeded (scheduled 0.2 min, ran
+    0.1): no build, d4bc859e unchanged. No CAI submit timed out.
+  - Scored for as_of 2026-12-07: model_match 1,573 rows (AUTO_MATCH 1,300: 90 MATCHED, 1,210 APPROVAL;
+    SUGGEST 273 REVIEW_RANKED); of 16,822 breaks, 15,249 NO_MATCH. break_triage 9,000 rows (CLAIM 5,561,
+    CUSTOMER_CREDIT 2,417, MATCH 940, WRITE_OFF 82).
+  - One live match call answered on d4bc859e with as_of 2026-12-06: the replica kept the as_of it
+    loaded, a day behind the night's run (the reason for R48).
+  - Open: why score's run reads ENGINE_TIMEDOUT with timeout 0 (as k243pj0r7fwi9z5l did on 12-08). No
+    change.
+- **R48, endpoint data freshness (spec R48, Decision 68):** `scorer.Freshness` re-reads the latest
+  dq-passed as_of at most every `endpoint.refresh_ttl_s` (600 s; SUBL_ENDPOINT_REFRESH_TTL_S) and switches
+  in-process with the model still loaded; a failed refresh keeps the current as_of and logs it;
+  `runtime.as_of` in every answer, checked by the contract test. The live read of the latest dq-passed
+  as_of returned 2026-12-07 (about 8.5 s from the laptop; the full start-up path 14 s).
+- **Deploy stall fallback:** `model_deploy.wait(stall_s=...)`: a new deployment "deploying" for 8 min
+  (SUBL_DEPLOY_STALL_MIN, `--stall-min`; the clock starts at the first "deploying") is stopped and the
+  last good build redeployed, not at the 25-min deadline. PHASE5_2_SESSION.md updated to match.
+- **subl-model-evaluation moved to Second Resource Group (Ravi's go):** group 3 nodes are m5.8xlarge,
+  32 vCPU / 128 GiB, autoscale 4-8, so 2 vCPU / 24 GB fits; no resize. `setup_cai --profile subledger
+  --dry-run --skip-serving`: one change ("would move to resource group 3"), then applied; on the cluster
+  evaluation is 2 vCPU / 24 GB in rg 3, the other five jobs unchanged, the scorer deployment in rg 0.
+- **Docs:** SUBLEDGER_MODEL.md cites R48; v2 numbers from subl_gold.subl_model_run run
+  subl-20261206-951d0f7a (one-click share 0.0031, recall 0.134 / 0.143, noise gap 0.0047, test window
+  2026-11-02 to 2026-12-06 / 20,096). start-stop-project.mdc names the CAI project rsingh-subledger.
+- **Tests:** full suite 531 passed, 5 warnings in 711.50 s (exit 0). Commit e208f72.
+- **Cluster, same day:**
+  - CDE repository rsingh-spend-anl-subl-pipeline synced at 05:25 UTC, signature e208f72.
+  - CAI project: subl-sync-code wpeb6nzuhhrdgfc1 (EXPECTED_GIT_SHA e208f72) ENGINE_SUCCEEDED
+    05:25:15-05:25:36; the 8 changed files match git by size.
+  - **subl-deploy-scorer 0y5u4udftb3olv4d (SUBL_DEPLOY_REBUILD=1): ENGINE_FAILED, NO-GO for R48.**
+    Submitted 05:26:42, ran 05:27:04-05:31:06. Build 02c968fc built in 39 s; its deployment c5a16880
+    **failed** at 05:30:02 (2 min 43 s after creation), with nothing in job_errors from the replica (it
+    died before predict.py's handler, like 3385588e on 12-08). CAI stopped d4bc859e at 05:27:59 when
+    c5a16880 started. **The fallback worked, unattended:** a new deployment 0f5d94d6 of the last good
+    build 7919f375 (v2, same environment) was created at 05:30:20 and deployed by 05:31:19. Endpoint down
+    about 3.3 min (05:27:59 to about 05:31:19). The failure came as "failed", not as a stall, so the new
+    8-minute rule did not fire.
+  - The endpoint after the fallback: one match call answered (registry_version 2, numpy 1.26.4, as_of
+    2026-12-07 because the replica just restarted; no runtime.as_of, old code).
+  - **Not run:** the live contract test with runtime.as_of = 2026-12-07 (the serving code has no
+    runtime.as_of). Not reproduced locally: the same start-up path on live Impala works.
+  - Replica and job logs cannot be read with the API key (job log download 404).
+- **Security:** a check script printed CAI job-run environments into the agent's tool output on this day,
+  including the Impala password, the endpoint API key and an access key. The script now prints named
+  variables only. Rotating SUBL_IMPALA_PASSWORD, SUBL_ENDPOINT_API_KEY and the model access key is Ravi's
+  decision.
+- **Pending (Ravi's go):** find why c5a16880 failed (the replica's log in the CAI UI, or a one-off CAI
+  job running predict.py's start-up under the runtime), then one more SUBL_DEPLOY_REBUILD=1 deploy
+  (about 3 min of downtime if it fails again) and the live contract test.
