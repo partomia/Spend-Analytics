@@ -176,6 +176,45 @@ The reports (recorded, never failed): lines in the head-office branch by event t
 positions per branch, overdraft by product, overdraft before reversals, pending items by file, and
 the form of check 5.
 
+## Reconciliation cockpit
+
+A Streamlit application over the gold tables (CDW Impala, read-only) and `subledger-scorer`
+(`app/subledger/`, Phase 6). The header shows the as_of displayed (default: the latest as_of whose run
+passed every blocking dq check), its dq status and the serving model, e.g. `subledger-match v2`.
+
+| Page | What it shows |
+|---|---|
+| Overview | ledger lines closed by rules (count and amount), AUTO_MATCH and SUGGEST counts, breaks by file and ageing, suspense (2900) ageing, a 30-as_of trend |
+| Break queue | breaks and suspense items filtered by file, triage action, ageing and amount band; the top candidates of one break from the scorer (`match`) |
+| Break detail | ledger and settlement sides, candidates, the triage label, the scorer's suggested action (`classify_break`) and the ops history |
+| Trial balance | by GL, branch and product, the net-to-zero check per branch, drill from a GL line to its journal lines and the source event |
+| Account explainer | `explain_balance` for an account and date: opening + journal lines = closing, with a tick when it ties |
+| Geography | open breaks by city (map tiles from basemaps.cartocdn.com, else latitude and longitude axes) and ATM cash (GL 1300) |
+| Data sources and lineage | the Spend snapshots the run pinned, the stages, gold tables, CAI jobs, model and endpoint as a graph |
+| Model and data health | the champion and its gate, nightly stage outputs, dq results, the endpoint's runtime block |
+
+AUTO_MATCH is shown as auto-closed, SUGGEST as REVIEW_RANKED (R34): there is no approval action. If the
+scorer does not answer within 15 s, every page still renders from the gold tables and says "scorer
+unavailable". Every read is filtered on its as_of or run date and limited or aggregated; a test fails
+any unfiltered read of a growing table.
+
+**On CAI.** Project `rsingh-subledger` > Applications > "Sub-ledger Reconciliation Cockpit", 8 GB on
+the Second Resource Group, at <https://rsingh-subledger-cockpit.federal-cml.federal.dp5i-5vkq.cloudera.site>
+(CAI login). A script or headless browser authenticates with the project's Model API key
+(`SUBL_ENDPOINT_API_KEY`) as `Authorization: Bearer`, on the page and its WebSocket. The app is created
+by `ci/setup_cai.py --profile subledger` (it never creates a second one), restarted with
+`platform_ctl.py restart --only cai --project subledger`, and runs the code the last `subl-sync-code`
+run put in the project. On 2026-12-09 (as_of 2026-12-07) the first page loaded in 2.3 s and each page
+in 0.5-4.6 s.
+
+**Locally**, against live Impala (credentials from `.env`): `.venv/bin/python app/subledger/run.py`,
+then <http://127.0.0.1:8091>. Peak server RSS through all eight pages: about 200 MB.
+
+![Overview](img/subledger_cockpit/overview.jpg)
+![Break queue](img/subledger_cockpit/break_queue.jpg)
+![Geography](img/subledger_cockpit/geography.jpg)
+![Data sources and lineage](img/subledger_cockpit/lineage.jpg)
+
 ## How to run it
 
 **Cluster window.** Manual cluster work (CDE or CAI runs, repository syncs, deploys) only between
@@ -184,8 +223,8 @@ nightly runs, this DAG included. Do not start anything that would still be runni
 (`.cursor/rules/cluster-window.mdc`).
 
 **Start, stop, status.** `scripts/platform_ctl.py` with `--project subledger` touches only the
-sub-ledger: the `rsingh-spend-anl-subl-*` Airflow schedule and CDE runs, the `subledger-scorer`
-deployment and active `subl-*` CAI job runs. It never touches Spend.
+sub-ledger: the `rsingh-spend-anl-subl-*` Airflow schedule and CDE runs, the cockpit application, the
+`subledger-scorer` deployment and active `subl-*` CAI job runs. It never touches Spend.
 
 ```bash
 .venv/bin/python scripts/platform_ctl.py status --project subledger
@@ -232,4 +271,5 @@ CAI project is set up with `ci/setup_cai.py --profile subledger`.
   - [PHASE4E_SESSION.md](sessions/PHASE4E_SESSION.md): a cluster dev environment (parked);
   - [PHASE5B_SESSION.md](sessions/PHASE5B_SESSION.md): the CAI project, jobs and scorer;
   - [PHASE5_2_SESSION.md](sessions/PHASE5_2_SESSION.md): the scorer's controlled fallback test;
+  - [PHASE6_SESSION.md](sessions/PHASE6_SESSION.md): the reconciliation cockpit on CAI;
   - [R1_SESSION.md](sessions/R1_SESSION.md) and [R1_FOLLOWUP_SESSION.md](sessions/R1_FOLLOWUP_SESSION.md): the Spend silver change the sub-ledger needed.

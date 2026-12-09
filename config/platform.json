@@ -1,5 +1,5 @@
 {
-  "_comment": "scripts/platform_ctl.py: what 'stop' and 'start' touch. projects = one project's workloads only (--project spend, the default, or subledger); platform = the shared CDP services of the environment as well (also used by sibling projects). Spend's CDE prefix also matches the sub-ledger's, so Spend excludes rsingh-spend-anl-subl-: neither project's stop or start ever acts on the other's. Each project calls CAI with its own API key (cai_key_env). The sub-ledger's CAI project has the subledger-scorer model and no application (Phase 6). No NiFi, Kafka, Flink or streaming here. spend-persona is the retired workbench model linked to the deleted private registry: stopped, never restarted.",
+  "_comment": "scripts/platform_ctl.py: what 'stop' and 'start' touch. projects = one project's workloads only (--project spend, the default, or subledger); platform = the shared CDP services of the environment as well (also used by sibling projects). Spend's CDE prefix also matches the sub-ledger's, so Spend excludes rsingh-spend-anl-subl-: neither project's stop or start ever acts on the other's. Each project calls CAI with its own API key (cai_key_env). The sub-ledger's CAI project has the subledger-scorer model and the application Sub-ledger Reconciliation Cockpit (Phase 6). No NiFi, Kafka, Flink or streaming here. spend-persona is the retired workbench model linked to the deleted private registry: stopped, never restarted.",
   "environment": "federal-cdp-env",
   "projects": {
     "spend": {
@@ -20,7 +20,7 @@
       "cai_host_env": ["SUBL_CAI_HOST", "SPEND_CAI_HOST"],
       "cai_key_env": "SUBL_CAI_API_KEY",
       "cai_job_prefix": "subl-",
-      "cai_apps": [],
+      "cai_apps": ["Sub-ledger Reconciliation Cockpit"],
       "cai_models": ["subledger-scorer"],
       "cai_scheduled_jobs": [],
       "cde_job_prefix": "rsingh-spend-anl-subl-",

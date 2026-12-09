@@ -2491,3 +2491,47 @@ before anything else was changed.
   - Header: as_of 2026-12-07 | 23 critical + 1 warning pass, 6 reports | subledger-match registry v2
     (model version 4). Trial balance nets to zero on all 103 branches; every nightly stage has output.
 - **Step 2 (CAI application) waits for Ravi's go.**
+
+## 2026-12-09 (cont.): Phase 6 steps 1b and 2, the cockpit on CAI, branch `feature/subledger`
+
+- **Step 1b** (945cecb): two more pages, Geography (open breaks by city on map tiles, else on latitude
+  and longitude axes; ATM cash on GL 1300) and Data sources and lineage (pinned Spend snapshots, stages,
+  gold tables, CAI jobs, model and endpoint as a graph). The header names the model as the CAI Registry
+  does, "subledger-match v2"; the MLflow model version moved to the health page. 4 more tests.
+- **Step 2** (8c89c82): the application in the subledger profile (`ci/cai_profiles.py`): "Sub-ledger
+  Reconciliation Cockpit", subdomain rsingh-subledger-cockpit, `app/subledger/run.py`, 2 vCPU / 8 GB,
+  Second Resource Group. `run.py` installs `requirements-subledger-app.txt` (Streamlit 1.64.0) under the
+  runtime constraints once per change (R46). Dry runs: subledger "would create" 1 application, Spend
+  unchanged.
+- **The interrupted session, reconstructed** (its /tmp logs and the CAI usage records; UTC):
+  - 08:54 subl-sync-code failed on a stale `.git/index.lock` in the project; the lock was deleted (no run
+    active) and the rerun at 08:56 succeeded (project at 8c89c82).
+  - 08:57 `setup_cai --profile subledger`: the POST timed out on the client after 60 s, but CAI created
+    the application (o841-z596-ena0-4ndk). Its first start (2 vCPU) failed.
+  - 09:28-09:39: four more starts failed (k8s exit code 1, not OOM), at 4 vCPU; 09:42:57 the start that
+    runs now. The resize to 4 vCPU and these restarts are in no log of the session: not explained.
+  - The full suite had run at 14:21 IST (571 passed, 802.82 s), before 8c89c82; the local server on
+    port 8091 was still running.
+- **Checks on the CAI app** (as_of 2026-12-07; headless Chrome with the Model API key as the
+  Authorization header, page and WebSocket): HTTP 200 (302 to the CAI login without the key), first page
+  2.28 s; all eight pages render, 0.5-4.6 s each, no traceback, no Impala error, scorer up. Header
+  "As of 2026-12-07 | DQ 23 critical + 1 warning pass, 6 reports | Serving model subledger-match v2".
+  - Drill-downs: `classify_break` answered (Break detail: CLAIM, raise a claim against the network);
+    `explain_balance` answered (Account explainer: ties, 103,836.28 + 2,236.08 = 106,072.36); `match`
+    answered with no candidates for the default break (615 days old).
+  - Geography: the server reaches basemaps.cartocdn.com, the browser loaded 8 tile resources and the map
+    drew; the fallback (no base map) renders on latitude and longitude axes (2 Vega charts).
+  - Container memory: not measured. The CAI API v2 reports only the 8 GB limit and the OOM flag
+    (`/api/v2/usage`: running, oom_killed false); the v1 engine API refuses the v2 key (401). Local
+    proxy, the same code through all eight pages against live Impala: 176-199 MB peak RSS.
+  - Project files equal 8c89c82 (sizes of every file the last three commits changed), so no sync or
+    restart was needed.
+- **platform_ctl** covers the app (`config/platform.json` subledger `cai_apps`): status lists it
+  (APPLICATION_RUNNING, 4 vCPU / 8 GB); stop dry run: pause the subl schedule, stop the application,
+  stop subledger-scorer deployment cd2b07d8; start dry run: nothing to start; restart dry run: only the
+  cockpit. Test: the sub-ledger restart posts only the cockpit's `:restart`, never Spend's app.
+- Local server on 8091 stopped (SIGKILL after SIGTERM did not end it in 7 s); port free.
+- Docs: SUBLEDGER_README.md "Reconciliation cockpit" section with four screenshots from the CAI app.
+- Full suite: 571 passed, 5 warnings in 791.45 s (exit 0).
+- **Open for Ravi:** the app runs at 4 vCPU while the profile says 2 (who resized it, and should the
+  profile follow?); the cause of the five failed starts.

@@ -8,8 +8,9 @@ alwaysApply: true
 Two projects share this repo: **Spend** (`--project spend`, the default) and the **sub-ledger**
 (`--project subledger`). Act on the one the user names; "the project" alone means Spend. For
 Spend that is the **Cloudera workloads** AND the **local app**: always handle both. The sub-ledger
-has Cloudera workloads only (no local app, no CAI application until Phase 6): the CDE schedule and
-runs, and the CAI project `rsingh-subledger` with the `subledger-scorer` deployment and `subl-*` jobs.
+has Cloudera workloads only (no local app): the CDE schedule and runs, and the CAI project
+`rsingh-subledger` with the application "Sub-ledger Reconciliation Cockpit", the `subledger-scorer`
+deployment and `subl-*` jobs.
 
 ## Cloudera (CAI application, spend-scorer / subledger-scorer models, CDE schedule/runs)
 
@@ -25,8 +26,8 @@ Use `scripts/platform_ctl.py` (what it touches: `config/platform.json`). Credent
 - Default `--scope project` only touches one project's workloads. Spend: the CAI app
   "Spend Analytics Application - Live", the `spend-scorer` / `spend-persona-registry`
   deployments, active `spend-*` job runs and the `rsingh-spend-anl-*` CDE schedule/runs, never
-  `rsingh-spend-anl-subl-*`. Sub-ledger: in the CAI project `rsingh-subledger`, the
-  `subledger-scorer` deployment and active `subl-*` job runs (its own key, `SUBL_CAI_API_KEY`); the
+  `rsingh-spend-anl-subl-*`. Sub-ledger: in the CAI project `rsingh-subledger`, the app
+  "Sub-ledger Reconciliation Cockpit", the `subledger-scorer` deployment and active `subl-*` job runs (its own key, `SUBL_CAI_API_KEY`); the
   `rsingh-spend-anl-subl-*` CDE schedule (`rsingh-spend-anl-subl-orchestration`, 01:00 UTC) and runs.
 - Stopping one project never stops the other. To stop both, run each `--project` in turn.
 - `--only cai` / `--only cde` limits the layers.

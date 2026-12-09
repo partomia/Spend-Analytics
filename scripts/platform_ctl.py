@@ -10,9 +10,9 @@ Two scopes:
   project   (default) the project's workloads only. spend: the CAI application, the spend-scorer and
             spend-persona-registry deployments, active spend-* job runs; the rsingh-spend-anl-*
             Airflow schedule and active CDE runs (not rsingh-spend-anl-subl-*). subledger: the
-            subledger-scorer deployment and active subl-* job runs of the CAI project rsingh-subledger
-            (no application until Phase 6); the rsingh-spend-anl-subl-* Airflow schedule and active
-            CDE runs. Iceberg tables, the CDE jobs
+            application Sub-ledger Reconciliation Cockpit, the subledger-scorer deployment and active
+            subl-* job runs of the CAI project rsingh-subledger; the rsingh-spend-anl-subl-* Airflow
+            schedule and active CDE runs. Iceberg tables, the CDE jobs
             and repository, the CAI jobs, the Airflow Variables and the Data Visualization dashboard
             stay as they are.
   platform  the project scope plus the environment's shared services: the CDW Impala virtual

@@ -125,7 +125,8 @@ def test_subledger_names_match_its_deploy_scripts_and_its_cai_profile(plat):
     assert prj["cde_dag_jobs"] == [re.search(r'DAG_JOB_NAME:-([\w-]+)\}', dag).group(1)]
     assert plat.PROJECTS["spend"]["cde_exclude_prefixes"] == [prj["cde_job_prefix"]]
     assert prj["cai_project"] == SUBLEDGER.name and prj["cai_models"] == [SUBLEDGER.model["name"]]
-    assert all(j["name"].startswith(prj["cai_job_prefix"]) for j in SUBLEDGER.jobs) and prj["cai_apps"] == []
+    assert all(j["name"].startswith(prj["cai_job_prefix"]) for j in SUBLEDGER.jobs)
+    assert prj["cai_apps"] == [SUBLEDGER.app["name"]] and SPEND.app["name"] not in prj["cai_apps"]
     # each project's own key: stopping the sub-ledger can never authenticate as Spend
     assert (prj["cai_host_env"], prj["cai_key_env"]) == (list(SUBLEDGER.host_env), SUBLEDGER.key_env)
     spend = plat.PROJECTS["spend"]
@@ -239,7 +240,7 @@ class StubCaiApi:
     """requests.request for the CAI API v2: a :restart without a JSON body is a 404, as on the cluster."""
 
     def __init__(self, app_status):
-        self.app_status, self.posts, self.post_code = app_status, [], 200
+        self.app_status, self.posts, self.post_code, self.apps = app_status, [], 200, None
 
     def __call__(self, method, url, headers=None, timeout=None, **kw):
         path = url.removeprefix("https://cai.example/api/v2")
@@ -247,7 +248,7 @@ class StubCaiApi:
             self.posts.append((path, kw.get("json")))
             return self._resp(404 if path.endswith(":restart") and "json" not in kw else self.post_code, "{}")
         if path.endswith("/applications"):
-            return self._resp(200, json.dumps({"applications": [
+            return self._resp(200, json.dumps({"applications": self.apps or [
                 {"id": "a1", "name": "Spend Analytics Application - Live", "status": self.app_status}]}))
         key = path.rsplit("/", 1)[-1]
         return self._resp(200, json.dumps({key: [], "model_builds": [], "model_deployments": []}))
@@ -294,15 +295,14 @@ def test_restart_is_cai_applications_only(plat, monkeypatch):
             plat.main(bad)
 
 
-def test_subledger_restart_touches_nothing_and_says_it_has_no_apps(plat, monkeypatch, capsys):
-    c = FakeCai("APPLICATION_RUNNING", "deployed")
-    c.apps = lambda: []
-    monkeypatch.setattr(plat, "Cai", lambda: c)
-    plat.main(["restart", "--only", "cai", "--project", "subledger"])
-    assert c.calls == []
-    out = capsys.readouterr().out
-    assert plat.ACTIONS == 0
-    assert "no apps" in out and "nothing to restart" in out
+def test_subledger_restart_touches_only_the_cockpit(plat, monkeypatch):
+    api = StubCaiApi("APPLICATION_RUNNING")
+    api.apps = [{"id": "a1", "name": "Spend Analytics Application - Live", "status": "APPLICATION_RUNNING"},
+                {"id": "a2", "name": "Sub-ledger Reconciliation Cockpit", "status": "APPLICATION_RUNNING"}]
+    monkeypatch.setattr(plat.requests, "request", api)
+    monkeypatch.setattr(plat, "PRJ", plat.PROJECTS["subledger"])
+    plat.cai_project("restart", _real_cai(plat))
+    assert api.posts == [("/projects/p1/applications/a2:restart", {})]
 
 
 def test_status_never_prints_a_job_environment(plat, capsys):
