@@ -774,3 +774,11 @@ only, misses included, and the generator is never tuned to make a model pass.
     falls back when the new deployment stays "deploying" for 8 min (`SUBL_DEPLOY_STALL_MIN`), not at the
     25-min deadline; subl-model-evaluation moves to Second Resource Group at 2 vCPU / 24 GB (Ravi), the
     subledger-scorer deployment stays on the default group.
+69. **Reproducible retraining and a row-order stability gate (R49, Phase 5b).** A retrain depended on
+    the order Impala returned the train window in (the classifier's bins come from a row sample drawn by
+    position): two fits of the same rows passed and failed the gate. The training and evaluation reads
+    now ORDER BY pair_id and `match_model.fit` sorts by pair_id before fitting, so a retrain repeats.
+    `evaluate_models` also refits on 5 seeded permutations of the same rows, chooses each operating point
+    the same way and gates each on the test window; PASS needs the deterministic model to pass and at
+    least 4 of the 5 permuted runs (`gate.stability_min_passes`). The per-run numbers and their min /
+    median / max go to `subl_model_run`.

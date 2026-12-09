@@ -68,7 +68,19 @@ def window(df: pd.DataFrame, s: dict, name: str) -> pd.DataFrame:
     return df[mask]
 
 
+def ordered(df: pd.DataFrame) -> pd.DataFrame:
+    """df in pair_id order: the fit depends on row order, since the classifier bins each feature from a
+    row sample drawn by position (R49)."""
+    return df.sort_values("pair_id", kind="mergesort", ignore_index=True)
+
+
+def fit(df: pd.DataFrame) -> HistGradientBoostingClassifier:
+    """The deterministic fit (R49): the same rows in any order give the same model."""
+    return train(ordered(df))
+
+
 def train(df: pd.DataFrame) -> HistGradientBoostingClassifier:
+    """The fit on df's rows in the order given; fit() is the order-independent entry."""
     from sklearn.ensemble import HistGradientBoostingClassifier   # not in the CDE python env (build-training-set)
 
     m = config.settings()["model"]

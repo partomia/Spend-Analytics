@@ -772,6 +772,27 @@ Phase 5.1 is accepted (verify 40/40, gate PASS).
   build then, not at NEW_DEADLINE_S (25 min), which stays as the outer limit. The 8 minutes start when the
   deployment first reads "deploying" (the build does not count); `SUBL_DEPLOY_STALL_MIN` or `--stall-min`
   changes it. On 2026-12-08 deployment 7558182d stayed "deploying" for 94 min with its replica restarting.
+- **R49 Reproducible retraining, and a row-order stability gate (2026-12-09, Ravi).** The ML demo
+  notebook found that a retrain depends on the order of its rows: `HistGradientBoostingClassifier` bins
+  each feature from a 200,000-row sample drawn by row position, and `train_models` read the train window
+  from Impala with no ORDER BY. On the 2026-12-07 training set two fits on the same 600,818 rows chose
+  AUTO_MATCH 0.877 and 0.873 and made 12 and 31 false test matches; the first passed the gate, the second
+  failed it (Wilson lower bound 0.994).
+  - **Deterministic input.** `train_models` and `evaluate_models` read `match_training_labelled` with
+    ORDER BY pair_id, and the rows are sorted by pair_id in pandas before the fit (`match_model.fit`). A
+    unit test fits the same rows in two different orders and requires identical predictions (maximum
+    absolute difference 0).
+  - **Stability check.** `evaluate_models` refits the model on the same training rows in 5 fixed
+    permuted orders (seeds 1-5, permutations of the pair_id-sorted rows), chooses each run's operating
+    point the same way on the validation window, and checks each on the test window. It reports per run
+    the AUTO_MATCH threshold, matches, false matches, precision and Wilson lower bound, then the min /
+    median / max across runs, and writes them to `subl_model_run`.
+  - **Gate rule.** PASS needs the deterministic model to pass AND at least 4 of the 5 permuted runs to
+    pass (`gate.stability_min_passes`). The check must not add more than about 10 minutes to
+    subl-model-evaluation.
+  - Retrain and gate once after the fix. A PASS registers a new champion (v3) and the night's cai_deploy
+    deploys it (a deploy on a champion change, about 45 s of endpoint gap); a FAIL keeps v2 serving.
+    Nothing is retuned either way.
 
 ### Volume notes
 

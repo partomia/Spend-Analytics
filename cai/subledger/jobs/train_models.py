@@ -85,6 +85,12 @@ def split(g: gold_reader.Gold, as_of: date) -> dict:
     return match_model.split_counts(per_day.set_index("score_date"))
 
 
+def train_rows(g: gold_reader.Gold, as_of: date) -> pd.DataFrame:
+    """The train window's labelled pairs in pair_id order (R49)."""
+    return g.read(SET, f"t.as_of = {d(as_of)} AND row_kind = 'PAIR' AND split_window = 'train'",
+                  ["pair_id", "score_date", "label", *FEATURES], order="pair_id")
+
+
 def run(g: gold_reader.Gold, as_of: date | None, run_id: str | None = None) -> dict:
     as_of = g.resolve(SET, as_of, run_id)
     c = counts(g, as_of)
@@ -95,9 +101,7 @@ def run(g: gold_reader.Gold, as_of: date | None, run_id: str | None = None) -> d
     # the windows the CDE stage wrote are the split's: the labelled per-day counts are the same rows
     if pair.loc["train", "last_day"] != s["train_end"] or pair.loc["validate", "last_day"] != s["val_end"]:
         raise SystemExit(f"split {s} differs from the training set's windows {pair[['first_day', 'last_day']]}")
-    tr = g.read(SET, f"t.as_of = {d(as_of)} AND row_kind = 'PAIR' AND split_window = 'train'",
-                ["score_date", "label", *FEATURES])
-    clf = match_model.train(tr)
+    clf = match_model.fit(train_rows(g, as_of))
     folder = match_model.model_dir(as_of)
     folder.mkdir(parents=True, exist_ok=True)
     fh = feature_hash()

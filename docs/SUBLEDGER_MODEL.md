@@ -140,6 +140,9 @@ Labels come from the reconciliation team's record, `subl_gold.ops_resolution` (`
 Unlabelled pairs teach nothing about matching and are left out of training and out of the
 label-based precision; they are not treated as negatives.
 
+Almost all negatives are implicit: only 28 of the team's 53,115 rejections name a candidate the model
+scores, so the 0 labels are nearly all the other candidates of a break the team confirmed.
+
 The team is simulated (`generate_ops_actions`) and makes mistakes on purpose: `ops.error_rate`
 (0.005) of its confirmations name the wrong pair, so the labels are realistic rather than identical
 to the truth. R30 measures the resulting noise at about 0.56% wrong confirmations.
@@ -208,9 +211,16 @@ before training and never adjusted by data (section 7).
 
 **What is chosen from data after training:** the two decision thresholds (section 8).
 
-The fit is deterministic for a fixed row order: `random_state=0` and no early stopping. It is not
-independent of the order, though (section 11): the feature bins are computed from a 200,000-row sample
-drawn by row position, and the training job reads its rows from Impala in no fixed order.
+**Reproducible retraining (R49).** The fit is deterministic: `random_state=0`, no early stopping, and a
+fixed row order. The order matters because the classifier computes each feature's bins from a
+200,000-row sample drawn by row position: before R49, `train_models` read its rows from Impala in no
+fixed order. On the 2026-12-07 training set (600,818 rows), two fits on the same rows in different
+orders moved 33,426 pairs' scores by more than 0.01 (up to 0.78), and two notebook runs on that set
+chose AUTO_MATCH thresholds of 0.877 and 0.873, with 12 and 31 false test matches: one passed the gate
+and the other failed it. Now the read has `ORDER BY pair_id`, and `match_model.fit` sorts by `pair_id`
+again before fitting (`match_model.train` is the fit on the order given). A unit test checks that the
+same rows in two orders give identical predictions, and that the unsorted fit does differ. Section 9
+gates on how much the result moves when the order changes.
 
 **From scores to matches** (`match_model.decide`). Scores alone can match one item twice. Day by day,
 the pairs at or above a threshold are taken in score order, best first, and a pair is kept only if
@@ -313,6 +323,16 @@ Every check must pass:
 | automation | share of the team's manual confirmations AUTO_MATCH made first > 0, and median days saved > 0 |
 | positives | the test window holds >= 1,000 team-confirmed pairs |
 | feature_hash | the run's feature definition equals the code's |
+| stability (R49) | at least 4 of 5 refits on permuted row orders pass the checks above |
+
+**Stability (R49).** The sorted order is one order among many, so a pass should not depend on it.
+`evaluate_models.stability` refits the model on the same training rows in five fixed permutations of
+`pair_id` order (seeds 1-5, `model.stability_seeds`), chooses each refit's operating point on
+validation the same way, and runs the checks above on the test window. PASS needs the deterministic
+run to pass and at least `gate.stability_min_passes` (4) of the 5 refits to pass. Each refit's AUTO
+threshold, matches, false matches, precision and Wilson lower bound go to `subl_model_run`
+(`stability_json`), with the min / median / max across refits in `stability_*` columns and the time
+taken in `stability_duration_s`.
 
 Reported, not gated: the SUGGEST band, the noise gap, candidate coverage, recall per break type and
 per file, triage macro F1 (below 0.85 a triage classifier is due, R26; not a FAIL) and the old Phase 5
@@ -392,13 +412,6 @@ serving runtime's numpy 1.26.4. v2 was trained under the runtime's own packages 
   the 0.85 target; v1's per-label F1: MATCH 0.729, WRITE_OFF 0.826, CLAIM 0.815. R26 makes a triage
   classifier trained on the team's record due; it is in Phase 5.2's scope.
 - **Hyperparameters are untuned** (section 7).
-- **A retrain is not reproducible yet.** `HistGradientBoostingClassifier` bins each feature from a
-  200,000-row sample drawn by row position, and `train_models` reads the train window from Impala with
-  no ORDER BY. On the 2026-12-07 training set (600,818 rows), two fits on the same rows in different
-  orders gave different bins, and 33,426 pairs' scores moved by more than 0.01 (up to 0.78). Two
-  notebook runs on that set chose AUTO_MATCH thresholds of 0.877 and 0.873 and made 12 and 31 false test
-  matches: the first passed the gate, the second failed it on the Wilson bound (0.994). The fix, sorting
-  the rows by `pair_id` before the fit, is a change to the training job and needs its own cluster run.
 - **The answer key exists only because the data is synthetic.** Threshold choice and the gate read
   `break_truth`. Every KPI above is measured against a generator's truth, and the generator also
   decides how hard the breaks are; real data would bring break patterns it does not model. A real

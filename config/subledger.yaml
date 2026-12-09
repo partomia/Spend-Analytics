@@ -248,6 +248,7 @@ gate:
   wape_ratio_max: 0.9               # cash forecast WAPE / seasonal-naive WAPE, as in Spend
   combined_precision_min: 0.995     # rules + model matches of the test window, vs break_truth (R24)
   min_test_positives: 1000          # ops-confirmed pairs in the test window; fewer: widen it (R24)
+  stability_min_passes: 4           # R49: of the model.stability_seeds refits on permuted row orders
 
 model:
   # match model (R23, Decision 44): point-in-time breaks, labels from ops_resolution
@@ -262,6 +263,8 @@ model:
   pool_horizon_days: 30             # an open item is a candidate up to this many days after its txn date
   max_iter: 300                     # HistGradientBoostingClassifier
   learning_rate: 0.1
+  # R49: evaluate_models refits on the training rows in these seeded permutations of pair_id order
+  stability_seeds: [1, 2, 3, 4, 5]
   forecaster: amazon/chronos-2
   device: ""
   local_dir: ""

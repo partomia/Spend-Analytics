@@ -105,9 +105,11 @@ class Gold:
             logger.info("pinned %s at snapshot %s", name, self.pins[name])
         return self._table_expr(name, self.pins[name])
 
-    def read(self, table: str, where: str | None = None, columns: list[str] | None = None) -> pd.DataFrame:
+    def read(self, table: str, where: str | None = None, columns: list[str] | None = None,
+             order: str | None = None) -> pd.DataFrame:
         cols = ", ".join(f"`{c}`" for c in columns) if columns else "*"
-        sql = f"SELECT {cols} FROM {self.src(table)} t" + (f" WHERE {where}" if where else "")
+        sql = (f"SELECT {cols} FROM {self.src(table)} t" + (f" WHERE {where}" if where else "")
+               + (f" ORDER BY {order}" if order else ""))
         return _typed(self.query(sql), table)
 
     def latest_as_of(self, table: str, run_id: str | None = None) -> date | None:

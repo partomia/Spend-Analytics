@@ -146,7 +146,8 @@ def test_impala_writes_add_the_columns_a_table_lacks():
     g.st = St()
     g.ensure("subl_model_run")
     alter = [s for s in g.st.sql if s.startswith("ALTER")]
-    assert len(alter) == 1 and "ADD COLUMNS (`train_cloudpickle` STRING, `train_python` STRING)" in alter[0]
+    added = ", ".join(f"`{c}` {t}" for c, t in schema.TABLES["subl_model_run"][-2:])
+    assert len(alter) == 1 and f"ADD COLUMNS ({added})" in alter[0]
     assert not any("DROP" in s for s in g.st.sql)
 
 

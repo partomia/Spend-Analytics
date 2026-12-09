@@ -140,6 +140,38 @@ def test_suggest_band_is_review_ranked_until_released(monkeypatch):
     assert any(x.startswith("INFO SUGGEST") and "not released: REVIEW_RANKED" in x for x in lines)
 
 
+def test_fit_is_independent_of_row_order(monkeypatch):
+    """R49: the classifier bins features from a 200,000-row sample drawn by position, so more rows than
+    that in another order give another model; fit() sorts by pair_id first."""
+    from subledger.feature_names import FEATURES
+    base = config.settings()
+    monkeypatch.setattr(config, "settings", lambda: {**base, "model": {**base["model"], "max_iter": 5}})
+    rng = np.random.default_rng(7)
+    n = 250_000
+    df = pd.DataFrame(rng.normal(size=(n, len(FEATURES))), columns=FEATURES)
+    df.insert(0, "pair_id", [f"p{i:07d}" for i in range(n)])
+    df["label"] = (df[FEATURES[0]] + rng.normal(scale=0.5, size=n) > 0).astype(int)
+    shuffled = df.sample(frac=1, random_state=11)
+    probe = df.head(20_000)
+    a, b = (match_model.score(match_model.fit(x), probe) for x in (df, shuffled))
+    assert np.max(np.abs(a - b)) == 0
+    raw = match_model.score(match_model.train(shuffled), probe)
+    assert np.max(np.abs(a - raw)) > 0                   # the control: unsorted, the order does matter
+
+
+def test_stability_gate_needs_enough_permuted_runs():
+    cfg = {**config.settings()["gate"], "stability_min_passes": 4}
+    summ = {k: {"min": 0.9, "median": 0.9, "max": 0.9} for k in ("auto_threshold", "false_matches", "wilson_lb")}
+    st = lambda k: {"runs": [{"passed": i < k} for i in range(5)], "summary": summ}  # noqa: E731
+    assert gate.stability(st(4), cfg)[0] and not gate.stability(st(3), cfg)[0]
+    ok, line = gate.stability(None, cfg)
+    assert not ok and line.startswith("FAIL stability (R49): not measured")
+    passed, lines = gate.with_stability(True, ["PASS a", "FAIL b", "INFO c"], st(5), cfg)
+    assert passed is True and lines[2].startswith("PASS stability") and lines[3] == "INFO c"
+    assert gate.with_stability(False, ["FAIL a"], st(5), cfg)[0] is False   # the model itself must pass
+    assert gate.with_stability(True, ["PASS a"], st(3), cfg)[0] is False
+
+
 def test_wilson_lower_bound():
     assert evaluation.wilson_lower(0, 0) is None
     assert evaluation.wilson_lower(362, 362) == pytest.approx(0.98955, abs=1e-4)

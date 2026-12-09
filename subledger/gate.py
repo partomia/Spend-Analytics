@@ -10,6 +10,8 @@ PASS / FAIL form.
                    days to close it saved: both > 0
   positives        the test window holds >= gate.min_test_positives ops-confirmed pairs
   feature_hash     the run's feature definition equals the code's
+  stability        (R49, stability()) at least gate.stability_min_passes of the refits on permuted orders
+                   of the same training rows pass the checks above, each at its own operating point
 Reported, not gated: the SUGGEST band (precision, the one-click share of the manual confirmations,
 median days saved), the noise gap, candidate coverage, recall, triage macro F1 (R26: below
 gate.triage_macro_f1_min a separate classifier is due, not a FAIL), and the Phase 5 operating point
@@ -79,3 +81,30 @@ def evaluate(kpis: dict, cfg: dict, code_hash: str | None = None) -> tuple[bool,
                  f"ops-label precision of AUTO_MATCH validate {_fmt(kpis.get('ops_precision_validate'))}, "
                  f"test {_fmt(kpis.get('ops_precision_test'))}")
     return passed, lines
+
+
+def _span(summary: dict, key: str, fmt: str) -> str:
+    s = summary.get(key) or {}
+    if s.get("min") is None:
+        return "n/a"
+    return " / ".join(format(s[k], fmt) for k in ("min", "median", "max"))
+
+
+def stability(st: dict | None, cfg: dict) -> tuple[bool, str]:
+    """R49: at least gate.stability_min_passes of the permuted-order refits pass; not measured is a FAIL."""
+    need = int(cfg["stability_min_passes"])
+    runs = (st or {}).get("runs") or []
+    if not runs:
+        return False, f"FAIL stability (R49): not measured; needs >= {need} permuted-order refits that pass"
+    k, s = sum(bool(r["passed"]) for r in runs), st["summary"]
+    ok = k >= need
+    return ok, (f"{'PASS' if ok else 'FAIL'} stability (R49): {k} of {len(runs)} permuted-order refits pass "
+                f"(>= {need}); min / median / max: AUTO threshold {_span(s, 'auto_threshold', '.4f')}, "
+                f"false matches {_span(s, 'false_matches', '.0f')}, Wilson LB {_span(s, 'wilson_lb', '.5f')}")
+
+
+def with_stability(passed: bool, lines: list[str], st: dict | None, cfg: dict) -> tuple[bool, list[str]]:
+    """evaluate()'s result with the R49 check after its PASS / FAIL lines: PASS needs both."""
+    ok, line = stability(st, cfg)
+    n = sum(1 for x in lines if x.startswith(("PASS ", "FAIL ")))
+    return passed and ok, [*lines[:n], line, *lines[n:]]

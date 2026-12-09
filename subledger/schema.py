@@ -299,6 +299,16 @@ TABLES = {
         # the evaluated model's training engine, as its MLflow run recorded it (R46)
         ("train_numpy", "STRING"), ("train_pandas", "STRING"), ("train_scikit_learn", "STRING"),
         ("train_scipy", "STRING"), ("train_cloudpickle", "STRING"), ("train_python", "STRING"),
+        # R49: refits on permuted orders of the training rows; min / median / max across them, per run in the json
+        ("stability_runs", "INT"), ("stability_passed_runs", "INT"),
+        ("stability_auto_threshold_min", "DOUBLE"), ("stability_auto_threshold_median", "DOUBLE"),
+        ("stability_auto_threshold_max", "DOUBLE"), ("stability_matches_min", "DOUBLE"),
+        ("stability_matches_median", "DOUBLE"), ("stability_matches_max", "DOUBLE"),
+        ("stability_false_matches_min", "DOUBLE"), ("stability_false_matches_median", "DOUBLE"),
+        ("stability_false_matches_max", "DOUBLE"), ("stability_precision_min", "DOUBLE"),
+        ("stability_precision_median", "DOUBLE"), ("stability_precision_max", "DOUBLE"),
+        ("stability_wilson_lb_min", "DOUBLE"), ("stability_wilson_lb_median", "DOUBLE"),
+        ("stability_wilson_lb_max", "DOUBLE"), ("stability_duration_s", "DOUBLE"), ("stability_json", "STRING"),
     ],
 }
 

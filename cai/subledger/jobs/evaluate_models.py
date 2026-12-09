@@ -86,16 +86,27 @@ BREAK_COLS = ["break_side", "item_id", "score_date", "gl_code", "amount", "recor
               "open_at_triage"]
 
 
+def pair_rows(g: gold_reader.Gold, as_of: date) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(validate and test pairs with their features, test-window breaks), in a fixed order (R49)."""
+    where = f"t.as_of = {d(as_of)}"
+    rows = g.read(SET, f"{where} AND row_kind = 'PAIR' AND split_window IN ('validate', 'test')", PAIR_COLS,
+                  order="pair_id")
+    breaks = g.read(SET, f"{where} AND row_kind = 'BREAK'", BREAK_COLS, order="break_side, item_id")
+    return rows, breaks
+
+
+def scored(rows: pd.DataFrame, clf) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(validate pairs, test pairs) scored by clf, without the features."""
+    out = rows.drop(columns=FEATURES).assign(score=match_model.score(clf, rows))
+    val = out[out["split_window"] == "validate"].reset_index(drop=True)
+    test = out[out["split_window"] == "test"].reset_index(drop=True)
+    return val, test
+
+
 def scored_sets(g: gold_reader.Gold, as_of: date, clf) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """(validate pairs, test pairs, test-window breaks), the pairs scored by clf."""
-    where = f"t.as_of = {d(as_of)}"
-    rows = g.read(SET, f"{where} AND row_kind = 'PAIR' AND split_window IN ('validate', 'test')", PAIR_COLS)
-    rows["score"] = match_model.score(clf, rows)
-    breaks = g.read(SET, f"{where} AND row_kind = 'BREAK'", BREAK_COLS)
-    rows = rows.drop(columns=FEATURES)
-    val = rows[rows["split_window"] == "validate"].reset_index(drop=True)
-    test = rows[rows["split_window"] == "test"].reset_index(drop=True)
-    return val, test, breaks
+    rows, breaks = pair_rows(g, as_of)
+    return (*scored(rows, clf), breaks)
 
 
 def triaged(breaks: pd.DataFrame, pairs: pd.DataFrame) -> pd.DataFrame:
@@ -108,36 +119,18 @@ def triaged(breaks: pd.DataFrame, pairs: pd.DataFrame) -> pd.DataFrame:
     return tb
 
 
-def run(g: gold_reader.Gold, as_of: date | None, run_id: str | None, register: bool = False) -> dict:
-    started = time.time()
-    as_of = g.resolve(SET, as_of, run_id)
-    folder = match_model.model_dir(as_of)
-    tr = json.loads((folder / "train.json").read_text())
-    run_id = run_id or tr["run_id"]
-    val_end = date.fromisoformat(tr["val_end"])
-    with open(folder / "model.pkl", "rb") as fh:
-        bundle = pickle.load(fh)
-    val, pairs, breaks = scored_sets(g, as_of, bundle["model"])
+def assess(as_of: date, window: tuple[date, date], val: pd.DataFrame, pairs: pd.DataFrame, breaks: pd.DataFrame,
+           tl: evaluation_pd.Truth, rules: tuple[int, int], manual: pd.DataFrame, tr: dict) -> dict:
+    """One scored model through R30 and R31: the operating point on validation, the bands on the test
+    window, the KPIs and gate.evaluate. rules and manual are the window's (the same for every model)."""
     tri = triaged(breaks, pairs)
-    tri.to_parquet(folder / "triage.parquet", index=False)
-    window = (val_end + pd.Timedelta(days=1).to_pytimedelta(), as_of)
-
-    # R30: the operating point on the validation window, against the answer key
-    tl = evaluation_pd.Truth(evaluation_pd.truth(g, as_of))
     op = evaluation_pd.operating_point(val, tl.label(val))
-    (folder / "pr_curve.json").write_text(json.dumps(op, indent=2, default=str))
-    evaluation_pd.pr_curve_svg(op, folder / "pr_curve.svg")
     auto, sug = op["auto_threshold"], op["suggest_threshold"]
-
-    # R31: the bands on the test window, and the Phase 5 rule on the same model
     sc = pairs["score"].to_numpy()
     parts = [match_model.decide_bands(pairs, sc, auto, sug)] if auto is not None else []
     parts.append(match_model.decide(pairs, sc, op["phase5"]["threshold"]).assign(band="PHASE5"))
     decisions = pd.concat(parts, ignore_index=True)
-    decisions.to_parquet(folder / "decisions.parquet", index=False)
-    kpis = evaluation_pd.model_kpis(as_of, window, decisions, pairs, breaks, tri, tl,
-                                    evaluation_pd.rules_counts(g, as_of, *window),
-                                    evaluation_pd.confirmations(g, as_of, *window))
+    kpis = evaluation_pd.model_kpis(as_of, window, decisions, pairs, breaks, tri, tl, rules, manual)
     lab = decisions[(decisions["band"] == "AUTO_MATCH") & decisions["label"].notna()]
     kpis.update({k: tr[k] for k in ("test_positives", "window_widened", "feature_hash")})
     kpis.update({
@@ -151,8 +144,71 @@ def run(g: gold_reader.Gold, as_of: date | None, run_id: str | None, register: b
         "min_auto_matches_for_lb": evaluation_pd._lb_n(float(config.settings()["gate"]["auto_match_wilson_lb_min"])),
         "suggest_released": bool(config.settings()["model"]["operating_point"]["suggest_released"]),
     })
-    champ = tracking.champion() if tracking.enabled() else None
     passed, lines = gate.evaluate(kpis, config.settings()["gate"], feature_hash())
+    return {"op": op, "triage": tri, "decisions": decisions, "kpis": kpis, "passed": passed, "lines": lines}
+
+
+STABILITY_KPIS = {"auto_threshold": "auto_threshold", "matches": "model_matches",
+                  "false_matches": "model_false_matches", "precision": "model_precision",
+                  "wilson_lb": "model_precision_wilson_lb"}
+
+
+def stability(g: gold_reader.Gold, as_of: date, window: tuple[date, date], rows: pd.DataFrame,
+              breaks: pd.DataFrame, tl: evaluation_pd.Truth, rules: tuple[int, int], manual: pd.DataFrame,
+              tr: dict) -> dict:
+    """R49: refit on the training rows in each model.stability_seeds permutation of pair_id order, and
+    assess each refit like the model itself: per run and min / median / max across runs."""
+    import numpy as np
+
+    from cai.subledger.jobs.train_models import train_rows
+    started = time.time()
+    base = match_model.ordered(train_rows(g, as_of))
+    runs = []
+    for seed in [int(s) for s in config.settings()["model"]["stability_seeds"]]:
+        t0 = time.time()
+        clf = match_model.train(base.iloc[np.random.default_rng(seed).permutation(len(base))])
+        a = assess(as_of, window, *scored(rows, clf), breaks, tl, rules, manual, tr)
+        runs.append({"seed": seed, **{k: a["kpis"].get(v) for k, v in STABILITY_KPIS.items()},
+                     "passed": a["passed"], "seconds": round(time.time() - t0, 1)})
+        logger.info("stability seed %s: %s", seed, runs[-1])
+    summary = {}
+    for k in STABILITY_KPIS:
+        v = [r[k] for r in runs if r[k] is not None]
+        summary[k] = ({"min": float(min(v)), "median": float(np.median(v)), "max": float(max(v))} if v
+                      else {"min": None, "median": None, "max": None})
+    return {"runs": runs, "passed_runs": sum(bool(r["passed"]) for r in runs), "summary": summary,
+            "duration_s": round(time.time() - started, 1)}
+
+
+def run(g: gold_reader.Gold, as_of: date | None, run_id: str | None, register: bool = False) -> dict:
+    started = time.time()
+    as_of = g.resolve(SET, as_of, run_id)
+    folder = match_model.model_dir(as_of)
+    tr = json.loads((folder / "train.json").read_text())
+    run_id = run_id or tr["run_id"]
+    val_end = date.fromisoformat(tr["val_end"])
+    with open(folder / "model.pkl", "rb") as fh:
+        bundle = pickle.load(fh)
+    rows, breaks = pair_rows(g, as_of)
+    val, pairs = scored(rows, bundle["model"])
+    window = (val_end + pd.Timedelta(days=1).to_pytimedelta(), as_of)
+
+    # R30 on the validation window and R31 on the test window, against the answer key
+    tl = evaluation_pd.Truth(evaluation_pd.truth(g, as_of))
+    rules, manual = evaluation_pd.rules_counts(g, as_of, *window), evaluation_pd.confirmations(g, as_of, *window)
+    a = assess(as_of, window, val, pairs, breaks, tl, rules, manual, tr)
+    op, kpis = a["op"], a["kpis"]
+    auto, sug = op["auto_threshold"], op["suggest_threshold"]
+    a["triage"].to_parquet(folder / "triage.parquet", index=False)
+    (folder / "pr_curve.json").write_text(json.dumps(op, indent=2, default=str))
+    evaluation_pd.pr_curve_svg(op, folder / "pr_curve.svg")
+    a["decisions"].to_parquet(folder / "decisions.parquet", index=False)
+
+    # R49: the same rows refitted in permuted orders; PASS needs the model and enough of them
+    st = stability(g, as_of, window, rows, breaks, tl, rules, manual, tr)
+    kpis["stability"] = st
+    passed, lines = gate.with_stability(a["passed"], a["lines"], st, config.settings()["gate"])
+    champ = tracking.champion() if tracking.enabled() else None
 
     # the operating point is the model's metadata: the bundle, the run's params, the version's tags
     point = {"auto_threshold": auto, "suggest_threshold": sug, "noise_gap": op["noise_gap"]}
@@ -199,6 +255,9 @@ def run(g: gold_reader.Gold, as_of: date | None, run_id: str | None, register: b
     }
     libs = tracking.recorded_libraries(tr["mlflow_run_id"]) if tracking.enabled() and tr.get("mlflow_run_id") else {}
     row.update({f"train_{n.replace('-', '_')}": libs.get(n) for n in tracking.LIBRARIES})
+    row.update({"stability_runs": len(st["runs"]), "stability_passed_runs": st["passed_runs"],
+                "stability_duration_s": st["duration_s"], "stability_json": json.dumps(st, default=str)})
+    row.update({f"stability_{k}_{m}": st["summary"][k][m] for k in STABILITY_KPIS for m in ("min", "median", "max")})
     g.write_run("subl_model_run", pd.DataFrame([row]))
     for line in lines:
         print(line, flush=True)
