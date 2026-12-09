@@ -407,11 +407,13 @@ serving runtime's numpy 1.26.4. v2 was trained under the runtime's own packages 
   `ci/model_deploy.py` stops it, redeploys the last good build (15 minutes allowed) and the job fails.
   This path is unit-tested; its first controlled test on the cluster is planned in
   `docs/sessions/PHASE5_2_SESSION.md`.
-- **Endpoint data freshness** (R48). The scorer re-reads the latest dq-passed as_of (the latest
-  `subl_ref.source_snapshot` as_of whose run's latest dq run passed every blocking check) at most every
-  `endpoint.refresh_ttl_s` seconds (600; `SUBL_ENDPOINT_REFRESH_TTL_S`) and switches to it in-process,
-  the model still loaded, once `match_scoring_set` has rows for it. A failed refresh keeps the current
-  as_of and is logged. Every answer's `runtime.as_of` names the as_of it used. No restart or rebuild is
+- **Endpoint data freshness** (R48). A replica starts without an Impala call, on the as_of its bundle
+  records (the latest dq-passed as_of at deploy time, else the champion's gate as_of). A background
+  thread then re-reads the latest dq-passed as_of (the latest `subl_ref.source_snapshot` as_of whose
+  run's latest dq run passed every blocking check) once after start-up and every
+  `endpoint.refresh_ttl_s` seconds (600; `SUBL_ENDPOINT_REFRESH_TTL_S`), with the Impala connect and each
+  query bounded at 20 s, and switches to it in-process, the model still loaded, once `match_scoring_set`
+  has rows for it. A failed refresh keeps the current as_of and is logged to stdout and stderr. Every answer's `runtime.as_of` names the as_of it used. No restart or rebuild is
   needed after a nightly run. **Not live yet:** the 2026-12-09 build with R48 (02c968fc) failed to
   deploy; the endpoint serves build 7919f375, which loads its as_of at start-up.
 - **Serving versions in the runtime block.** Every scorer answer, errors included, carries a

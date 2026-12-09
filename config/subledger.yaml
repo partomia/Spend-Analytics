@@ -275,7 +275,9 @@ endpoint:
   url: ""                           # SUBL_ENDPOINT_URL (subledger-scorer)
   access_key: ""
   api_key: ""
-  refresh_ttl_s: 600                # R48: the scorer re-reads the latest dq-passed as_of at most this often
+  refresh_ttl_s: 600                # R48: the scorer re-reads the latest dq-passed as_of this often, in the background
+  connect_timeout_s: 20             # R48: a refresh's Impala connect, then each of its queries, is bounded
+  query_timeout_s: 20
 
 # rule triage of open breaks (R26, Decision 47)
 triage:

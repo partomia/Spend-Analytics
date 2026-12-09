@@ -26,6 +26,19 @@ def test_export_then_load_gives_the_same_model_and_operating_point(tmp_path):
     assert json.loads((tmp_path / champion_bundle.META).read_text())["run_id"] == "run-a"
 
 
+def test_the_bundle_records_the_as_of_a_replica_starts_on(tmp_path):
+    """R48: the deploy's latest dq-passed as_of, else none (the replica then starts on the gate as_of)."""
+    from datetime import date
+
+    from subledger import scorer
+    model, champ = _champ()
+    champion_bundle.export("run-a", tmp_path, champion=(model, {**champ, "as_of": "2026-12-06"}),
+                           serving_as_of=date(2026, 12, 7))
+    assert scorer.startup_as_of(champion_bundle.load(tmp_path)[1]) == date(2026, 12, 7)
+    champion_bundle.export("run-a", tmp_path, champion=(model, {**champ, "as_of": "2026-12-06"}))
+    assert scorer.startup_as_of(champion_bundle.load(tmp_path)[1]) == date(2026, 12, 6)
+
+
 def test_only_the_registered_versions_run_is_exported(tmp_path):
     with pytest.raises(RuntimeError, match="not the registered version's run run-b"):
         champion_bundle.export("run-b", tmp_path, champion=_champ("run-a"))

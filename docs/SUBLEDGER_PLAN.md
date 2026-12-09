@@ -768,7 +768,9 @@ only, misses included, and the generator is never tuned to make a model pass.
     blocking check, and when that differs from the served as_of and `match_scoring_set` has rows for
     it, re-pins a copy of the gold reader and swaps in a context for it, the champion unchanged. A
     failure keeps the current context and is logged. `runtime.as_of` names the as_of of every answer;
-    the contract test checks it against the latest dq-passed as_of. The same day: subl-deploy-scorer
+    the contract test checks it against the latest dq-passed as_of. Amended the same day: start-up makes
+    no Impala call (the bundle's serving_as_of), the refresh runs in a background thread with 20 s bounds
+    on the connect and each query, and errors also go to stdout and stderr. The same day: subl-deploy-scorer
     falls back when the new deployment stays "deploying" for 8 min (`SUBL_DEPLOY_STALL_MIN`), not at the
     25-min deadline; subl-model-evaluation moves to Second Resource Group at 2 vCPU / 24 GB (Ravi), the
     subledger-scorer deployment stays on the default group.

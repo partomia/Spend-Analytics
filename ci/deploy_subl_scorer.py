@@ -92,7 +92,21 @@ def export_champion(version: dict) -> dict:
         raise SystemExit("a build needs the champion exported from the CAI project's file store: run the CAI "
                          "job subl-deploy-scorer (or this script in a rsingh-subledger session)")
     from subledger import champion_bundle
-    return champion_bundle.export(version["local_run_id"])
+    return champion_bundle.export(version["local_run_id"], serving_as_of=serving_as_of())
+
+
+def serving_as_of(timeout_s: float = 60):
+    """R48: the latest dq-passed as_of, recorded in the bundle so the replica starts on it without an Impala
+    call; None (the replica then starts on the champion's gate as_of) when Impala does not answer."""
+    from subledger import gold_reader, scorer
+    try:
+        gold = gold_reader.connect()
+        v = scorer.bounded(lambda: scorer.latest_passed_as_of(gold), timeout_s, "the latest dq-passed as_of query")
+        print(f"serving as_of for the bundle: {v}")
+        return v
+    except Exception as e:  # noqa: BLE001
+        print(f"serving as_of not read ({type(e).__name__}: {e}): the replica starts on the champion's as_of")
+        return None
 
 
 def workbench() -> Workbench:

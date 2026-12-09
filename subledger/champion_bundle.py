@@ -20,9 +20,10 @@ DIR = config.ROOT / "cai" / "subledger" / "model" / "champion"
 MODEL, META = "model.pkl", "champion.json"
 
 
-def export(local_run_id: str, folder: Path = DIR, champion=None) -> dict:
+def export(local_run_id: str, folder: Path = DIR, champion=None, serving_as_of=None) -> dict:
     """The file-store champion (or champion=(model, champ), tests) into folder, if it is the run
-    local_run_id names (the registered version's); RuntimeError otherwise."""
+    local_run_id names (the registered version's); RuntimeError otherwise. serving_as_of (R48): the as_of
+    the replica serves until its first refresh."""
     if champion is None:
         from subledger import tracking
         champion = tracking.load_champion() if tracking.enabled() else (None, None)
@@ -42,7 +43,8 @@ def export(local_run_id: str, folder: Path = DIR, champion=None) -> dict:
         cloudpickle.dump(model, fh)
     tmp.replace(folder / MODEL)
     # the training engine's versions (R46): cdsw-build.sh installs those the runtime lacks, under its constraints
-    meta = {**champ, "packages": dict(champ["packages"])}
+    meta = {**champ, "packages": dict(champ["packages"]),
+            "serving_as_of": str(serving_as_of) if serving_as_of else None}
     (folder / META).write_text(json.dumps(meta, indent=2, default=str))
     return meta
 

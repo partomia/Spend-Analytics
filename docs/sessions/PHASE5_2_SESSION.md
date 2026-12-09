@@ -1,5 +1,12 @@
 # Phase 5.2 session - sub-ledger scorer: controlled fallback test
 
+**Status (2026-12-09):** the fallback on the **"failed" path is proven live**: deployment c5a16880 of the
+first R48 build (02c968fc) reported "failed" 2 min 43 s after creation; subl-deploy-scorer
+0y5u4udftb3olv4d redeployed the last good build 7919f375 (deployment 0f5d94d6) with no manual step, and the
+endpoint was down about **3.3 min** (05:27:59 to about 05:31:19 UTC). The **"stuck deploying" path** (the
+8-minute stall rule) is **still to test**: this session's breaking flag must make the replica restart and
+stay "deploying", not fail.
+
 Read first: docs/SUBLEDGER_SPEC.md (R29, R46, R47, R48), the 2026-12-08 and 2026-12-09 entries in docs/PROJECT_LOG.md,
 ci/model_deploy.py, ci/deploy_subl_scorer.py, cai/subledger/model/predict.py and .cursor/rules/*.mdc.
 

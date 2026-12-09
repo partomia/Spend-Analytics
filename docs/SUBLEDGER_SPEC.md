@@ -757,6 +757,16 @@ Phase 5.1 is accepted (verify 40/40, gate PASS).
     checks it equals the latest dq-passed as_of.
   - Unit tests: a switch to a newer as_of, a failed refresh, and the TTL.
   - `SUBL_DEPLOY_RESTART=1` stays available but is no longer needed for freshness.
+  - **Amended 2026-12-09 (Ravi), after the first R48 build's deployment failed at start-up:** start-up
+    never queries Impala. The replica loads the model and serves the as_of the bundle records
+    (`serving_as_of`, the latest dq-passed as_of subl-deploy-scorer read before the build), else the
+    champion's gate as_of. The first refresh runs in a background thread after start-up, then every TTL
+    (no request triggers one). A refresh opens its own Impala connection; the connect and each query are
+    bounded (`endpoint.connect_timeout_s`, `endpoint.query_timeout_s`, 20 s each; impyla's HTTP transport
+    connects lazily, so the first query's bound covers an unreachable host). A failed or timed-out refresh
+    keeps the current as_of. Errors go to stdout and stderr as well as job_errors (an Impala failure cannot
+    record itself through Impala). Unit tests: start-up with Impala unreachable serves within 5 s; the
+    background refresh switches the as_of later; the timeout paths.
 - **Deploy fallback on a stall (2026-12-09).** subl-deploy-scorer treats a new deployment still
   "deploying" with no healthy replica after 8 minutes as failed: it stops it and redeploys the last good
   build then, not at NEW_DEADLINE_S (25 min), which stays as the outer limit. The 8 minutes start when the

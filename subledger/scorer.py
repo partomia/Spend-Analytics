@@ -13,10 +13,12 @@ Spark SQL locally and in the tests) with no Spark session, so the model runs pan
 
 The champion is the project's file-store champion (subledger/tracking.py); SUBL_SCORER_LOCAL_RUN_ID (the
 registered version's local_run_id, set on the deployment by ci/deploy_subl_scorer.py) makes a different
-champion an error at start-up, so a build serves the registered version or does not start. The as_of
-is the latest dq-passed as_of when the context loads (match_scoring_set's latest when no run has passed
-dq); each table is pinned on first read. Freshness (R48) re-reads the latest dq-passed as_of at most every
-endpoint.refresh_ttl_s and switches to it in-process, the model unchanged. No answer key here.
+champion an error at start-up, so a build serves the registered version or does not start. A replica
+(serve) starts without an Impala call, on the as_of its bundle records; load() alone takes the latest
+dq-passed as_of (match_scoring_set's latest when no run has passed dq). Each table is pinned on first
+read. Freshness (R48) re-reads the latest dq-passed as_of in a background thread, once after start-up and
+then every endpoint.refresh_ttl_s, with bounded Impala calls, and switches to it in-process, the model
+unchanged. No answer key here.
 """
 
 from __future__ import annotations
@@ -24,8 +26,8 @@ from __future__ import annotations
 import copy
 import logging
 import os
+import sys
 import threading
-import time
 from dataclasses import dataclass, replace
 from datetime import date
 
@@ -118,43 +120,130 @@ def latest_passed_as_of(gold: gold_reader.Gold) -> date | None:
     return None if v is None or pd.isna(v) else pd.Timestamp(v).date()
 
 
-class Freshness:
-    """R48: the served context, switched to the latest dq-passed as_of when it changes. Checked on a request
-    at least ttl_s after the last check; the model stays loaded. A failed check keeps the current context."""
+def say(msg: str, error: bool = False) -> None:
+    """A replica's log line: stdout, and stderr too for an error (an Impala failure cannot record itself in
+    job_errors, which is written through Impala)."""
+    print(msg, flush=True)
+    if error:
+        print(msg, file=sys.stderr, flush=True)
 
-    def __init__(self, ctx: Context, ttl_s: float | None = None, clock=time.monotonic, log=None):
-        self.ctx, self.clock = ctx, clock
-        self.ttl_s = float(config.settings()["endpoint"]["refresh_ttl_s"] if ttl_s is None else ttl_s)
-        self.checked = clock()
-        self.log = log or (lambda msg: print(msg, flush=True))
-        self._lock = threading.Lock()
+
+def bounded(fn, timeout_s: float, what: str):
+    """fn() in a daemon thread, its result or its exception; TimeoutError when it has not returned within
+    timeout_s (the thread is abandoned: a hung Impala call never blocks the caller)."""
+    box: dict = {}
+
+    def run():
+        try:
+            box["value"] = fn()
+        except BaseException as e:  # noqa: BLE001  re-raised in the caller
+            box["error"] = e
+
+    t = threading.Thread(target=run, daemon=True, name=f"subledger-scorer {what}")
+    t.start()
+    t.join(timeout_s)
+    if t.is_alive():
+        raise TimeoutError(f"{what} did not answer within {timeout_s:g} s")
+    if "error" in box:
+        raise box["error"]
+    return box.get("value")
+
+
+def fresh_reader(gold):
+    """A copy of gold with no pins and, for Impala, its own new connection (opened on first use): a refresh
+    never shares a connection a timed-out call may still hold."""
+    g = copy.copy(gold)
+    g.pins = {}
+    st = getattr(g, "st", None)
+    if st is not None and hasattr(st, "cfg"):
+        g.st = type(st)(st.cfg)
+    return g
+
+
+def startup_as_of(champ: dict) -> date | None:
+    """The as_of a replica serves before its first refresh: the latest dq-passed as_of the deploy recorded
+    in the bundle (serving_as_of), else the champion's gate as_of."""
+    v = champ.get("serving_as_of") or champ.get("as_of")
+    return None if not v else pd.Timestamp(v).date()
+
+
+def serve(gold, champion=None, start: bool = True, **kw) -> "Freshness":
+    """R48: the replica's served context, built without an Impala call: the champion (the bundle, or the
+    file store), the bundle's as_of; the first refresh runs in the background once serving."""
+    from subledger import tracking
+    if champion is None:
+        if not tracking.enabled():
+            raise RuntimeError("mlflow is not importable here: no champion can be loaded")
+        champion = tracking.load_champion()
+    if champion[0] is None:
+        raise RuntimeError(f"no champion in the file store {tracking.store()}: run subl-model-evaluation (gate)")
+    as_of = startup_as_of(champion[1])
+    if as_of is None:
+        raise RuntimeError(f"champion v{champion[1].get('version')} names no as_of to serve")
+    f = Freshness(load(gold, as_of=as_of, champion=champion), **kw)
+    return f.start() if start else f
+
+
+class Freshness:
+    """R48: the served context, switched to the latest dq-passed as_of when it changes, the model kept. A
+    background thread refreshes once after start-up, then every ttl_s; connecting and each query are bounded
+    (connect_timeout_s, query_timeout_s). A failed refresh keeps the current context and logs why."""
+
+    def __init__(self, ctx: Context, ttl_s: float | None = None, connect_timeout_s: float | None = None,
+                 query_timeout_s: float | None = None, log=None, wait=None):
+        e = config.settings()["endpoint"]
+        self.ctx = ctx
+        self.ttl_s = float(e["refresh_ttl_s"] if ttl_s is None else ttl_s)
+        self.connect_timeout_s = float(e["connect_timeout_s"] if connect_timeout_s is None else connect_timeout_s)
+        self.query_timeout_s = float(e["query_timeout_s"] if query_timeout_s is None else query_timeout_s)
+        self.log = log or say
+        self.warn = log or (lambda msg: say(msg, error=True))
+        self._stop = threading.Event()
+        self._wait = wait or self._stop.wait
+        self._thread = None
 
     def current(self) -> Context:
-        if self.clock() - self.checked >= self.ttl_s and self._lock.acquire(blocking=False):
-            try:
-                if self.clock() - self.checked >= self.ttl_s:
-                    self.refresh()
-            finally:
-                self._lock.release()
         return self.ctx
 
-    def refresh(self) -> None:
-        self.checked = self.clock()
-        try:
-            gold = copy.copy(self.ctx.gold)
-            gold.pins = {}
-            latest = latest_passed_as_of(gold)
-            if latest is None or latest == self.ctx.as_of:
+    def start(self) -> "Freshness":
+        if self._thread is None:
+            self._thread = threading.Thread(target=self._loop, daemon=True, name="subledger-scorer refresh")
+            self._thread.start()
+        return self
+
+    def stop(self) -> None:
+        self._stop.set()
+
+    def _loop(self) -> None:
+        while not self._stop.is_set():
+            self.refresh()
+            if self._wait(self.ttl_s):
                 return
-            n = int(gold.query(f"SELECT COUNT(*) AS n FROM {gold.src(SET)} t WHERE t.as_of = {d(latest)}")["n"].iloc[0])
+
+    def refresh(self) -> bool:
+        """True when it switched to a newer as_of."""
+        try:
+            gold = fresh_reader(self.ctx.gold)
+            st = getattr(gold, "st", None)
+            if st is not None and hasattr(st, "_connect"):
+                bounded(st._connect, self.connect_timeout_s, "the Impala connect")
+            latest = bounded(lambda: latest_passed_as_of(gold), self.query_timeout_s,
+                             "the latest dq-passed as_of query")
+            if latest is None or latest == self.ctx.as_of:
+                return False
+            n = bounded(lambda: int(gold.query(f"SELECT COUNT(*) AS n FROM {gold.src(SET)} t "
+                                               f"WHERE t.as_of = {d(latest)}")["n"].iloc[0]),
+                        self.query_timeout_s, "the scoring-set count")
             if not n:
                 self.log(f"subledger-scorer: as_of refresh kept {self.ctx.as_of}: {config.table(SET)} has no rows "
                          f"for the dq-passed as_of {latest}")
-                return
+                return False
             self.log(f"subledger-scorer: as_of {self.ctx.as_of} -> {latest}")
             self.ctx = replace(self.ctx, gold=gold, as_of=latest)
+            return True
         except Exception as e:  # noqa: BLE001  any failure keeps serving the current as_of
-            self.log(f"subledger-scorer: as_of refresh failed, kept {self.ctx.as_of}: {type(e).__name__}: {e}")
+            self.warn(f"subledger-scorer: as_of refresh failed, kept {self.ctx.as_of}: {type(e).__name__}: {e}")
+            return False
 
 
 def _rows(ctx: Context, kind: str, item_id: str, side: str | None = None) -> pd.DataFrame:
