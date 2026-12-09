@@ -2648,3 +2648,8 @@ Session file `docs/sessions/PHASE6B_SESSION.md`. No job code changed; no CDE rep
   cockpit, the talk track: ask Ravi); root `README.md` Products, one line to the hub;
   `docs/SUBLEDGER_MODEL.md` notebook links under section 6 (Algorithm) and section 8 (Thresholds).
 - **Tests:** full suite 576 passed, 5 warnings in 777.67 s (exit 0; the two new notebook tests included).
+- **Pushed** 2ffb476 and a64e717. **CAI sync:** subl-sync-code run elh3fw7cs8hdpvzu, 12:40:13 UTC, about
+  25 s, ENGINE_SUCCEEDED; the project's `notebooks/subledger_ml_demo.ipynb` (244,917 bytes),
+  `test_truth_isolation.py`, `PROJECT_LOG.md` and `SUBLEDGER_MODEL.md` equal a64e717 by size. The notebook
+  has not yet been run inside a CAI session; it is built to (the project's environment and the runtime's
+  packages).
