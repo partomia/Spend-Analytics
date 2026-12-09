@@ -2559,3 +2559,23 @@ before anything else was changed.
 - **Untested on the cluster:** d8512bc runs on CAI only after subl-sync-code and an app restart
   (`platform_ctl.py restart --only cai --project subledger`, dry run first). Then check: the break queue
   default, "All", and the memory readout after visiting every page.
+
+## 2026-12-09 (cont.): cockpit restarted on d8512bc (Ravi's go), checks PASS, branch `feature/subledger`
+
+- **Sync:** subl-sync-code run dzruidavjangz6g6, 10:42:27-10:42:57 UTC, succeeded; the project's files
+  equal bbd1453 (d8512bc plus the log commit; sizes of the changed files, `app/subledger/memory.py`
+  included).
+- **Restart:** `platform_ctl.py restart --only cai --project subledger`, dry run (only the cockpit), then
+  for real at 10:43:20 UTC: starting 10:43:32, running 10:43:44, first try (usage record: 4 vCPU / 8 GB,
+  k8s exit code 0, no OOM). No revert needed.
+- **Checks on CAI** (as_of 2026-12-07, headless Chrome with the Model API key):
+  - HTTP 200 (0.26 s), /_stcore/health 200; first page loaded in 5.44 s (cold, just after the restart).
+  - Break queue opens on "Aged 0-30 days with candidates, newest first": 23,477 items, page 1 of 235,
+    the first break's candidates scored by the scorer (match threshold 0.909, suggest 0.609, model
+    version 4). "All, oldest first": 25,778 items, page 1 of 258. Both equal the live Impala counts.
+  - All eight pages render (0.7-1.9 s after the first), no traceback, no Impala error, scorer up;
+    classify_break (CLAIM) and explain_balance (ties) answer; map tiles load and the lat/lon fallback
+    renders.
+  - Health page, "App container memory" (cgroup v2), after every page was visited: in use 517 MB,
+    **peak 518 MB**, limit 7,565 MB (the cgroup limit of the 8 GB application); the Streamlit process
+    293 MB RSS (peak 293 MB). Peak = 7% of the limit.
