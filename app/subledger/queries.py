@@ -28,6 +28,7 @@ EVAL_CLOSED = "Breaks closed by rules (evaluation)"
 EVAL_CLOSED_DEF = ("The share of the injected breaks that the rules closed, scored against the generator's "
                    "ground truth in the evaluation / KPI report; the cockpit never reads the ground truth.")
 PAGE_ROWS = 100
+RECENT_DAYS = 30   # the break queue's default view: items aged 0-30 days with candidates
 JOURNAL_ROWS = 200
 TREND_DAYS = 30
 RULE_TIERS = ("R2", "R4")              # recon_match; R1 is in recon_match_exact
@@ -276,9 +277,13 @@ def triage_actions(r, as_of: date) -> list[str]:
 
 
 def _queue_from(r, as_of: date, status: str, file: str | None, triage: str | None, bucket: str | None,
-                band: str | None) -> str:
+                band: str | None, recent: bool = False) -> str:
     a = d(as_of)
     where = [f"q.as_of = {a}", f"q.status = {s(status)}"]
+    if recent:
+        where.append(f"q.age_days BETWEEN 0 AND {RECENT_DAYS}")
+        where.append(f"EXISTS (SELECT 1 FROM {r.table('match_scoring_set')} p WHERE p.as_of = {a} "
+                     f"AND p.row_kind = 'PAIR' AND p.item_id = q.item_id AND p.break_side = q.item_side)")
     if file:
         gls = ", ".join(s(g) for g, f in FILE_OF.items() if f == file) or s(file)
         where.append(f"q.gl_code IN ({gls})")
@@ -300,16 +305,19 @@ def _queue_from(r, as_of: date, status: str, file: str | None, triage: str | Non
 
 
 def queue(r, as_of: date, status: str = "BREAK", file: str | None = None, triage: str | None = None,
-          bucket: str | None = None, band: str | None = None, page: int = 0) -> tuple[pd.DataFrame, int]:
-    """One page of the queue (oldest first) and the filtered count."""
-    src = _queue_from(r, as_of, status, file, triage, bucket, band)
+          bucket: str | None = None, band: str | None = None, page: int = 0,
+          recent: bool = False) -> tuple[pd.DataFrame, int]:
+    """One page of the queue and the filtered count: oldest first, or with recent only the items aged
+    0-RECENT_DAYS days that have candidate pairs in match_scoring_set, newest first."""
+    src = _queue_from(r, as_of, status, file, triage, bucket, band, recent)
+    order = "q.age_days ASC" if recent else "q.age_days DESC"
     cnt, df = query_all(r, [
         f"SELECT COUNT(*) AS n {src}",
         f"SELECT q.item_id, q.item_side, q.gl_code, q.ext_ref, CAST(q.amount AS DOUBLE) AS amount, q.txn_date, "
         f"q.opened_on, q.age_days, q.ageing_bucket, q.predicted_type, q.status, "
         f"CAST(q.suspense_amount AS DOUBLE) AS suspense_amount, q.escalated_on, t.triage_action, "
         f"t.best_score, m.band, m.status AS model_status, m.score, CAST(m.amount_diff AS DOUBLE) AS amount_diff "
-        f"{src} ORDER BY q.age_days DESC, q.item_id, q.item_side LIMIT {PAGE_ROWS} OFFSET {int(page) * PAGE_ROWS}"])
+        f"{src} ORDER BY {order}, q.item_id, q.item_side LIMIT {PAGE_ROWS} OFFSET {int(page) * PAGE_ROWS}"])
     n = int(cnt["n"].iloc[0] or 0)
     df["file"] = df["gl_code"].map(FILE_OF).fillna(df["gl_code"])
     df["model"] = [band_label(b, st) for b, st in zip(df["band"], df["model_status"])]

@@ -185,21 +185,21 @@ passed every blocking dq check), its dq status and the serving model, e.g. `subl
 | Page | What it shows |
 |---|---|
 | Overview | ledger lines closed by rules (count and amount), AUTO_MATCH and SUGGEST counts, breaks by file and ageing, suspense (2900) ageing, a 30-as_of trend |
-| Break queue | breaks and suspense items filtered by file, triage action, ageing and amount band; the top candidates of one break from the scorer (`match`) |
+| Break queue | by default the items aged 0-30 days that have candidates, newest first ("All, oldest first" shows every item); filters by status, file, triage action, ageing and amount band; the top candidates of one break from the scorer (`match`) |
 | Break detail | ledger and settlement sides, candidates, the triage label, the scorer's suggested action (`classify_break`) and the ops history |
 | Trial balance | by GL, branch and product, the net-to-zero check per branch, drill from a GL line to its journal lines and the source event |
 | Account explainer | `explain_balance` for an account and date: opening + journal lines = closing, with a tick when it ties |
 | Geography | open breaks by city (map tiles from basemaps.cartocdn.com, else latitude and longitude axes) and ATM cash (GL 1300) |
 | Data sources and lineage | the Spend snapshots the run pinned, the stages, gold tables, CAI jobs, model and endpoint as a graph |
-| Model and data health | the champion and its gate, nightly stage outputs, dq results, the endpoint's runtime block |
+| Model and data health | the champion and its gate, nightly stage outputs, dq results, the endpoint's runtime block, the app container's memory (cgroup files) |
 
 AUTO_MATCH is shown as auto-closed, SUGGEST as REVIEW_RANKED (R34): there is no approval action. If the
 scorer does not answer within 15 s, every page still renders from the gold tables and says "scorer
 unavailable". Every read is filtered on its as_of or run date and limited or aggregated; a test fails
 any unfiltered read of a growing table.
 
-**On CAI.** Project `rsingh-subledger` > Applications > "Sub-ledger Reconciliation Cockpit", 8 GB on
-the Second Resource Group, at <https://rsingh-subledger-cockpit.federal-cml.federal.dp5i-5vkq.cloudera.site>
+**On CAI.** Project `rsingh-subledger` > Applications > "Sub-ledger Reconciliation Cockpit", 4 vCPU /
+8 GB on the Second Resource Group, at <https://rsingh-subledger-cockpit.federal-cml.federal.dp5i-5vkq.cloudera.site>
 (CAI login). A script or headless browser authenticates with the project's Model API key
 (`SUBL_ENDPOINT_API_KEY`) as `Authorization: Bearer`, on the page and its WebSocket. The app is created
 by `ci/setup_cai.py --profile subledger` (it never creates a second one), restarted with

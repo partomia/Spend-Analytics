@@ -115,7 +115,7 @@ SUBLEDGER = Profile(
     # Phase 6: app/subledger/run.py installs requirements-subledger-app.txt (Streamlit) under the constraints itself,
     # so requirements-subledger.txt and the scorer build stay without it
     app={"name": "Sub-ledger Reconciliation Cockpit", "subdomain": "rsingh-subledger-cockpit",
-         "script": "app/subledger/run.py", "cpu": 2, "memory": 8, "resource_group_id": SECOND_RESOURCE_GROUP,
+         "script": "app/subledger/run.py", "cpu": 4, "memory": 8, "resource_group_id": SECOND_RESOURCE_GROUP,
          "description": "Streamlit cockpit over the sub-ledger gold tables (Impala) and subledger-scorer"},
     id_vars=(("subl-sync-code", "SUBL_CAI_SYNC_JOB_ID"), ("subl-model-training", "SUBL_CAI_TRAIN_JOB_ID"),
              ("subl-model-evaluation", "SUBL_CAI_EVALUATE_JOB_ID"), ("subl-score-breaks", "SUBL_CAI_SCORE_JOB_ID"),

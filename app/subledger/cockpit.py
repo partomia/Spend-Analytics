@@ -28,12 +28,13 @@ if (ROOT / ".env").exists():
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
-from app.subledger import queries, scorer_client  # noqa: E402
+from app.subledger import memory, queries, scorer_client  # noqa: E402
 from subledger import config, triage  # noqa: E402
 SUSPENSE_GL = queries.SUSPENSE_GL
 
 PAGES = ("Overview", "Break queue", "Break detail", "Trial balance", "Account explainer", "Geography",
          "Data sources and lineage", "Model and data health")
+QUEUE_VIEWS = (f"Aged 0-{queries.RECENT_DAYS} days with candidates, newest first", "All, oldest first")
 CACHE_TTL_S = 300
 SCORER_TTL_S = 60
 FOOTER = ("Synthetic data: every account, transaction, settlement file and balance in this cockpit is generated "
@@ -141,6 +142,10 @@ def safe(name: str, *args, default=None):
 
 def amt(x) -> str:
     return "-" if x is None or pd.isna(x) else f"{float(x):,.2f}"
+
+
+def mb(n: int | None) -> str:
+    return "-" if n is None else f"{n / 2**20:,.0f} MB"
 
 
 def pct(x) -> str:
@@ -292,6 +297,7 @@ def open_detail(item_id: str, side: str) -> None:
 
 def page_queue(a: date) -> None:
     summ = safe("queue_summary", a, default=pd.DataFrame(columns=["status", "ageing_bucket"]))
+    recent = st.radio("View", QUEUE_VIEWS, horizontal=True, key="q_view") == QUEUE_VIEWS[0]
     c = st.columns(6)
     status = c[0].selectbox("Status", ("BREAK", "SUSPENSE"), key="q_status")
     file = c[1].selectbox("Settlement file", ("All", *queries.FILES), key="q_file")
@@ -302,12 +308,13 @@ def page_queue(a: date) -> None:
     band = c[4].selectbox("Amount band", ("All", *queries.AMOUNT_BANDS), key="q_band")
     page = int(c[5].number_input("Page", min_value=1, value=1, step=1, key="q_page")) - 1
     res = safe("queue", a, status, None if file == "All" else file, None if tri == "All" else tri,
-               None if bucket == "All" else bucket, None if band == "All" else band, page)
+               None if bucket == "All" else bucket, None if band == "All" else band, page, recent)
     if res is None:
         return
     df, n = res
     pages = max(1, -(-n // queries.PAGE_ROWS))
-    st.caption(f"{n:,} items match; page {page + 1} of {pages:,}, oldest first, {queries.PAGE_ROWS} per page.")
+    st.caption(f"{n:,} items match; page {page + 1} of {pages:,}, {'newest' if recent else 'oldest'} first, "
+               f"{queries.PAGE_ROWS} per page.")
     cols = ["item_id", "item_side", "file", "gl_code", "ext_ref", "amount", "txn_date", "opened_on", "age_days",
             "ageing_bucket", "predicted_type", "triage_action", "model", "score", "amount_diff", "amount_mismatch"]
     if status == "SUSPENSE":
@@ -769,6 +776,15 @@ def page_health(a: date, dq: dict, rt: dict) -> None:
     else:
         st.markdown(f"Serving: {model_detail(rt)}")
         st.json(rt)
+    st.subheader("App container memory")
+    m = memory.container_memory()
+    c = st.columns(4)
+    c[0].metric("Container memory in use", mb(m["used"]))
+    c[1].metric("Container peak", mb(m["peak"]))
+    c[2].metric("Container limit", mb(m["limit"]))
+    c[3].metric("This process (RSS, peak)", f"{mb(m['rss'])}, {mb(m['rss_peak'])}")
+    st.caption(f"Read at each visit from the cgroup {m['cgroup']} files (page cache included) and /proc."
+               if m["cgroup"] else "No cgroup memory files here: not running in a Linux container.")
 
 
 # --- layout --------------------------------------------------------------------------------------------
@@ -785,7 +801,8 @@ def prefetch(page: str, a: date) -> list[tuple]:
     if page == "Break queue":
         return [("queue_summary", a), ("triage_actions", a),
                 ("queue", a, ss.get("q_status", "BREAK"), _all(ss.get("q_file")), _all(ss.get("q_triage")),
-                 _all(ss.get("q_bucket")), _all(ss.get("q_band")), int(ss.get("q_page", 1)) - 1)]
+                 _all(ss.get("q_bucket")), _all(ss.get("q_band")), int(ss.get("q_page", 1)) - 1,
+                 ss.get("q_view", QUEUE_VIEWS[0]) == QUEUE_VIEWS[0])]
     if page == "Break detail":
         calls = [("queue", a, "BREAK", None, None, None, None, 0)]
         if ss.get("detail_item"):

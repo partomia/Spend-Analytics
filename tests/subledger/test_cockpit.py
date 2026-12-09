@@ -18,7 +18,7 @@ pytest.importorskip("pyspark")
 pytest.importorskip("streamlit")
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
-from app.subledger import queries, scorer_client  # noqa: E402
+from app.subledger import memory, queries, scorer_client  # noqa: E402
 from subledger import schema  # noqa: E402
 from subledger.gold_reader import SparkGold  # noqa: E402
 
@@ -358,8 +358,28 @@ def test_overview_figures(stub):
     assert "Open breaks 4" in body and "Suspense (2900) items 1" in body
 
 
-def test_queue_labels_and_no_approval(stub):
+def all_items(at: AppTest) -> AppTest:
+    at.radio(key="q_view").set_value("All, oldest first").run()
+    assert not at.exception, at.exception
+    return at
+
+
+def test_queue_default_is_recent_breaks_with_candidates(stub):
     at = run("Break queue")
+    assert at.radio(key="q_view").value == f"Aged 0-{queries.RECENT_DAYS} days with candidates, newest first"
+    assert at.dataframe[0].value["item_id"].tolist() == ["S-B2"]        # L-B3 is as new but has no pairs
+    assert "newest first" in text(at)
+    page = [x for x in stub.sql if "ORDER BY q.age_days ASC" in x]
+    assert page and all(f"q.age_days BETWEEN 0 AND {queries.RECENT_DAYS}" in x and "EXISTS (SELECT 1 FROM" in x
+                        and "p.as_of = DATE" in x for x in page)
+    assert not stub.violations, "\n".join(stub.violations)
+    all_items(at)
+    assert at.dataframe[0].value["item_id"].tolist() == ["L-B1", "L-B6", "L-B3", "S-B2"]  # oldest first
+    assert "oldest first" in text(at)
+
+
+def test_queue_labels_and_no_approval(stub):
+    at = all_items(run("Break queue"))
     view = at.dataframe[0].value
     assert set(view["model"]) >= {"auto-closed", "auto-match, adjustment awaiting approval (R25)", "REVIEW_RANKED"}
     assert view["amount_mismatch"].tolist().count(True) == 1           # L-B3, amount_diff 5.00 over tolerance
@@ -381,7 +401,7 @@ def test_queue_opens_break_detail(stub):
 
 
 def test_queue_filters_reach_sql(stub):
-    at = run("Break queue")
+    at = all_items(run("Break queue"))
     at.selectbox(key="q_file").set_value("card_network").run()
     at.selectbox(key="q_triage").set_value("MATCH").run()
     assert not at.exception and not stub.violations
@@ -460,9 +480,42 @@ def test_scorer_client_down_is_unavailable(monkeypatch):
 
 
 def test_paged_reads_are_limited(stub):
-    run("Break queue")
-    page = [x for x in stub.sql if "ORDER BY q.age_days DESC" in x]
-    assert page and all(f"LIMIT {queries.PAGE_ROWS} OFFSET 0" in x for x in page)
+    all_items(run("Break queue"))
+    for order in ("ASC", "DESC"):
+        page = [x for x in stub.sql if f"ORDER BY q.age_days {order}" in x]
+        assert page and all(f"LIMIT {queries.PAGE_ROWS} OFFSET 0" in x for x in page)
+
+
+def test_health_shows_the_container_memory(stub, monkeypatch, tmp_path):
+    (tmp_path / "memory.current").write_text(f"{300 * 2**20}\n")
+    (tmp_path / "memory.max").write_text(f"{8 * 2**30}\n")
+    (tmp_path / "memory.peak").write_text(f"{420 * 2**20}\n")
+    monkeypatch.setattr(memory, "CGROUP", tmp_path)
+    monkeypatch.setattr(memory, "PROC_STATUS", tmp_path / "status")
+    body = text(run("Model and data health"))
+    assert "App container memory" in body
+    assert "Container memory in use 300 MB" in body and "Container peak 420 MB" in body
+    assert "Container limit 8,192 MB" in body and "cgroup v2" in body
+
+
+def test_container_memory_v2_v1_and_none(tmp_path):
+    v2 = tmp_path / "v2"
+    v2.mkdir()
+    (v2 / "memory.current").write_text("1048576\n")
+    (v2 / "memory.max").write_text("max\n")                              # no limit
+    status = tmp_path / "status"
+    status.write_text("Name:\tpython\nVmHWM:\t  2048 kB\nVmRSS:\t  1024 kB\n")
+    assert memory.container_memory(v2, status) == {"cgroup": "v2", "used": 1048576, "limit": None, "peak": None,
+                                                    "rss": 1024 * 1024, "rss_peak": 2048 * 1024}
+    v1 = tmp_path / "v1"
+    (v1 / "memory").mkdir(parents=True)
+    (v1 / "memory" / "memory.usage_in_bytes").write_text("2097152\n")
+    (v1 / "memory" / "memory.limit_in_bytes").write_text("9223372036854771712\n")   # v1's "no limit"
+    (v1 / "memory" / "memory.max_usage_in_bytes").write_text("3145728\n")
+    m = memory.container_memory(v1, tmp_path / "missing")
+    assert (m["cgroup"], m["used"], m["limit"], m["peak"], m["rss"]) == ("v1", 2097152, None, 3145728, None)
+    assert memory.container_memory(tmp_path / "none", tmp_path / "missing") == {
+        "cgroup": None, "used": None, "limit": None, "peak": None, "rss": None, "rss_peak": None}
 
 
 def geo_tables(at: AppTest) -> list:

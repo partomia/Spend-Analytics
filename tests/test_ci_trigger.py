@@ -365,7 +365,7 @@ def test_subledger_profile_chains_its_own_jobs_with_its_own_keys(monkeypatch, ca
     assert not [k for k in env if k.startswith("SPEND_")]                     # R37: no Spend key or login
     apps = [b for m, p, b in writes if p == "/projects/p1/applications"]
     assert apps == [{"project_id": "p1", "name": "Sub-ledger Reconciliation Cockpit",
-                     "subdomain": "rsingh-subledger-cockpit", "script": "app/subledger/run.py", "cpu": 2,
+                     "subdomain": "rsingh-subledger-cockpit", "script": "app/subledger/run.py", "cpu": 4,
                      "memory": 8, "kernel": "python3", "runtime_identifier": cai_jobs.RUNTIME,
                      "description": SUBLEDGER.app["description"], "resource_group_id": 3}]
     assert "secret" not in out
