@@ -53,6 +53,19 @@ def sqlplus(sql: str, user: str | None = None, password: str | None = None,
     return ssh(f"sudo docker exec -i {env('FED_ORACLE_CONTAINER')} sqlplus -s /nolog", script, timeout)
 
 
+def grants(path: Path = Path(__file__).with_name("grants.sql")) -> int:
+    """Apply grants.sql: the statements under `-- [mysql]` as root, under `-- [oracle]` as system."""
+    parts, cur = {"mysql": [], "oracle": []}, None
+    for line in path.read_text().splitlines():
+        if line.strip() in ("-- [mysql]", "-- [oracle]"):
+            cur = line.strip()[4:-1]
+        elif cur and line.strip() and not line.lstrip().startswith("--"):
+            parts[cur].append(line)
+    rc = show(mysql("\n".join(parts["mysql"]) + "\nSHOW GRANTS FOR 'trino'@'%';"))
+    return rc or show(sqlplus("\n".join(parts["oracle"]) + "\nSELECT privilege FROM dba_sys_privs "
+                              "WHERE grantee = 'TRINO_DEMO' ORDER BY 1;"))
+
+
 def show(p: subprocess.CompletedProcess) -> int:
     print(p.stdout.rstrip())
     if p.stderr.strip():

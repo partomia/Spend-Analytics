@@ -67,6 +67,10 @@ def main(argv=None) -> int:
     args.add_argument("--write", action="store_true", help="the CTAS write test into MySQL and Oracle")
     a = args.parse_args(argv)
     c = Checks(connect())
+    # direct writes, no temporary table: the transactional path needs LOCK on FED_DEMO's tables (ORA-41900)
+    # (and that is incompatible with the cluster's query retries, so they are off for this session)
+    c.q("SET SESSION retry_policy = 'NONE'")
+    c.q(f"SET SESSION {ORA}.non_transactional_insert = true")
 
     def version():
         r, s = c.q("SELECT node_version FROM system.runtime.nodes LIMIT 1")
@@ -101,19 +105,24 @@ def main(argv=None) -> int:
     fed = c.check("3-catalog join (iceberg customer x mysql smoke x oracle smoke)", join)
 
     if a.write:
-        cols = "event_id, cif, account_id, txn_ts, txn_date, amount, channel"
+        # CREATE TABLE then INSERT ... SELECT: a CTAS into Oracle fails with ORA-01031 for TRINO_DEMO;
+        # the Oracle connector cannot create a timestamp(6) with time zone column, hence the cast
+        cols = "event_id, cif, account_id, CAST(txn_ts AS timestamp(6)), txn_date, CAST(amount AS decimal(18,2)), channel"
+        ddl = ("(event_id varchar(64), cif varchar(32), account_id varchar(32), txn_ts timestamp(6), "
+               "txn_date date, amount decimal(18,2), channel varchar(16))")
 
-        def ctas(cat, db):
+        def write(cat, db):
             def f():
                 fq = f"{cat}.{db}.trino_write"
                 c.q(f"DROP TABLE IF EXISTS {fq}")
-                _, s = c.q(f"CREATE TABLE {fq} AS SELECT {cols} FROM {ICE}.rsingh_spend_anl_silver.spend_event "
+                c.q(f"CREATE TABLE {fq} {ddl}")
+                _, s = c.q(f"INSERT INTO {fq} SELECT {cols} FROM {ICE}.rsingh_spend_anl_silver.spend_event "
                            f"LIMIT {WRITE_ROWS}")
                 n = c.q(f"SELECT count(*) FROM {fq}")[0][0][0]
                 return n == WRITE_ROWS, f"{n:,} rows in {s:.1f} s = {n / s:,.0f} rows/s"
             return f
-        c.check(f"write: CTAS {MY}.{MY_DB}.trino_write", ctas(MY, MY_DB))
-        c.check(f"write: CTAS {ORA}.{ORA_DB}.trino_write", ctas(ORA, ORA_DB))
+        c.check(f"write: INSERT {MY}.{MY_DB}.trino_write", write(MY, MY_DB))
+        c.check(f"write: INSERT {ORA}.{ORA_DB}.trino_write", write(ORA, ORA_DB))
 
     print("\n| check | result | evidence |\n|---|---|---|")
     for n, r, e in c.rows:

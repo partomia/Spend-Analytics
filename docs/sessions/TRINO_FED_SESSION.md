@@ -105,7 +105,25 @@ Report per database: rows/s, bytes per row on disk, and the extrapolated time an
 
 STOP. Propose the plan with those numbers (step 4), and wait for "go load".
 
-## Step 4 - The plan to propose (after step 3, for Ravi's go)
+## Step 4 - Disk budget (no volume growth; this overrides the 2B scaling below)
+
+The volume is NOT grown, and no 2B scaling is attempted. Fit both databases in the 39 GB
+that is free today, on the shared root disk, keeping at least 15% of the disk free at the
+end:
+- Oracle: at most 9 GB more user data (under the 12 GB Free cap, with headroom).
+- MySQL: at most 18 GB more, after allowing for staging files and InnoDB overhead.
+- Staging: stream data where possible (Trino INSERT, or a pipe into LOAD DATA or sqlldr).
+  If a CSV is used, write it in chunks and delete each chunk after it is loaded. Never
+  hold a full extract on disk.
+From the bytes per row measured in step 3, compute:
+- MySQL rows = 18 GB / bytes per row. Load spend_event in full (about 32M rows) if it
+  fits; if there is room left, add replicated copies (copy_no 1..k) up to the budget.
+- Oracle rows = 9 GB / bytes per row. Load settlement_line in full (about 37M rows) if it
+  fits; otherwise the most recent months that fit.
+Report the planned rows and GB per database, and df -h before and after each load. Stop a
+load as soon as free disk falls below 15%.
+
+## (Superseded) Step 4 - the original plan, kept for reference only
 
 - Oracle: load the full settlement_line (about 37M rows) if it fits within 10 GB;
   otherwise the most recent N months that fit. 2B in Oracle is not possible on Free:
