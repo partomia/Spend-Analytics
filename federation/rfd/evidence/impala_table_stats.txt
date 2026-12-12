@@ -1,0 +1,24 @@
+-- Impala: SHOW TABLE STATS rsingh_spend_anl_fed.spend_event_1b
+txn_month | #Rows | #Files | Size | Bytes Cached | Cache Replication | Format | Incremental stats | Location | EC Policy
+2025-04 | 46639552 | 8 | 556.28MB | NOT CACHED | NOT CACHED | PARQUET | false | s3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/spend_event_1b/txn_month=2025-04 | NONE
+2025-05 | 48013216 | 9 | 567.34MB | NOT CACHED | NOT CACHED | PARQUET | false | s3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/spend_event_1b/txn_month=2025-05 | NONE
+2025-06 | 47226112 | 9 | 592.03MB | NOT CACHED | NOT CACHED | PARQUET | false | s3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/spend_event_1b/txn_month=2025-06 | NONE
+2025-07 | 48505888 | 8 | 585.00MB | NOT CACHED | NOT CACHED | PARQUET | false | s3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/spend_event_1b/txn_month=2025-07 | NONE
+2025-08 | 49960352 | 8 | 598.63MB | NOT CACHED | NOT CACHED | PARQUET | false | s3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/spend_event_1b/txn_month=2025-08 | NONE
+2025-09 | 48956576 | 11 | 581.55MB | NOT CACHED | NOT CACHED | PARQUET | false | s3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/spend_event_1b/txn_month=2025-09 | NONE
+2025-10 | 54055136 | 12 | 646.85MB | NOT CACHED | NOT CACHED | PARQUET | false | s3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/spend_event_1b/txn_month=2025-10 | NONE
+2025-11 | 48658368 | 8 | 547.42MB | NOT CACHED | NOT CACHED | PARQUET | false | s3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/spend_event_1b/txn_month=2025-11 | NONE
+2025-12 | 50750432 | 16 | 588.84MB | NOT CACHED | NOT CACHED | PARQUET | false | s3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/spend_event_1b/txn_month=2025-12 | NONE
+2026-01 | 51111616 | 12 | 600.79MB | NOT CACHED | NOT CACHED | PARQUET | false | s3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/spend_event_1b/txn_month=2026-01 | NONE
+2026-02 | 47261376 | 14 | 567.02MB | NOT CACHED | NOT CACHED | PARQUET | false | s3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/spend_event_1b/txn_month=2026-02 | NONE
+2026-03 | 52148352 | 8 | 623.84MB | NOT CACHED | NOT CACHED | PARQUET | false | s3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/spend_event_1b/txn_month=2026-03 | NONE
+2026-04 | 50115072 | 10 | 601.20MB | NOT CACHED | NOT CACHED | PARQUET | false | s3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/spend_event_1b/txn_month=2026-04 | NONE
+2026-05 | 51777408 | 10 | 624.76MB | NOT CACHED | NOT CACHED | PARQUET | false | s3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/spend_event_1b/txn_month=2026-05 | NONE
+2026-06 | 50927296 | 9 | 615.76MB | NOT CACHED | NOT CACHED | PARQUET | false | s3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/spend_event_1b/txn_month=2026-06 | NONE
+2026-07 | 52229664 | 8 | 692.28MB | NOT CACHED | NOT CACHED | PARQUET | false | s3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/spend_event_1b/txn_month=2026-07 | NONE
+2026-08 | 53284480 | 11 | 636.76MB | NOT CACHED | NOT CACHED | PARQUET | false | s3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/spend_event_1b/txn_month=2026-08 | NONE
+2026-09 | 52284416 | 8 | 629.24MB | NOT CACHED | NOT CACHED | PARQUET | false | s3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/spend_event_1b/txn_month=2026-09 | NONE
+2026-10 | 55426592 | 12 | 664.85MB | NOT CACHED | NOT CACHED | PARQUET | false | s3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/spend_event_1b/txn_month=2026-10 | NONE
+2026-11 | 55292544 | 9 | 664.01MB | NOT CACHED | NOT CACHED | PARQUET | false | s3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/spend_event_1b/txn_month=2026-11 | NONE
+2026-12 | 25872768 | 11 | 321.09MB | NOT CACHED | NOT CACHED | PARQUET | false | s3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/spend_event_1b/txn_month=2026-12 | NONE
+Total | -1 | 211 | 12.21GB | 0B |  |  |  |  |

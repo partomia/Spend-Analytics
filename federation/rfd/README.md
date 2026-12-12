@@ -1,0 +1,146 @@
+# RFD demo (Data Federation Platform, use cases v2): Phase 1 and Phase 2
+
+Phases 1 (data) and 2 (UC2 federation, UC3 acceleration) are built, validated and measured. Phases 3 to 5
+(UC4 API, UC5 AI, UC6-UC8) are **paused**. The performance results are also in the deck
+`docs/PPT/YesBank_Federation_Compute_Sizing_v2_AWS_Cloudera.pptx`, slides 19-29 (after the
+"Performance metrics - from PoC" divider), built by `deck/add_poc_slides.py`.
+
+All numbers were measured on 2026-12-12. Data is synthetic (an Indian retail bank).
+
+## Environment (read from the CDP API, not assumed)
+
+| Component | Software | Compute | Role |
+|---|---|---|---|
+| Trino VW `federal-trino-1` | Trino 481 (Cloudera 2026.0.24) | 1 coordinator + 2 workers, r5d.4xlarge (16 vCPU, 128 GiB) | UC2; UC3 Step B |
+| Hive VW `federal-hive-1` (`hs2-federal-hive-1`) | Hive 3.1 on Tez with LLAP | 2 x r5d.4xlarge (32 vCPU) | UC3 Step A |
+| Impala VW `federal-impala-1` | Impala 4.5 | 50 x r5d.4xlarge (736 cores); the UC3 query ran on 10 executors | UC3 Step A (second baseline) |
+| Database Catalog `federal-aw-dl-default` | Hive Metastore | shared | one table definition for Hive, Impala and Trino's hive and iceberg catalogs |
+| Source B | Oracle AI Database 26ai Free (23.26), Docker on EC2 (2 vCPU, 7.6 GB) | | `FED_DEMO.CUSTOMER_PROFILE` |
+| Source C | MySQL 8.4, same EC2 host | | `fed_demo.crm_interactions` |
+| SDX Data Lake `federal-aw-dl` | Light Duty: Ranger, Atlas | | governance |
+
+Hive and Trino have the same compute (2 x r5d.4xlarge), so their ratio is like for like (deck assumption A15).
+Impala's VW is much larger, so its ratio is not.
+
+**Governance found in the environment** (Ranger REST API, read only):
+
+- `cm_trino` has the 13 default access policies only. Masking comes from 26 tag-based policies in `cm_tag`
+  (7 have Trino conditions: `IndianBank_PII`, `PII_LAST_4`, `PII_HASH`, `PII_YEAR`, `PII_NULLIFY`,
+  `dp_Passport_Detection`, `dp_creditcard`); `cm_tag` is the tag service of both `cm_trino` and `cm_hive`.
+  `cm_hive` also has a resource masking policy `IndianBank_PII` on `*.*.*`.
+- Every mask that matches the PoC user (the same workload user for Trino, Hive and Impala) is `MASK_NONE`,
+  so all measured results are unmasked and comparable across engines.
+- Atlas registered 4 of the 5 new tables in `rsingh_spend_anl_fed` through the metastore hook (not the Iceberg
+  copy). No Spend column carries a classification: UC6 will need tags on `email` and `credit_card`.
+
+## Phase 1: the data
+
+| Source | Table | Rows | Size | Load |
+|---|---|---:|---:|---|
+| A, Hive Parquet | `hive.rsingh_spend_anl_fed.spend_event_1b` | 1,040,497,216 | 13.11 GB, 211 files, 21 partitions | Trino CTAS + 3 INSERTs of 260,124,304 rows: 0.8, 0.7, 0.7, 0.8 min (5.4-6.4 M rows/s) |
+| Lakehouse, Iceberg | `iceberg.rsingh_spend_anl_fed.spend_event_1b_ice` | 1,040,497,216 | 18.89 GB, 995 files | 4 batches, 1.3-1.4 min each (3.1-3.3 M rows/s) |
+| B, Oracle | `FED_DEMO.CUSTOMER_PROFILE` | 196,932 | 41.9 MB with indexes | sqlldr direct path, 7.8 s |
+| C, MySQL | `fed_demo.crm_interactions` | 300,000 | 75.5 MB | multi-row INSERTs, 20,517 rows/s; indexes 4.0 s |
+
+- Source A is `silver.spend_event` (32,515,538 rows, 2025-04-01..2026-12-10) x 32 copies (`copy_no` 0..31,
+  `event_id || '-' || copy_no`), with `category` from `ref.merchant_category_map` (`UNMAPPED` for the 29% of
+  rows without a merchant key) and `zone` mapped from the event state. No state in the data is in the
+  North-East, so that zone is empty. The copies compress to 12.6 bytes per row, and per-customer totals are 32x.
+- The customer master keeps silver's segment and home state and adds synthetic `full_name`, `email`
+  (example.com), `credit_card` (test BIN 400000xx, Luhn-valid), `country_of_residence` (IN except NRI: US, GB,
+  AE, SG, CA) and `support_tier`, all from sha256(cif): a rerun gives the same rows.
+- The CRM interactions are seeded: channel, topic, a templated complaint, neutral note or compliment, resolved.
+- After the loads: Oracle user data 8.32 GB (rule 11.5 GB); EC2 root disk 27.9% free (floor 15%).
+- UC3's lake dimensions, so Hive and Impala can run the same SQL: `hive.rsingh_spend_anl_fed.customer_dim`
+  (the Oracle master without email and card), `category_map`, `zone_dim` (`run_uc2_uc3.py setup`).
+
+## Phase 2: results (3 rounds each; `logs/phase2_bench_20261212_050227.json`)
+
+**UC2** (`uc2_federated.sql`): WITH subqueries, a rolling 90-day window ending at `max(txn_date)`
+(2026-09-12..2026-12-10), zone and category filters, CASE tiering, GROUP BY.
+
+| Statement | Wall s median (range) | Rows | Physical input | CPU s | Peak memory |
+|---|---|---:|---:|---:|---:|
+| `uc2_two_source` (Hive + Oracle) | 4.3 (4.0-4.3) | 60 | 2.51 GB | 82.8 | 0.87 GB |
+| `uc2_four_source` (+ Iceberg gold personas + MySQL CRM) | 3.2 (3.1-3.4) | 88 | 1.77 GB | 54.6 | 0.19 GB |
+
+From EXPLAIN ANALYZE: a runtime filter on `txn_date` lets each filtered scan read 188.9 M of the 1.04 B rows
+(778 MB); Oracle gets a 2-column projection (196,932 rows); MySQL gets `resolved = 0` (89,319 rows; the `ts`
+window is applied in Trino); Iceberg gets a runtime filter on `run_date`. Trino inlines CTEs, so a CTE used
+twice is planned twice: the fact table is scanned four times in `uc2_two_source`. Not changed (no tuning).
+
+**UC3** (`uc3_heavy.sql`): SUM, AVG, a 4-way join, RANK, a 3-month moving average, unchanged on every engine.
+
+| Engine | Wall s median (range) | S3 read GB | CPU s | Peak memory GB | vs Hive warm | vs Hive first run |
+|---|---|---:|---:|---:|---:|---:|
+| Hive VW (2 nodes) | 71.4 (71.0-72.0); first run 84.3 | 0 (4.43 first run) | 1,286 | n/a | 1.00x | - |
+| Impala VW (10 executors) | 19.5 (19.4-19.5) | 4.73 | 235 | 6.72 (sum of nodes) | 3.67x | 4.32x |
+| Trino, Hive Parquet (2 workers) | 44.8 (44.4-45.8); first run 45.5 | 4.78 | 1,304 | 1.77 (1.69-3.36) | 1.59x | 1.88x |
+| Trino, Iceberg copy | 46.9 (46.5-47.2) | 8.42 | 1,381 | 1.32 | 1.52x | 1.80x |
+
+- **10x is not reached.** Trino on the same compute as Hive is 1.59x faster warm (6.3x short) and 1.88x
+  against Hive's first run (5.3x short). Nothing was tuned: no statistics, no settings beyond turning off
+  Hive's results cache.
+- **Hive warm runs.** The first Hive run read 4.43 GB from S3 (84.3 s). The repeats read 0 bytes from S3 and 0
+  from the LLAP cache counters, yet processed the same 1.04 B rows in 69-72 s: they were served by a cache on
+  the Hive VW that those counters do not show. Warm is compared with warm.
+- **Why Trino's warm run is no faster.** EXPLAIN ANALYZE: of 21.7 CPU-minutes in the source stage, the three
+  broadcast joins take 12.9 (59%), the partial aggregation 6.7 (31%) and the scan 1.3 (6%; S3 read 4.8 s). The
+  query is CPU-bound; a file cache only removes the read.
+- **Impala** runs the same plan shape (ExecSummary) on 10 hosts and spends 5.5x less CPU than Trino
+  (0.23 us per row against 1.25 us for Trino and 1.24 us for Hive).
+- **Against the deck's sizing:** Trino processed 0.80 M rows per CPU-second (A5 assumes 1.5 M per vCPU), with
+  29 of 32 worker vCPU busy (91%). At that rate 30 s needs about 48 vCPU, which is 3 workers, the deck's
+  recommendation (a linear extrapolation: confirm with a 3-worker run). Scanned data (4.78 GB) and peak
+  memory (1.3-3.4 GB) are far below the deck's A8 (11-15 GB) and Step 3 (49 GB).
+
+**Step D** (Trino query info API `/v1/query/<id>` and `system.runtime.queries`): per-query elapsed, CPU, peak
+user memory and physical input are in the table above and in the bench JSON. Per user: `rsingh`, 101
+queries retained (94 finished, 6 failed: development errors, 1 running), 989 s wall, 23,402 CPU s, largest
+peak 7.46 GB. The coordinator retains about the last 100 queries, so this covers 22:45-23:32 UTC, not the day.
+
+## Validation: 57 checks, all pass
+
+`validate.py p1` (40 checks) and `validate.py p2` (17 checks); results in `evidence/validation_phase1.md` and
+`evidence/validation_phase2.md`.
+
+- Source A: 32 x the source rows and amount, per copy and per month; `event_id` unique by construction and
+  within a copy; category, zone and all copied fields equal the source row by row (copy 0, 32.5 M rows);
+  21 partitions. The Iceberg copy equals Hive per month and row by row (sample), and its snapshot holds
+  1,040,497,216 records. Hive VW and Impala VW each count 1,040,497,216 rows in both tables.
+- Oracle: all 196,932 rows equal the deterministic generator; Luhn, BIN, email and NRI rules; primary key;
+  checked natively as `FED_DEMO`. MySQL: all 300,000 rows equal the seeded generator; every cif exists in the
+  Oracle master (federated anti-join); indexes, checked natively as `fed_demo`.
+- UC2 and UC3 are recomputed **independently** from the 32.5 M-row source (x32) with silver.customer, the
+  category map and a separately written zone mapping, with the window functions computed in Python.
+  Every row of both UC2 results and all 6,300 UC3 rows from each of the four engine runs match (largest
+  relative difference 1.1e-13). All 3 rounds of every query returned identical results.
+
+## Files
+
+| File | What |
+|---|---|
+| `phase1_spend.py` | Source A: `hive` / `iceberg` builds in 4 batches, `stats` |
+| `phase1_sources.py` | Source B (`oracle`), Source C (`mysql`), `sizes` |
+| `uc2_federated.sql`, `uc3_heavy.sql` | the queries |
+| `run_uc2_uc3.py` | `setup` (lake dims), `uc2`, `uc3`, `bench --rounds 3`, `stepd`, `report` |
+| `validate.py` | `p1`, `p2`, `evidence` |
+| `evidence/` | validation results; SHOW CREATE / DESCRIBE / SHOW STATS (Trino); native DDL (Oracle, MySQL); Impala SHOW TABLE STATS; Hive DESCRIBE FORMATTED; EXPLAIN and EXPLAIN ANALYZE (Trino, UC2 and UC3); Impala EXPLAIN and ExecSummary; Hive EXPLAIN and Tez summary |
+| `logs/` | build logs, bench and run JSON, Impala profiles, Hive operation logs, result sets (`rows_*.csv`) |
+| `deck/add_poc_slides.py` | adds the 11 PoC slides to the deck (python-pptx) |
+
+## Rerun
+
+```bash
+.venv/bin/python federation/rfd/phase1_spend.py hive && .venv/bin/python federation/rfd/phase1_spend.py iceberg
+.venv/bin/python federation/rfd/phase1_sources.py oracle && .venv/bin/python federation/rfd/phase1_sources.py mysql
+.venv/bin/python federation/rfd/run_uc2_uc3.py setup
+.venv/bin/python federation/rfd/run_uc2_uc3.py bench --rounds 3     # about 12 min; run nothing else on Trino meanwhile
+.venv/bin/python federation/rfd/validate.py p1 && .venv/bin/python federation/rfd/validate.py p2
+.venv/bin/python federation/rfd/validate.py evidence
+python federation/rfd/deck/add_poc_slides.py <original deck> <out.pptx>    # needs python-pptx
+```
+
+Settings come from `.env` (`TRINO_*`, `FED_*`, `SPEND_IMPALA_*` for the Hive and Impala VWs); nothing is printed.
+Passwords go over stdin only. The validation and the benchmark must not run at the same time (they share the
+Trino workers).

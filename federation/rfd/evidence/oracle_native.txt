@@ -1,0 +1,21 @@
+-- Oracle (sqlplus in the container)
+ Name														   Null?    Type
+ ----------------------------------------------------------------------------------------------------------------- -------- ----------------------------------------------------------------------------
+ CIF														   NOT NULL VARCHAR2(20)
+ FULL_NAME														    VARCHAR2(80)
+ SEGMENT														    VARCHAR2(20)
+ HOME_STATE														    VARCHAR2(40)
+ HOME_CITY														    VARCHAR2(60)
+ CITY_TIER														    NUMBER(2)
+ ZONE															    VARCHAR2(12)
+ COUNTRY_OF_RESIDENCE													    VARCHAR2(2)
+ EMAIL															    VARCHAR2(120)
+ CREDIT_CARD														    VARCHAR2(16)
+ SUPPORT_TIER														    VARCHAR2(12)
+ AGE_BAND														    VARCHAR2(20)
+ INCOME_BAND														    VARCHAR2(20)
+ ONBOARDED_ON														    DATE
+
+IX_CP_COUNTRY (COUNTRY_OF_RESIDENCE)
+PK_CUSTOMER_PROFILE (CIF)
+num_rows=196932 blocks=3860 last_analyzed=2026-12-11 22:49

@@ -1,0 +1,50 @@
+-- Hive: DESCRIBE FORMATTED rsingh_spend_anl_fed.spend_event_1b
+event_id | string | 
+cif | string | 
+account_id | string | 
+txn_date | date | 
+amount | double | 
+channel | string | 
+merchant_key | string | 
+category | string | 
+event_state | string | 
+event_city | string | 
+event_city_tier | int | 
+zone | varchar(10) | 
+copy_no | bigint | 
+ |  | 
+# Partition Information |  | 
+# col_name | data_type | comment
+txn_month | string | 
+ |  | 
+# Detailed Table Information |  | 
+Database: | rsingh_spend_anl_fed | 
+OwnerType: | USER | 
+Owner: | rsingh | 
+CreateTime: | Fri Dec 11 22:46:27 UTC 2026 | 
+LastAccessTime: | UNKNOWN | 
+Retention: | 0 | 
+Location: | s3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/spend_event_1b | 
+Table Type: | EXTERNAL_TABLE | 
+Table Parameters: |  | 
+ | EXTERNAL | TRUE
+ | TRANSLATED_TO_EXTERNAL | TRUE
+ | auto.purge | false
+ | external.table.purge | TRUE
+ | numFiles | 211
+ | numPartitions | 21
+ | numRows | 1040497216
+ | rawDataSize | 159760792332
+ | totalSize | 13112983214
+ | transient_lastDdlTime | 1797029187
+ | trino_query_id | 20261211_224540_00884_5j9ww
+ | trino_version | cloudera-0.481.1.2026.0.24.0-37-003aafd
+ |  | 
+# Storage Information |  | 
+SerDe Library: | org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe | 
+InputFormat: | org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat | 
+OutputFormat: | org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat | 
+Compressed: | No | 
+Num Buckets: | -1 | 
+Bucket Columns: | [] | 
+Sort Columns: | [] |

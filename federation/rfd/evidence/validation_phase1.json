@@ -1,0 +1,322 @@
+[
+ {
+  "id": "A1",
+  "check": "source event_id is unique",
+  "expected": "32515538",
+  "actual": "32515538",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A2",
+  "check": "no source event_id ends in -<digits> (so event_id||'-'||copy_no cannot collide)",
+  "expected": "0",
+  "actual": "0",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A3",
+  "check": "hive rows = 32 x source rows",
+  "expected": "1040497216",
+  "actual": "1040497216",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A4",
+  "check": "hive sum(amount) = 32 x source",
+  "expected": "3584933224740.8",
+  "actual": "3584933224740.76",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A5",
+  "check": "32 copies (0..31), each with exactly the source row count",
+  "expected": "32 x 32,515,538",
+  "actual": "32 copies, counts [32515538]",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A6",
+  "check": "every event_id ends in -<its copy_no>",
+  "expected": "0",
+  "actual": "0",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A7",
+  "check": "event_id unique within a copy (copy 7)",
+  "expected": "32515538",
+  "actual": "32515538",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A8",
+  "check": "per month: rows and amount = 32 x source, all months",
+  "expected": "21 months",
+  "actual": "21 months match",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A9",
+  "check": "txn_month partition matches txn_date on every row",
+  "expected": "0",
+  "actual": "0",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A10",
+  "check": "copy 0 joins 1:1 to the source on event_id",
+  "expected": "32515538",
+  "actual": "32515538",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A11",
+  "check": "category = the map's category (UNMAPPED when none), copy 0",
+  "expected": "0",
+  "actual": "0",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A12",
+  "check": "zone = the state's zone, copy 0",
+  "expected": "0",
+  "actual": "0",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A13",
+  "check": "amount, cif, date, channel, state equal the source, copy 0",
+  "expected": "0",
+  "actual": "0",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A14",
+  "check": "every copy has the same category x zone counts",
+  "expected": "0",
+  "actual": "0",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A15",
+  "check": "no unmapped state (zone 'Other')",
+  "expected": "0",
+  "actual": "0",
+  "result": "PASS",
+  "note": "5 zones present; North-East rows: 0 (no North-East state in the data)"
+ },
+ {
+  "id": "A16",
+  "check": "hive partitions (txn_month)",
+  "expected": "21",
+  "actual": "21",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A17",
+  "check": "hive files / bytes on S3",
+  "expected": "Parquet files",
+  "actual": "211 files, 13.11 GB",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "B1",
+  "check": "iceberg = hive per month (rows and amount)",
+  "expected": "21 months",
+  "actual": "21 months match",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "B2",
+  "check": "iceberg snapshot total-records",
+  "expected": "1,040,497,216",
+  "actual": "1,040,497,216",
+  "result": "PASS",
+  "note": "995 data files, 18.89 GB"
+ },
+ {
+  "id": "B3",
+  "check": "iceberg has all 32 copies",
+  "expected": "32",
+  "actual": "32",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "B4",
+  "check": "row-level: hive EXCEPT iceberg is empty (copy 31, 2026-12)",
+  "expected": "0",
+  "actual": "0",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "C1",
+  "check": "Hive VW reads spend_event_1b",
+  "expected": "1,040,497,216",
+  "actual": "1,040,497,216",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "C3",
+  "check": "Hive VW reads spend_event_1b_ice (Iceberg)",
+  "expected": "1,040,497,216",
+  "actual": "1,040,497,216",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "C2",
+  "check": "Impala VW reads spend_event_1b",
+  "expected": "1,040,497,216",
+  "actual": "1,040,497,216",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "C4",
+  "check": "Impala VW reads spend_event_1b_ice (Iceberg)",
+  "expected": "1,040,497,216",
+  "actual": "1,040,497,216",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "D1",
+  "check": "Oracle rows = silver.customer rows",
+  "expected": "196932",
+  "actual": "196932",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "D2",
+  "check": "every Oracle row equals the deterministic generator's row (all 14 columns)",
+  "expected": "0",
+  "actual": "0",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "D3",
+  "check": "credit_card: 16 digits on test BIN 400000xx",
+  "expected": "196932",
+  "actual": "196932",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "D4",
+  "check": "credit_card passes Luhn",
+  "expected": "196932",
+  "actual": "196932",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "D5",
+  "check": "email on example.com",
+  "expected": "196932",
+  "actual": "196932",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "D6",
+  "check": "country: IN unless NRI; NRI never IN",
+  "expected": "0 / 0",
+  "actual": "0 / 0",
+  "result": "PASS",
+  "note": "US rows: 1,707"
+ },
+ {
+  "id": "D7",
+  "check": "native (as FED_DEMO): rows and distinct cif; primary key",
+  "expected": "196932 196932; P:PK_CUSTOMER_PROFILE",
+  "actual": "196932 196932; P:PK_CUSTOMER_PROFILE",
+  "result": "PASS",
+  "note": "41.9 MB with indexes"
+ },
+ {
+  "id": "D8",
+  "check": "Oracle user data under 11.5 GB",
+  "expected": "< 11.5 GB",
+  "actual": "8.32 GB",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "E1",
+  "check": "MySQL rows",
+  "expected": "300000",
+  "actual": "300000",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "E2",
+  "check": "every MySQL row equals the seeded generator's row (all 7 columns)",
+  "expected": "0",
+  "actual": "0",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "E3",
+  "check": "every interaction's cif exists in the Oracle customer master (federated anti-join)",
+  "expected": "0",
+  "actual": "0",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "E4",
+  "check": "4 channels, 5 topics, ts within the spend range",
+  "expected": "4, 5, 2025-04-01..2026-12-10",
+  "actual": "4, 5, 2025-04-01..2026-12-10",
+  "result": "PASS",
+  "note": "89,319 unresolved"
+ },
+ {
+  "id": "E5",
+  "check": "native (as fed_demo): indexes on cif and ts, primary key; rows unique",
+  "expected": "PRIMARY,ix_crm_cif,ix_crm_ts; 300000 300000",
+  "actual": "ix_crm_cif,ix_crm_ts,PRIMARY; 300000 300000",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "E6",
+  "check": "crm_interactions under 1 GB on disk",
+  "expected": "< 1 GB",
+  "actual": "75.5 MB",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "E7",
+  "check": "EC2 root disk above the 15% free floor",
+  "expected": ">= 15% free",
+  "actual": "27.9% free (15.0 GB)",
+  "result": "PASS",
+  "note": ""
+ }
+]

@@ -1,0 +1,95 @@
+-- Impala EXPLAIN uc3 (EXPLAIN_LEVEL default)
+Max Per-Host Resource Reservation: Memory=160.02MB Threads=12
+Per-Host Resource Estimates: Memory=24.91GB
+Dedicated Coordinator Resource Estimate: Memory=303MB
+WARNING: The following tables are missing relevant table and/or column statistics.
+rsingh_spend_anl_fed.category_map, rsingh_spend_anl_fed.customer_dim, rsingh_spend_anl_fed.spend_event_1b, rsingh_spend_anl_fed.zone_dim
+
+PLAN-ROOT SINK
+|
+21:MERGING-EXCHANGE [UNPARTITIONED]
+|  order by: zone_name ASC, txn_month ASC, rank() ASC, segment ASC, category ASC
+|
+13:SORT
+|  order by: zone_name ASC, txn_month ASC, rank() ASC, segment ASC, category ASC
+|  row-size=96B cardinality=1.04G cost=4768702879
+|
+12:ANALYTIC
+|  functions: sum(sum(s.amount))
+|  partition by: zone_name, txn_month
+|  row-size=96B cardinality=1.04G cost=1040497216
+|
+11:ANALYTIC
+|  functions: rank()
+|  partition by: zone_name, txn_month
+|  order by: sum(s.amount) DESC
+|  window: RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+|  row-size=88B cardinality=1.04G cost=1040497216
+|
+10:SORT
+|  order by: z.zone_name ASC NULLS LAST, s.txn_month ASC NULLS LAST, sum(s.amount) DESC
+|  row-size=80B cardinality=1.04G cost=4044516861
+|
+20:EXCHANGE [HASH(z.zone_name,s.txn_month)]
+|
+09:ANALYTIC
+|  functions: avg(sum(s.amount))
+|  partition by: segment, zone_name, category
+|  order by: s.txn_month ASC
+|  window: ROWS BETWEEN 2 PRECEDING AND CURRENT ROW
+|  row-size=80B cardinality=1.04G cost=1040497216
+|
+08:SORT
+|  order by: c.segment ASC NULLS LAST, z.zone_name ASC NULLS LAST, coalesce(m.category, 'UNMAPPED') ASC NULLS LAST, s.txn_month ASC
+|  row-size=72B cardinality=1.04G cost=3682423674
+|
+19:EXCHANGE [HASH(c.segment,z.zone_name,coalesce(m.category, 'UNMAPPED'))]
+|
+18:AGGREGATE [FINALIZE]
+|  output: sum:merge(s.amount), avg:merge(s.amount), count:merge(*)
+|  group by: c.segment, z.zone_name, coalesce(m.category, 'UNMAPPED'), s.txn_month
+|  row-size=72B cardinality=1.04G cost=6287308477
+|
+17:EXCHANGE [HASH(c.segment,z.zone_name,coalesce(m.category, 'UNMAPPED'),s.txn_month)]
+|
+07:AGGREGATE [STREAMING]
+|  output: sum(s.amount), avg(s.amount), count(*)
+|  group by: c.segment, z.zone_name, coalesce(m.category, 'UNMAPPED'), s.txn_month
+|  row-size=72B cardinality=1.04G cost=6287308477
+|
+06:HASH JOIN [LEFT OUTER JOIN, BROADCAST]
+|  hash predicates: s.merchant_key = m.merchant_key
+|  row-size=128B cardinality=1.04G cost=455447182
+|
+|--16:EXCHANGE [BROADCAST]
+|  |
+|  03:SCAN S3 [rsingh_spend_anl_fed.category_map m]
+|     S3 partitions=1/1 files=1 size=102.54KB
+|     row-size=24B cardinality=21.55K cost=7448
+|
+05:HASH JOIN [INNER JOIN, BROADCAST]
+|  hash predicates: s.event_state = z.state_name
+|  runtime filters: RF000 <- z.state_name
+|  row-size=104B cardinality=1.04G cost=455425663
+|
+|--15:EXCHANGE [BROADCAST]
+|  |
+|  02:SCAN S3 [rsingh_spend_anl_fed.zone_dim z]
+|     S3 partitions=1/1 files=1 size=793B
+|     row-size=24B cardinality=32 cost=11
+|
+04:HASH JOIN [INNER JOIN, BROADCAST]
+|  hash predicates: s.cif = c.cif
+|  runtime filters: RF002 <- c.cif
+|  row-size=80B cardinality=1.04G cost=455622563
+|
+|--14:EXCHANGE [BROADCAST]
+|  |
+|  01:SCAN S3 [rsingh_spend_anl_fed.customer_dim c]
+|     S3 partitions=1/1 files=1 size=864.53KB
+|     row-size=24B cardinality=196.93K cost=68059
+|
+00:SCAN S3 [rsingh_spend_anl_fed.spend_event_1b s]
+   S3 partitions=21/21 files=211 size=12.21GB
+   runtime filters: RF000 -> s.event_state, RF002 -> s.cif
+   row-size=56B cardinality=1.04G cost=839056954

@@ -1,0 +1,43 @@
+-- Hive (Tez on LLAP) run summary, hive_log_20261212_050002.txt
+INFO  : Query Execution Summary
+INFO  : Compile Query                           0.51s
+INFO  : Run DAG                                69.75s
+INFO  :   VERTICES      DURATION(ms)   CPU_TIME(ms)    GC_TIME(ms)   INPUT_RECORDS   OUTPUT_RECORDS
+INFO  :      Map 1          65502.00              0              0   1,040,715,731           30,016
+INFO  :      Map 7              0.00              0              0              32               32
+INFO  :      Map 8              0.00              0              0         196,932          196,932
+INFO  :      Map 9              0.00              0              0          21,551           21,551
+INFO  :  Reducer 2          13799.00              0              0          30,016            6,300
+INFO  :  Reducer 3           1029.00              0              0           6,300            6,300
+INFO  :  Reducer 4           1023.00              0              0           6,300            6,300
+INFO  :  Reducer 5            508.00              0              0           6,300            6,300
+INFO  :  Reducer 6            125.00              0              0           6,300                0
+INFO  :   VERTICES ROWGROUPS  META_HIT  META_MISS  DATA_HIT  DATA_MISS  TOTAL_IO
+INFO  :      Map 1         0         0          0        0B         0B     0.00s
+INFO  :      Map 7         0         0          0        0B         0B     0.00s
+INFO  :      Map 8         0         0          0        0B         0B     0.00s
+INFO  :      Map 9         0         0          0        0B         0B     0.00s
+INFO  :   VERTICES      BYTES_READ      READ_OPS     LARGE_READ_OPS      BYTES_WRITTEN     WRITE_OPS
+INFO  :      Map 1              0B           722                  0                 0B             0
+INFO  :      Map 7              0B             2                  0                 0B             0
+INFO  :      Map 8              0B             2                  0                 0B             0
+INFO  :      Map 9              0B             2                  0                 0B             0
+INFO  :  Reducer 2              0B             0                  0                 0B             0
+INFO  :  Reducer 3              0B             0                  0                 0B             0
+INFO  :  Reducer 4              0B             0                  0                 0B             0
+INFO  :  Reducer 5              0B             0                  0                 0B             0
+INFO  :  Reducer 6              0B             0                  0                 0B             0
+INFO  :   VERTICES      BYTES_READ      READ_OPS     LARGE_READ_OPS      BYTES_WRITTEN     WRITE_OPS
+INFO  :      Map 1              0B             0                  0             3.27MB             0
+INFO  :      Map 7            487B             0                  0               487B             0
+INFO  :      Map 8              0B             0                  0             1.47MB             0
+INFO  :      Map 9              0B             0                  0           212.09KB             0
+INFO  :  Reducer 2              0B             0                  0             6.56MB             0
+INFO  :  Reducer 3              0B             0                  0             6.58MB             0
+INFO  :  Reducer 4              0B             0                  0             6.60MB             0
+INFO  :  Reducer 5              0B             0                  0           272.57KB             0
+INFO  :  Reducer 6              0B             0                  0           829.09KB             0
+INFO  :    TOTAL_LAUNCHED_TASKS: 1072
+INFO  :    NODE_TOTAL_COUNT: 2
+INFO  :    S3A_BYTES_READ: 0
+INFO  :    EXECUTOR_CPU_NS: 1286317898515

@@ -41,3 +41,6 @@ logs/
 
 # Stage artifacts passed between the three CAI jobs (feature engineering -> training -> evaluation)
 artifacts/
+
+# Federation RFD raw run logs (kept local; evidence/ is committed)
+federation/rfd/logs/

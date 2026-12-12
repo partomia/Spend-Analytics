@@ -1,0 +1,138 @@
+[
+ {
+  "id": "W1",
+  "check": "UC2 rolling window: 90 days after max(txn_date) - 90",
+  "expected": "90 days",
+  "actual": "90 days, 2026-09-12..2026-12-10",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "U1",
+  "check": "UC2 two-source: row count vs independent recompute",
+  "expected": "60",
+  "actual": "60",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "U2",
+  "check": "UC2 two-source: every row (customers, txns, spend, avg) equals the recompute",
+  "expected": "0",
+  "actual": "0",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "U3",
+  "check": "persona: one row per customer in the latest run (no fan-out in the join)",
+  "expected": "196186",
+  "actual": "196186",
+  "result": "PASS",
+  "note": "run_date 2026-12-06"
+ },
+ {
+  "id": "U4",
+  "check": "UC2 four-source: row count vs independent recompute",
+  "expected": "88",
+  "actual": "88",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "U5",
+  "check": "UC2 four-source: every row (customers, spend, open tickets) equals the recompute",
+  "expected": "0",
+  "actual": "0",
+  "result": "PASS",
+  "note": "open tickets counted natively in MySQL as fed_demo"
+ },
+ {
+  "id": "V1",
+  "check": "UC3 recompute: groups = 4 segments x 5 zones x 15 categories x 21 months",
+  "expected": "6300",
+  "actual": "6300",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "V-hive",
+  "check": "UC3 hive: all rows (sums, avg, rank, 3-month moving avg, zone total) equal the recompute",
+  "expected": "0 of 6300 differ",
+  "actual": "0 of 6300 differ",
+  "result": "PASS",
+  "note": "largest relative difference in total_amt 1.1e-13"
+ },
+ {
+  "id": "V-impala",
+  "check": "UC3 impala: all rows (sums, avg, rank, 3-month moving avg, zone total) equal the recompute",
+  "expected": "0 of 6300 differ",
+  "actual": "0 of 6300 differ",
+  "result": "PASS",
+  "note": "largest relative difference in total_amt 6.5e-14"
+ },
+ {
+  "id": "V-trino_hive",
+  "check": "UC3 trino_hive: all rows (sums, avg, rank, 3-month moving avg, zone total) equal the recompute",
+  "expected": "0 of 6300 differ",
+  "actual": "0 of 6300 differ",
+  "result": "PASS",
+  "note": "largest relative difference in total_amt 6.8e-14"
+ },
+ {
+  "id": "V-trino_iceberg",
+  "check": "UC3 trino_iceberg: all rows (sums, avg, rank, 3-month moving avg, zone total) equal the recompute",
+  "expected": "0 of 6300 differ",
+  "actual": "0 of 6300 differ",
+  "result": "PASS",
+  "note": "largest relative difference in total_amt 3.3e-14"
+ },
+ {
+  "id": "R-hive",
+  "check": "hive: all rounds succeeded with the same result",
+  "expected": "3 rounds",
+  "actual": "3 ok, stable=True",
+  "result": "PASS",
+  "note": "phase2_bench_20261212_050227.json"
+ },
+ {
+  "id": "R-impala",
+  "check": "impala: all rounds succeeded with the same result",
+  "expected": "3 rounds",
+  "actual": "3 ok, stable=True",
+  "result": "PASS",
+  "note": "phase2_bench_20261212_050227.json"
+ },
+ {
+  "id": "R-trino_hive",
+  "check": "trino_hive: all rounds succeeded with the same result",
+  "expected": "3 rounds",
+  "actual": "3 ok, stable=True",
+  "result": "PASS",
+  "note": "phase2_bench_20261212_050227.json"
+ },
+ {
+  "id": "R-trino_iceberg",
+  "check": "trino_iceberg: all rounds succeeded with the same result",
+  "expected": "3 rounds",
+  "actual": "3 ok, stable=True",
+  "result": "PASS",
+  "note": "phase2_bench_20261212_050227.json"
+ },
+ {
+  "id": "R-uc2_two_source",
+  "check": "uc2_two_source: all rounds succeeded with the same result",
+  "expected": "3 rounds",
+  "actual": "3 ok, stable=True",
+  "result": "PASS",
+  "note": "phase2_bench_20261212_050227.json"
+ },
+ {
+  "id": "R-uc2_four_source",
+  "check": "uc2_four_source: all rounds succeeded with the same result",
+  "expected": "3 rounds",
+  "actual": "3 ok, stable=True",
+  "result": "PASS",
+  "note": "phase2_bench_20261212_050227.json"
+ }
+]

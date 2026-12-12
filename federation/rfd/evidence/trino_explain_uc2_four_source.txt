@@ -1,0 +1,282 @@
+-- EXPLAIN (TYPE DISTRIBUTED) uc2_four_source
+Trino version: cloudera-0.481.1.2026.0.24.0-37-003aafd
+Fragment 0 [SINGLE]
+    Output layout: [gid, segment, gid_75, count_76, expr_80, count_78, expr_81]
+    Output partitioning: SINGLE []
+    Output[columnNames = [tier, segment, persona_name, customers, spend_90d, customers_with_open_tickets, open_tickets]]
+    │   Layout: [gid:varchar(8), segment:varchar(20), gid_75:varchar, count_76:bigint, expr_80:double, count_78:bigint, expr_81:bigint]
+    │   Estimates: {rows: ? (?), cpu: 0, memory: 0B, network: 0B}
+    │   tier := gid
+    │   persona_name := gid_75
+    │   customers := count_76
+    │   spend_90d := expr_80
+    │   customers_with_open_tickets := count_78
+    │   open_tickets := expr_81
+    └─ Sort[orderBy = [gid ASC NULLS LAST, segment ASC NULLS LAST, count_76 DESC NULLS LAST]]
+       │   Layout: [segment:varchar(20), gid:varchar(8), gid_75:varchar, count_76:bigint, count_78:bigint, expr_80:double, expr_81:bigint]
+       └─ LocalExchange[partitioning = SINGLE]
+          │   Layout: [segment:varchar(20), gid:varchar(8), gid_75:varchar, count_76:bigint, count_78:bigint, expr_80:double, expr_81:bigint]
+          │   Estimates: {rows: ? (?), cpu: 0, memory: 0B, network: 0B}
+          └─ RemoteSource[sourceFragmentIds = [1]]
+                 Layout: [segment:varchar(20), gid:varchar(8), gid_75:varchar, count_76:bigint, count_78:bigint, expr_80:double, expr_81:bigint]
+
+Fragment 1 [HASH]
+    Output layout: [segment, gid, gid_75, count_76, count_78, expr_80, expr_81]
+    Output partitioning: SINGLE []
+    Project[]
+    │   Layout: [segment:varchar(20), gid:varchar(8), gid_75:varchar, count_76:bigint, count_78:bigint, expr_80:double, expr_81:bigint]
+    │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+    │   expr_80 := round(sum_77, integer '2')
+    │   expr_81 := COALESCE(sum_79, bigint '0')
+    └─ Aggregate[type = FINAL, keys = [segment, gid, gid_75]]
+       │   Layout: [segment:varchar(20), gid:varchar(8), gid_75:varchar, count_76:bigint, sum_77:double, count_78:bigint, sum_79:bigint]
+       │   Estimates: {rows: ? (?), cpu: ?, memory: ?, network: 0B}
+       │   count_76 := count(count_83)
+       │   sum_77 := sum(sum_84)
+       │   count_78 := count(count_85)
+       │   sum_79 := sum(sum_86)
+       └─ LocalExchange[partitioning = HASH, arguments = [segment::varchar(20), gid::varchar(8), gid_75::varchar]]
+          │   Layout: [segment:varchar(20), gid:varchar(8), gid_75:varchar, count_83:bigint, sum_84:double, count_85:bigint, sum_86:bigint]
+          │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+          └─ RemoteSource[sourceFragmentIds = [2]]
+                 Layout: [segment:varchar(20), gid:varchar(8), gid_75:varchar, count_83:bigint, sum_84:double, count_85:bigint, sum_86:bigint]
+
+Fragment 2 [HASH]
+    Output layout: [segment, gid, gid_75, count_83, sum_84, count_85, sum_86]
+    Output partitioning: HASH [segment, gid, gid_75]
+    Aggregate[type = PARTIAL, keys = [segment, gid, gid_75]]
+    │   Layout: [segment:varchar(20), gid:varchar(8), gid_75:varchar, count_83:bigint, sum_84:double, count_85:bigint, sum_86:bigint]
+    │   count_83 := count(*)
+    │   sum_84 := sum(sum)
+    │   count_85 := count(cif_50)
+    │   sum_86 := sum(count_71)
+    └─ Project[]
+       │   Layout: [sum:double, cif_50:varchar(20), count_71:bigint, segment:varchar(20), gid:varchar(8), gid_75:varchar]
+       │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+       │   gid := (CASE WHEN (sum >= double '5000000.0') THEN varchar(8) 'PLATINUM' WHEN (sum >= double '1500000.0') THEN varchar(8) 'GOLD' ELSE varchar(8) 'SILVER' END)
+       │   gid_75 := COALESCE(persona_name, varchar 'UNPROFILED')
+       └─ LeftJoin[criteria = (cif = expr_72), distribution = PARTITIONED]
+          │   Layout: [sum:double, segment:varchar(20), persona_name:varchar, cif_50:varchar(20), count_71:bigint]
+          │   Estimates: {rows: ? (?), cpu: ?, memory: ?, network: 0B}
+          │   Distribution: PARTITIONED
+          ├─ LeftJoin[criteria = (cif = cif_20), distribution = PARTITIONED]
+          │  │   Layout: [cif:varchar, sum:double, segment:varchar(20), persona_name:varchar]
+          │  │   Estimates: {rows: ? (?), cpu: ?, memory: ?, network: 0B}
+          │  │   Distribution: PARTITIONED
+          │  ├─ InnerJoin[criteria = (cif = expr), distribution = PARTITIONED]
+          │  │  │   Layout: [cif:varchar, sum:double, segment:varchar(20)]
+          │  │  │   Estimates: {rows: ? (?), cpu: ?, memory: ?, network: 0B}
+          │  │  │   Distribution: PARTITIONED
+          │  │  │   dynamicFilterAssignments = {expr -> #df_2326}
+          │  │  ├─ Aggregate[type = FINAL, keys = [cif]]
+          │  │  │  │   Layout: [cif:varchar, sum:double]
+          │  │  │  │   Estimates: {rows: ? (?), cpu: ?, memory: ?, network: 0B}
+          │  │  │  │   sum := sum(sum_87)
+          │  │  │  └─ LocalExchange[partitioning = HASH, arguments = [cif::varchar]]
+          │  │  │     │   Layout: [cif:varchar, sum_87:double]
+          │  │  │     │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+          │  │  │     └─ RemoteSource[sourceFragmentIds = [3]]
+          │  │  │            Layout: [cif:varchar, sum_87:double]
+          │  │  └─ LocalExchange[partitioning = HASH, arguments = [expr::varchar]]
+          │  │     │   Layout: [segment:varchar(20), expr:varchar]
+          │  │     │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+          │  │     └─ RemoteSource[sourceFragmentIds = [6]]
+          │  │            Layout: [segment:varchar(20), expr:varchar]
+          │  └─ LocalExchange[partitioning = HASH, arguments = [cif_20::varchar]]
+          │     │   Layout: [cif_20:varchar, persona_name:varchar]
+          │     │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+          │     └─ RemoteSource[sourceFragmentIds = [7]]
+          │            Layout: [cif_20:varchar, persona_name:varchar]
+          └─ LocalExchange[partitioning = HASH, arguments = [expr_72::varchar]]
+             │   Layout: [cif_50:varchar(20), count_71:bigint, expr_72:varchar]
+             │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+             └─ RemoteSource[sourceFragmentIds = [10]]
+                    Layout: [cif_50:varchar(20), count_71:bigint, expr_72:varchar]
+
+Fragment 3 [SOURCE]
+    Output layout: [cif, sum_87]
+    Output partitioning: HASH [cif]
+    Aggregate[type = PARTIAL, keys = [cif]]
+    │   Layout: [cif:varchar, sum_87:double]
+    │   sum_87 := sum(amount)
+    └─ FilterProject[filterPredicate = (txn_date > operator_subtract)]
+       │   Layout: [cif:varchar, amount:double]
+       │   Estimates: {rows: ? (?), cpu: 64.54G, memory: 0B, network: 0B}/{rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+       └─ CrossJoin[]
+          │   Layout: [cif:varchar, txn_date:date, amount:double, operator_subtract:date]
+          │   Estimates: {rows: 936447494 (64.54GB), cpu: 124.72G, memory: 10B, network: 0B}
+          │   Distribution: REPLICATED
+          │   dynamicFilterAssignments = {operator_subtract -> #df_2327}
+          ├─ ScanFilterProject[table = hive:rsingh_spend_anl_fed:spend_event_1b, filterPredicate = ((category IN (varchar 'APPAREL', varchar 'DINING', varchar 'ELECTRONICS', varchar 'GROCERY', varchar 'TRAVEL')) AND (zone = varchar(10) 'South')), dynamicFilters = {cif = #df_2326, txn_date > #df_2327}]
+          │      Layout: [cif:varchar, txn_date:date, amount:double]
+          │      Estimates: {rows: 1040497216 (66.86GB), cpu: 173.46G, memory: 0B, network: 0B}/{rows: 936447494 (60.18GB), cpu: 173.46G, memory: 0B, network: 0B}/{rows: 936447494 (60.18GB), cpu: 60.18G, memory: 0B, network: 0B}
+          │      category := category:string:REGULAR
+          │      amount := amount:double:REGULAR
+          │      zone := zone:varchar(10):REGULAR
+          │      cif := cif:string:REGULAR
+          │      txn_date := txn_date:date:REGULAR
+          │      txn_month:string:PARTITION_KEY
+          │          :: [[2025-04], [2025-05], [2025-06], [2025-07], [2025-08], [2025-09], [2025-10], [2025-11], [2025-12], [2026-01], [2026-02], [2026-03], [2026-04], [2026-05], [2026-06], [2026-07], [2026-08], [2026-09], [2026-10], [2026-11], [2026-12]]
+          └─ LocalExchange[partitioning = SINGLE]
+             │   Layout: [operator_subtract:date]
+             │   Estimates: {rows: 1 (5B), cpu: 0, memory: 0B, network: 0B}
+             └─ Project[]
+                │   Layout: [operator_subtract:date]
+                │   Estimates: {rows: 1 (5B), cpu: 5, memory: 0B, network: 0B}
+                │   operator_subtract := $operator$subtract(max, interval day to second '90 00:00:00.000')
+                └─ RemoteSource[sourceFragmentIds = [4]]
+                       Layout: [max:date]
+
+Fragment 4 [SINGLE]
+    Output layout: [max]
+    Output partitioning: BROADCAST []
+    Aggregate[type = FINAL]
+    │   Layout: [max:date]
+    │   Estimates: {rows: 1 (5B), cpu: 4.85G, memory: 5B, network: 0B}
+    │   max := max(max_88)
+    └─ LocalExchange[partitioning = SINGLE]
+       │   Layout: [max_88:date]
+       │   Estimates: {rows: 1040497216 (4.85GB), cpu: 0, memory: 0B, network: 0B}
+       └─ RemoteSource[sourceFragmentIds = [5]]
+              Layout: [max_88:date]
+
+Fragment 5 [SOURCE]
+    Output layout: [max_88]
+    Output partitioning: SINGLE []
+    Aggregate[type = PARTIAL]
+    │   Layout: [max_88:date]
+    │   Estimates: {rows: 1040497216 (4.85GB), cpu: ?, memory: ?, network: ?}
+    │   max_88 := max(txn_date_3)
+    └─ TableScan[table = hive:rsingh_spend_anl_fed:spend_event_1b]
+           Layout: [txn_date_3:date]
+           Estimates: {rows: 1040497216 (4.85GB), cpu: 4.85G, memory: 0B, network: 0B}
+           txn_date_3 := txn_date:date:REGULAR
+           txn_month:string:PARTITION_KEY
+               :: [[2025-04], [2025-05], [2025-06], [2025-07], [2025-08], [2025-09], [2025-10], [2025-11], [2025-12], [2026-01], [2026-02], [2026-03], [2026-04], [2026-05], [2026-06], [2026-07], [2026-08], [2026-09], [2026-10], [2026-11], [2026-12]]
+
+Fragment 6 [SOURCE]
+    Output layout: [segment, expr]
+    Output partitioning: HASH [expr]
+    ScanProject[table = oracle:fed_demo.customer_profile FED_DEMO.CUSTOMER_PROFILE columns=[CIF:varchar(20):VARCHAR2, SEGMENT:varchar(20):VARCHAR2]]
+        Layout: [segment:varchar(20), expr:varchar]
+        Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}/{rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+        expr := CAST(cif_18 AS varchar)
+        cif_18 := CIF:varchar(20):VARCHAR2
+        segment := SEGMENT:varchar(20):VARCHAR2
+
+Fragment 7 [SOURCE]
+    Output layout: [cif_20, persona_name]
+    Output partitioning: HASH [cif_20]
+    InnerJoin[criteria = (run_date = max_49), distribution = REPLICATED]
+    │   Layout: [cif_20:varchar, persona_name:varchar]
+    │   Estimates: {rows: ? (?), cpu: ?, memory: 10B, network: 0B}
+    │   Distribution: REPLICATED
+    │   dynamicFilterAssignments = {max_49 -> #df_2335}
+    ├─ ScanFilter[table = iceberg:rsingh_spend_anl_gold.customer_persona$data@1528248885500540767, dynamicFilters = {run_date = #df_2335}]
+    │      Layout: [run_date:date, cif_20:varchar, persona_name:varchar]
+    │      Estimates: {rows: 8178205 (276.84MB), cpu: 276.84M, memory: 0B, network: 0B}/{rows: 8178205 (276.84MB), cpu: 276.84M, memory: 0B, network: 0B}
+    │      run_date := 1:run_date:date
+    │      persona_name := 6:persona_name:varchar
+    │      cif_20 := 4:cif:varchar
+    └─ LocalExchange[partitioning = HASH, arguments = [max_49::date]]
+       │   Layout: [max_49:date]
+       │   Estimates: {rows: 1 (5B), cpu: 5, memory: 0B, network: 0B}
+       └─ RemoteSource[sourceFragmentIds = [8]]
+              Layout: [max_49:date]
+
+Fragment 8 [SINGLE]
+    Output layout: [max_49]
+    Output partitioning: BROADCAST []
+    Aggregate[type = FINAL]
+    │   Layout: [max_49:date]
+    │   Estimates: {rows: 1 (5B), cpu: 39.00M, memory: 5B, network: 0B}
+    │   max_49 := max(max_89)
+    └─ LocalExchange[partitioning = SINGLE]
+       │   Layout: [max_89:date]
+       │   Estimates: {rows: 8178205 (39.00MB), cpu: 0, memory: 0B, network: 0B}
+       └─ RemoteSource[sourceFragmentIds = [9]]
+              Layout: [max_89:date]
+
+Fragment 9 [SOURCE]
+    Output layout: [max_89]
+    Output partitioning: SINGLE []
+    Aggregate[type = PARTIAL]
+    │   Layout: [max_89:date]
+    │   Estimates: {rows: 8178205 (39.00MB), cpu: ?, memory: ?, network: ?}
+    │   max_89 := max(run_date_28)
+    └─ TableScan[table = iceberg:rsingh_spend_anl_gold.customer_persona$data@1528248885500540767]
+           Layout: [run_date_28:date]
+           Estimates: {rows: 8178205 (39.00MB), cpu: 39.00M, memory: 0B, network: 0B}
+           run_date_28 := 1:run_date:date
+
+Fragment 10 [HASH]
+    Output layout: [cif_50, count_71, expr_72]
+    Output partitioning: HASH [expr_72]
+    Project[]
+    │   Layout: [cif_50:varchar(20), count_71:bigint, expr_72:varchar]
+    │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+    │   expr_72 := CAST(cif_50 AS varchar)
+    └─ Aggregate[type = FINAL, keys = [cif_50]]
+       │   Layout: [cif_50:varchar(20), count_71:bigint]
+       │   Estimates: {rows: ? (?), cpu: ?, memory: ?, network: 0B}
+       │   count_71 := count(count_90)
+       └─ LocalExchange[partitioning = HASH, arguments = [cif_50::varchar(20)]]
+          │   Layout: [cif_50:varchar(20), count_90:bigint]
+          │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+          └─ RemoteSource[sourceFragmentIds = [11]]
+                 Layout: [cif_50:varchar(20), count_90:bigint]
+
+Fragment 11 [SOURCE]
+    Output layout: [cif_50, count_90]
+    Output partitioning: HASH [cif_50]
+    Aggregate[type = PARTIAL, keys = [cif_50]]
+    │   Layout: [cif_50:varchar(20), count_90:bigint]
+    │   count_90 := count(*)
+    └─ FilterProject[filterPredicate = (CAST(ts AS timestamp(3)) > expr_82)]
+       │   Layout: [cif_50:varchar(20)]
+       │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}/{rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+       └─ CrossJoin[]
+          │   Layout: [cif_50:varchar(20), ts:timestamp(0), expr_82:timestamp(3)]
+          │   Estimates: {rows: ? (?), cpu: ?, memory: 18B, network: 0B}
+          │   Distribution: REPLICATED
+          ├─ TableScan[table = mysql:fed_demo.crm_interactions fed_demo.crm_interactions constraint on [resolved] columns=[cif:varchar(20):VARCHAR, ts:timestamp(0):DATETIME]]
+          │      Layout: [cif_50:varchar(20), ts:timestamp(0)]
+          │      Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+          │      cif_50 := cif:varchar(20):VARCHAR
+          │      ts := ts:timestamp(0):DATETIME
+          └─ LocalExchange[partitioning = SINGLE]
+             │   Layout: [expr_82:timestamp(3)]
+             │   Estimates: {rows: 1 (9B), cpu: 0, memory: 0B, network: 0B}
+             └─ Project[]
+                │   Layout: [expr_82:timestamp(3)]
+                │   Estimates: {rows: 1 (9B), cpu: 9, memory: 0B, network: 0B}
+                │   expr_82 := CAST($operator$subtract(max_70, interval day to second '90 00:00:00.000') AS timestamp(3))
+                └─ RemoteSource[sourceFragmentIds = [12]]
+                       Layout: [max_70:date]
+
+Fragment 12 [SINGLE]
+    Output layout: [max_70]
+    Output partitioning: BROADCAST []
+    Aggregate[type = FINAL]
+    │   Layout: [max_70:date]
+    │   Estimates: {rows: 1 (5B), cpu: 4.85G, memory: 5B, network: 0B}
+    │   max_70 := max(max_91)
+    └─ LocalExchange[partitioning = SINGLE]
+       │   Layout: [max_91:date]
+       │   Estimates: {rows: 1040497216 (4.85GB), cpu: 0, memory: 0B, network: 0B}
+       └─ RemoteSource[sourceFragmentIds = [13]]
+              Layout: [max_91:date]
+
+Fragment 13 [SOURCE]
+    Output layout: [max_91]
+    Output partitioning: SINGLE []
+    Aggregate[type = PARTIAL]
+    │   Layout: [max_91:date]
+    │   Estimates: {rows: 1040497216 (4.85GB), cpu: ?, memory: ?, network: ?}
+    │   max_91 := max(txn_date_55)
+    └─ TableScan[table = hive:rsingh_spend_anl_fed:spend_event_1b]
+           Layout: [txn_date_55:date]
+           Estimates: {rows: 1040497216 (4.85GB), cpu: 4.85G, memory: 0B, network: 0B}
+           txn_date_55 := txn_date:date:REGULAR
+           txn_month:string:PARTITION_KEY
+               :: [[2025-04], [2025-05], [2025-06], [2025-07], [2025-08], [2025-09], [2025-10], [2025-11], [2025-12], [2026-01], [2026-02], [2026-03], [2026-04], [2026-05], [2026-06], [2026-07], [2026-08], [2026-09], [2026-10], [2026-11], [2026-12]]

@@ -1,0 +1,179 @@
+-- DESCRIBE hive.rsingh_spend_anl_fed.spend_event_1b
+Column | Type | Extra | Comment
+event_id | varchar |  | 
+cif | varchar |  | 
+account_id | varchar |  | 
+txn_date | date |  | 
+amount | double |  | 
+channel | varchar |  | 
+merchant_key | varchar |  | 
+category | varchar |  | 
+event_state | varchar |  | 
+event_city | varchar |  | 
+event_city_tier | integer |  | 
+zone | varchar(10) |  | 
+copy_no | bigint |  | 
+txn_month | varchar | partition key | 
+
+-- SHOW STATS FOR hive.rsingh_spend_anl_fed.spend_event_1b
+column_name | data_size | distinct_values_count | nulls_fraction | row_count | low_value | high_value
+event_id | None | None | None | None | None | None
+cif | None | None | None | None | None | None
+account_id | None | None | None | None | None | None
+txn_date | None | None | None | None | None | None
+amount | None | None | None | None | None | None
+channel | None | None | None | None | None | None
+merchant_key | None | None | None | None | None | None
+category | None | None | None | None | None | None
+event_state | None | None | None | None | None | None
+event_city | None | None | None | None | None | None
+event_city_tier | None | None | None | None | None | None
+zone | None | None | None | None | None | None
+copy_no | None | None | None | None | None | None
+txn_month | 7283480512.0 | 21.0 | 0.0 | None | None | None
+None | None | None | None | 1040497216.0 | None | None
+
+-- DESCRIBE iceberg.rsingh_spend_anl_fed.spend_event_1b_ice
+Column | Type | Extra | Comment
+event_id | varchar |  | 
+cif | varchar |  | 
+account_id | varchar |  | 
+txn_date | date |  | 
+amount | double |  | 
+channel | varchar |  | 
+merchant_key | varchar |  | 
+category | varchar |  | 
+event_state | varchar |  | 
+event_city | varchar |  | 
+event_city_tier | integer |  | 
+zone | varchar |  | 
+copy_no | bigint |  | 
+txn_month | varchar |  | 
+
+-- SHOW STATS FOR iceberg.rsingh_spend_anl_fed.spend_event_1b_ice
+column_name | data_size | distinct_values_count | nulls_fraction | row_count | low_value | high_value
+event_id | 18862392240.0 | 1026576017.0 | 0.0 | None | None | None
+cif | 5907685233.0 | 192727.0 | 0.0 | None | None | None
+account_id | 6046059418.0 | 202017.0 | 0.06830651241261947 | None | None | None
+txn_date | None | 619.0 | 0.0 | None | 2025-04-01 | 2026-12-10
+amount | None | 2008537.0 | 0.0 | None | 3.78 | 2892290.53
+channel | 330512416.0 | 6.0 | 0.0 | None | None | None
+merchant_key | 3941836139.0000005 | 21251.0 | 0.2916310964930059 | None | None | None
+category | 981495133.0 | 15.0 | 0.0 | None | None | None
+event_state | 945800128.0 | 17.0 | 0.0 | None | None | None
+event_city | 1130392214.0 | 34.0 | 0.0 | None | None | None
+event_city_tier | None | 4.0 | 0.0 | None | 1 | 4
+zone | 556994693.0 | 5.0 | 0.0 | None | None | None
+copy_no | None | 32.0 | 0.0 | None | 0 | 31
+txn_month | 1593418.0 | 21.0 | 0.0 | None | None | None
+None | None | None | None | 1040497216.0 | None | None
+
+-- DESCRIBE oracle.fed_demo.customer_profile
+Column | Type | Extra | Comment
+cif | varchar(20) |  | 
+full_name | varchar(80) |  | 
+segment | varchar(20) |  | 
+home_state | varchar(40) |  | 
+home_city | varchar(60) |  | 
+city_tier | decimal(2,0) |  | 
+zone | varchar(12) |  | 
+country_of_residence | varchar(2) |  | 
+email | varchar(120) |  | 
+credit_card | varchar(16) |  | 
+support_tier | varchar(12) |  | 
+age_band | varchar(20) |  | 
+income_band | varchar(20) |  | 
+onboarded_on | timestamp(0) |  | 
+
+-- SHOW STATS FOR oracle.fed_demo.customer_profile
+column_name | data_size | distinct_values_count | nulls_fraction | row_count | low_value | high_value
+cif | None | None | None | None | None | None
+full_name | None | None | None | None | None | None
+segment | None | None | None | None | None | None
+home_state | None | None | None | None | None | None
+home_city | None | None | None | None | None | None
+city_tier | None | None | None | None | None | None
+zone | None | None | None | None | None | None
+country_of_residence | None | None | None | None | None | None
+email | None | None | None | None | None | None
+credit_card | None | None | None | None | None | None
+support_tier | None | None | None | None | None | None
+age_band | None | None | None | None | None | None
+income_band | None | None | None | None | None | None
+onboarded_on | None | None | None | None | None | None
+None | None | None | None | None | None | None
+
+-- DESCRIBE mysql.fed_demo.crm_interactions
+Column | Type | Extra | Comment
+interaction_id | varchar(12) |  | 
+cif | varchar(20) |  | 
+ts | timestamp(0) |  | 
+channel | varchar(10) |  | 
+topic | varchar(20) |  | 
+note | varchar(300) |  | 
+resolved | tinyint |  | 
+
+-- SHOW STATS FOR mysql.fed_demo.crm_interactions
+column_name | data_size | distinct_values_count | nulls_fraction | row_count | low_value | high_value
+interaction_id | None | 296505.0 | 0.0 | None | None | None
+cif | None | 152537.0 | 0.0 | None | None | None
+ts | None | 296505.0 | 0.0 | None | None | None
+channel | None | None | None | None | None | None
+topic | None | None | None | None | None | None
+note | None | None | None | None | None | None
+resolved | None | None | None | None | None | None
+None | None | None | None | 296505.0 | None | None
+
+-- hive partitions
+2025-04
+2025-05
+2025-06
+2025-07
+2025-08
+2025-09
+2025-10
+2025-11
+2025-12
+2026-01
+2026-02
+2026-03
+2026-04
+2026-05
+2026-06
+2026-07
+2026-08
+2026-09
+2026-10
+2026-11
+2026-12
+
+-- iceberg partitions
+txn_month | record_count | file_count | total_size
+2025-04 | 46639552 | 48 | 827173828
+2025-05 | 48013216 | 42 | 863119861
+2025-06 | 47226112 | 40 | 860233879
+2025-07 | 48505888 | 42 | 875496928
+2025-08 | 49960352 | 27 | 915675445
+2025-09 | 48956576 | 38 | 885638260
+2025-10 | 54055136 | 54 | 980950727
+2025-11 | 48658368 | 33 | 821631550
+2025-12 | 50750432 | 78 | 893754102
+2026-01 | 51111616 | 53 | 925008918
+2026-02 | 47261376 | 78 | 857185430
+2026-03 | 52148352 | 47 | 943789611
+2026-04 | 50115072 | 43 | 925291739
+2026-05 | 51777408 | 51 | 949169101
+2026-06 | 50927296 | 41 | 946443870
+2026-07 | 52229664 | 54 | 997214498
+2026-08 | 53284480 | 51 | 961287239
+2026-09 | 52284416 | 43 | 954865597
+2026-10 | 55426592 | 53 | 1006673357
+2026-11 | 55292544 | 52 | 1016420205
+2026-12 | 25872768 | 27 | 485759861
+
+-- iceberg snapshots
+committed_at | snapshot_id | operation | added | total
+2026-12-12 04:21:03.233000+05:30 | 418838357611894138 | append | 260124304 | 260124304
+2026-12-12 04:22:26.676000+05:30 | 6339775683435120265 | append | 260124304 | 520248608
+2026-12-12 04:23:48.064000+05:30 | 8983150697494625381 | append | 260124304 | 780372912
+2026-12-12 04:25:08.319000+05:30 | 435298815127215259 | append | 260124304 | 1040497216

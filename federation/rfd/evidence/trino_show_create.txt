@@ -1,0 +1,113 @@
+-- SHOW CREATE TABLE hive.rsingh_spend_anl_fed.spend_event_1b
+CREATE TABLE hive.rsingh_spend_anl_fed.spend_event_1b (
+   event_id varchar,
+   cif varchar,
+   account_id varchar,
+   txn_date date,
+   amount double,
+   channel varchar,
+   merchant_key varchar,
+   category varchar,
+   event_state varchar,
+   event_city varchar,
+   event_city_tier integer,
+   zone varchar(10),
+   copy_no bigint,
+   txn_month varchar
+)
+WITH (
+   external_location = 's3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/spend_event_1b',
+   format = 'PARQUET',
+   partitioned_by = ARRAY['txn_month']
+)
+
+-- SHOW CREATE TABLE iceberg.rsingh_spend_anl_fed.spend_event_1b_ice
+CREATE TABLE iceberg.rsingh_spend_anl_fed.spend_event_1b_ice (
+   event_id varchar,
+   cif varchar,
+   account_id varchar,
+   txn_date date,
+   amount double,
+   channel varchar,
+   merchant_key varchar,
+   category varchar,
+   event_state varchar,
+   event_city varchar,
+   event_city_tier integer,
+   zone varchar,
+   copy_no bigint,
+   txn_month varchar
+)
+WITH (
+   compression_codec = 'SNAPPY',
+   format = 'PARQUET',
+   format_version = 2,
+   location = 's3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/spend_event_1b_ice-e183a552f31c44fe9ec77d8a3a19a6d3',
+   partitioning = ARRAY['txn_month']
+)
+
+-- SHOW CREATE TABLE oracle.fed_demo.customer_profile
+CREATE TABLE oracle.fed_demo.customer_profile (
+   cif varchar(20) NOT NULL,
+   full_name varchar(80),
+   segment varchar(20),
+   home_state varchar(40),
+   home_city varchar(60),
+   city_tier decimal(2, 0),
+   zone varchar(12),
+   country_of_residence varchar(2),
+   email varchar(120),
+   credit_card varchar(16),
+   support_tier varchar(12),
+   age_band varchar(20),
+   income_band varchar(20),
+   onboarded_on timestamp(0)
+)
+
+-- SHOW CREATE TABLE mysql.fed_demo.crm_interactions
+CREATE TABLE mysql.fed_demo.crm_interactions (
+   interaction_id varchar(12) NOT NULL,
+   cif varchar(20) NOT NULL,
+   ts timestamp(0) NOT NULL,
+   channel varchar(10) NOT NULL,
+   topic varchar(20) NOT NULL,
+   note varchar(300) NOT NULL,
+   resolved tinyint NOT NULL
+)
+WITH (
+   primary_key = ARRAY['interaction_id']
+)
+
+-- SHOW CREATE TABLE hive.rsingh_spend_anl_fed.customer_dim
+CREATE TABLE hive.rsingh_spend_anl_fed.customer_dim (
+   cif varchar(20),
+   segment varchar(20),
+   support_tier varchar(12),
+   home_state varchar(40),
+   zone_name varchar(12),
+   country_of_residence varchar(2)
+)
+WITH (
+   external_location = 's3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/customer_dim',
+   format = 'PARQUET'
+)
+
+-- SHOW CREATE TABLE hive.rsingh_spend_anl_fed.category_map
+CREATE TABLE hive.rsingh_spend_anl_fed.category_map (
+   merchant_key varchar,
+   category varchar
+)
+WITH (
+   external_location = 's3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/category_map',
+   format = 'PARQUET'
+)
+
+-- SHOW CREATE TABLE hive.rsingh_spend_anl_fed.zone_dim
+CREATE TABLE hive.rsingh_spend_anl_fed.zone_dim (
+   state_name varchar(17),
+   zone_name varchar(10)
+)
+WITH (
+   external_location = 's3a://<bucket>/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/zone_dim',
+   format = 'PARQUET'
+)

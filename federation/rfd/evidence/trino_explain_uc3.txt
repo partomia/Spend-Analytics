@@ -1,0 +1,152 @@
+-- EXPLAIN (TYPE DISTRIBUTED) uc3 (catalog hive)
+Trino version: cloudera-0.481.1.2026.0.24.0-37-003aafd
+Fragment 0 [SINGLE]
+    Output layout: [segment, zone_name_4, gid, txn_month, sum, avg, count, rank, avg_17, sum_18]
+    Output partitioning: SINGLE []
+    Output[columnNames = [segment, zone_name, category, txn_month, total_amt, avg_amt, txn_cnt, rank_in_zone_month, moving_avg_3m, zone_month_total]]
+    │   Layout: [segment:varchar(20), zone_name_4:varchar(10), gid:varchar, txn_month:varchar, sum:double, avg:double, count:bigint, rank:bigint, avg_17:double, sum_18:double]
+    │   Estimates: {rows: ? (?), cpu: 0, memory: 0B, network: 0B}
+    │   zone_name := zone_name_4
+    │   category := gid
+    │   total_amt := sum
+    │   avg_amt := avg
+    │   txn_cnt := count
+    │   rank_in_zone_month := rank
+    │   moving_avg_3m := avg_17
+    │   zone_month_total := sum_18
+    └─ Sort[orderBy = [zone_name_4 ASC NULLS LAST, txn_month ASC NULLS LAST, rank ASC NULLS LAST, segment ASC NULLS LAST, gid ASC NULLS LAST]]
+       │   Layout: [segment:varchar(20), zone_name_4:varchar(10), txn_month:varchar, gid:varchar, sum:double, avg:double, count:bigint, avg_17:double, sum_18:double, rank:bigint]
+       └─ LocalExchange[partitioning = SINGLE]
+          │   Layout: [segment:varchar(20), zone_name_4:varchar(10), txn_month:varchar, gid:varchar, sum:double, avg:double, count:bigint, avg_17:double, sum_18:double, rank:bigint]
+          │   Estimates: {rows: ? (?), cpu: 0, memory: 0B, network: 0B}
+          └─ RemoteSource[sourceFragmentIds = [1]]
+                 Layout: [segment:varchar(20), zone_name_4:varchar(10), txn_month:varchar, gid:varchar, sum:double, avg:double, count:bigint, avg_17:double, sum_18:double, rank:bigint]
+
+Fragment 1 [HASH]
+    Output layout: [segment, zone_name_4, txn_month, gid, sum, avg, count, avg_17, sum_18, rank]
+    Output partitioning: SINGLE []
+    Window[partitionBy = [<zone_name_4, txn_month>], orderBy = [sum DESC NULLS LAST]]
+    │   Layout: [segment:varchar(20), zone_name_4:varchar(10), txn_month:varchar, gid:varchar, sum:double, avg:double, count:bigint, avg_17:double, sum_18:double, rank:bigint]
+    │   rank := rank() RANGE UNBOUNDED_PRECEDING CURRENT_ROW
+    └─ Window[partitionBy = [zone_name_4, txn_month]]
+       │   Layout: [segment:varchar(20), zone_name_4:varchar(10), txn_month:varchar, gid:varchar, sum:double, avg:double, count:bigint, avg_17:double, sum_18:double]
+       │   sum_18 := sum(sum) RANGE UNBOUNDED_PRECEDING CURRENT_ROW
+       └─ LocalExchange[partitioning = HASH, arguments = [zone_name_4::varchar(10), txn_month::varchar]]
+          │   Layout: [segment:varchar(20), zone_name_4:varchar(10), txn_month:varchar, gid:varchar, sum:double, avg:double, count:bigint, avg_17:double]
+          │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+          └─ RemoteSource[sourceFragmentIds = [2]]
+                 Layout: [segment:varchar(20), zone_name_4:varchar(10), txn_month:varchar, gid:varchar, sum:double, avg:double, count:bigint, avg_17:double]
+
+Fragment 2 [HASH]
+    Output layout: [segment, zone_name_4, txn_month, gid, sum, avg, count, avg_17]
+    Output partitioning: HASH [zone_name_4, txn_month]
+    Project[]
+    │   Layout: [segment:varchar(20), zone_name_4:varchar(10), txn_month:varchar, gid:varchar, sum:double, avg:double, count:bigint, avg_17:double]
+    │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+    └─ Window[partitionBy = [segment, zone_name_4, gid], orderBy = [txn_month ASC NULLS LAST]]
+       │   Layout: [expr_16:bigint, segment:varchar(20), zone_name_4:varchar(10), txn_month:varchar, gid:varchar, sum:double, avg:double, count:bigint, avg_17:double]
+       │   avg_17 := avg(sum) ROWS expr_16 PRECEDING CURRENT_ROW
+       └─ LocalExchange[partitioning = HASH, arguments = [segment::varchar(20), zone_name_4::varchar(10), gid::varchar]]
+          │   Layout: [expr_16:bigint, segment:varchar(20), zone_name_4:varchar(10), txn_month:varchar, gid:varchar, sum:double, avg:double, count:bigint]
+          │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+          └─ RemoteSource[sourceFragmentIds = [3]]
+                 Layout: [expr_16:bigint, segment:varchar(20), zone_name_4:varchar(10), txn_month:varchar, gid:varchar, sum:double, avg:double, count:bigint]
+
+Fragment 3 [HASH]
+    Output layout: [expr_16, segment, zone_name_4, txn_month, gid, sum, avg, count]
+    Output partitioning: HASH [segment, zone_name_4, gid]
+    Project[]
+    │   Layout: [expr_16:bigint, segment:varchar(20), zone_name_4:varchar(10), txn_month:varchar, gid:varchar, sum:double, avg:double, count:bigint]
+    │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+    │   expr_16 := bigint '2'
+    └─ Aggregate[type = FINAL, keys = [segment, zone_name_4, txn_month, gid]]
+       │   Layout: [segment:varchar(20), zone_name_4:varchar(10), txn_month:varchar, gid:varchar, sum:double, avg:double, count:bigint]
+       │   Estimates: {rows: ? (?), cpu: ?, memory: ?, network: 0B}
+       │   sum := sum(sum_19)
+       │   avg := avg(avg_20)
+       │   count := count(count_21)
+       └─ LocalExchange[partitioning = HASH, arguments = [segment::varchar(20), zone_name_4::varchar(10), txn_month::varchar, gid::varchar]]
+          │   Layout: [segment:varchar(20), zone_name_4:varchar(10), txn_month:varchar, gid:varchar, sum_19:double, avg_20:row(double, bigint), count_21:bigint]
+          │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+          └─ RemoteSource[sourceFragmentIds = [4]]
+                 Layout: [segment:varchar(20), zone_name_4:varchar(10), txn_month:varchar, gid:varchar, sum_19:double, avg_20:row(double, bigint), count_21:bigint]
+
+Fragment 4 [SOURCE]
+    Output layout: [segment, zone_name_4, txn_month, gid, sum_19, avg_20, count_21]
+    Output partitioning: HASH [segment, zone_name_4, txn_month, gid]
+    Aggregate[type = PARTIAL, keys = [segment, zone_name_4, txn_month, gid]]
+    │   Layout: [segment:varchar(20), zone_name_4:varchar(10), txn_month:varchar, gid:varchar, sum_19:double, avg_20:row(double, bigint), count_21:bigint]
+    │   sum_19 := sum(amount)
+    │   avg_20 := avg(amount)
+    │   count_21 := count(*)
+    └─ Project[]
+       │   Layout: [amount:double, segment:varchar(20), zone_name_4:varchar(10), txn_month:varchar, gid:varchar]
+       │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+       │   gid := COALESCE(category_10, varchar 'UNMAPPED')
+       └─ LeftJoin[criteria = (merchant_key = merchant_key_9), distribution = REPLICATED]
+          │   Layout: [amount:double, txn_month:varchar, segment:varchar(20), zone_name_4:varchar(10), category_10:varchar]
+          │   Estimates: {rows: ? (?), cpu: ?, memory: 4.52MB, network: 0B}
+          │   Distribution: REPLICATED
+          ├─ InnerJoin[criteria = (event_state = expr_8), distribution = REPLICATED]
+          │  │   Layout: [amount:double, merchant_key:varchar, txn_month:varchar, segment:varchar(20), zone_name_4:varchar(10)]
+          │  │   Estimates: {rows: ? (?), cpu: ?, memory: 6.88kB, network: 0B}
+          │  │   Distribution: REPLICATED
+          │  │   dynamicFilterAssignments = {expr_8 -> #df_1245}
+          │  ├─ InnerJoin[criteria = (cif = expr), distribution = REPLICATED]
+          │  │  │   Layout: [amount:double, merchant_key:varchar, event_state:varchar, txn_month:varchar, segment:varchar(20)]
+          │  │  │   Estimates: {rows: ? (?), cpu: ?, memory: 41.32MB, network: 0B}
+          │  │  │   Distribution: REPLICATED
+          │  │  │   dynamicFilterAssignments = {expr -> #df_1246}
+          │  │  ├─ ScanFilter[table = hive:rsingh_spend_anl_fed:spend_event_1b, dynamicFilters = {event_state = #df_1245, cif = #df_1246}]
+          │  │  │      Layout: [cif:varchar, amount:double, merchant_key:varchar, event_state:varchar, txn_month:varchar]
+          │  │  │      Estimates: {rows: 1040497216 (180.24GB), cpu: 180.24G, memory: 0B, network: 0B}/{rows: 1040497216 (180.24GB), cpu: 180.24G, memory: 0B, network: 0B}
+          │  │  │      event_state := event_state:string:REGULAR
+          │  │  │      txn_month := txn_month:string:PARTITION_KEY
+          │  │  │          :: [[2025-04], [2025-05], [2025-06], [2025-07], [2025-08], [2025-09], [2025-10], [2025-11], [2025-12], [2026-01], [2026-02], [2026-03], [2026-04], [2026-05], [2026-06], [2026-07], [2026-08], [2026-09], [2026-10], [2026-11], [2026-12]]
+          │  │  │      merchant_key := merchant_key:string:REGULAR
+          │  │  │      amount := amount:double:REGULAR
+          │  │  │      cif := cif:string:REGULAR
+          │  │  └─ LocalExchange[partitioning = SINGLE]
+          │  │     │   Layout: [segment:varchar(20), expr:varchar]
+          │  │     │   Estimates: {rows: 196932 (20.66MB), cpu: 0, memory: 0B, network: 0B}
+          │  │     └─ RemoteSource[sourceFragmentIds = [5]]
+          │  │            Layout: [segment:varchar(20), expr:varchar]
+          │  └─ LocalExchange[partitioning = SINGLE]
+          │     │   Layout: [zone_name_4:varchar(10), expr_8:varchar]
+          │     │   Estimates: {rows: 32 (3.44kB), cpu: 0, memory: 0B, network: 0B}
+          │     └─ RemoteSource[sourceFragmentIds = [6]]
+          │            Layout: [zone_name_4:varchar(10), expr_8:varchar]
+          └─ LocalExchange[partitioning = SINGLE]
+             │   Layout: [merchant_key_9:varchar, category_10:varchar]
+             │   Estimates: {rows: 21551 (2.26MB), cpu: 0, memory: 0B, network: 0B}
+             └─ RemoteSource[sourceFragmentIds = [7]]
+                    Layout: [merchant_key_9:varchar, category_10:varchar]
+
+Fragment 5 [SOURCE]
+    Output layout: [segment, expr]
+    Output partitioning: BROADCAST []
+    ScanProject[table = hive:rsingh_spend_anl_fed:customer_dim]
+        Layout: [segment:varchar(20), expr:varchar]
+        Estimates: {rows: 196932 (20.66MB), cpu: 20.66M, memory: 0B, network: 0B}/{rows: 196932 (20.66MB), cpu: 20.66M, memory: 0B, network: 0B}
+        expr := CAST(cif_0 AS varchar)
+        cif_0 := cif:varchar(20):REGULAR
+        segment := segment:varchar(20):REGULAR
+
+Fragment 6 [SOURCE]
+    Output layout: [zone_name_4, expr_8]
+    Output partitioning: BROADCAST []
+    ScanProject[table = hive:rsingh_spend_anl_fed:zone_dim]
+        Layout: [zone_name_4:varchar(10), expr_8:varchar]
+        Estimates: {rows: 32 (3.44kB), cpu: 3.44k, memory: 0B, network: 0B}/{rows: 32 (3.44kB), cpu: 3.44k, memory: 0B, network: 0B}
+        expr_8 := CAST(state_name AS varchar)
+        zone_name_4 := zone_name:varchar(10):REGULAR
+        state_name := state_name:varchar(17):REGULAR
+
+Fragment 7 [SOURCE]
+    Output layout: [merchant_key_9, category_10]
+    Output partitioning: BROADCAST []
+    TableScan[table = hive:rsingh_spend_anl_fed:category_map]
+        Layout: [merchant_key_9:varchar, category_10:varchar]
+        Estimates: {rows: 21551 (2.26MB), cpu: 2.26M, memory: 0B, network: 0B}
+        merchant_key_9 := merchant_key:string:REGULAR
+        category_10 := category:string:REGULAR

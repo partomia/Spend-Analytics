@@ -1,0 +1,33 @@
+-- Impala ExecSummary, impala_profile_20261212_050022.txt
+Operator                 #Hosts  #Inst   Avg Time   Max Time    #Rows  Est. #Rows   Peak Mem  Est. Peak Mem  Detail
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+F07:ROOT                      1      1  558.915us  558.915us                         4.01 MB      100.00 MB
+21:MERGING-EXCHANGE           1      1  374.224us  374.224us    6.30K       1.04B    1.02 MB      100.98 MB  UNPARTITIONED
+F06:EXCHANGE SENDER          10     10  263.174us  362.753us                       175.67 KB      400.00 KB
+13:SORT                      10     10  839.533us    1.373ms    6.30K       1.04B   12.03 MB        9.30 GB
+12:ANALYTIC                  10     10  224.383us  499.262us    6.30K       1.04B    4.07 MB        4.00 MB
+11:ANALYTIC                  10     10  529.675us  716.747us    6.30K       1.04B    4.05 MB        4.00 MB
+10:SORT                      10     10  859.239us    1.228ms    6.30K       1.04B   12.02 MB        7.75 GB
+20:EXCHANGE                  10     10   29.701us   33.703us    6.30K       1.04B  120.00 KB       10.86 MB  HASH(z.zone_name,s.txn_month)
+F05:EXCHANGE SENDER          10     10  410.998us  532.790us                       132.58 KB        3.44 MB
+09:ANALYTIC                  10     10  466.229us  916.447us    6.30K       1.04B    4.14 MB        4.00 MB
+08:SORT                      10     10    1.034ms    1.540ms    6.30K       1.04B   12.02 MB        6.98 GB
+19:EXCHANGE                  10     10   33.352us   39.061us    6.30K       1.04B  128.00 KB       10.74 MB  HASH(c.segment,z.zone_name,coalesce(m.category, 'UNMAPPED'))
+F04:EXCHANGE SENDER          10     10  478.171us  532.707us                        97.04 KB        2.97 MB
+18:AGGREGATE                 10     10    6.401ms    8.193ms    6.30K       1.04B   34.07 MB      128.00 MB  FINALIZE
+17:EXCHANGE                  10     10  137.397us  151.355us   47.38K       1.04B  232.00 KB       10.74 MB  HASH(c.segment,z.zone_name,coalesce(m.category, 'UNMAPPED'),s.txn_month)
+F00:EXCHANGE SENDER          10     10    1.983ms    2.274ms                       444.48 KB        2.97 MB
+07:AGGREGATE                 10     10    6s693ms    6s965ms   47.38K       1.04B   36.63 MB      128.00 MB  STREAMING
+06:HASH JOIN                 10     10    3s727ms    3s970ms    1.04B       1.04B    4.48 MB        1.94 MB  LEFT OUTER JOIN, BROADCAST
+|--16:EXCHANGE               10     10   65.275us   75.756us   21.55K      21.55K    1.49 MB      533.10 KB  BROADCAST
+|  F03:EXCHANGE SENDER        1      1    5.257ms    5.257ms                       301.57 KB      112.00 KB
+|  03:SCAN S3                 1      1    2.226ms    2.226ms   21.55K      21.55K    1.29 MB       32.00 MB  rsingh_spend_anl_fed.category_map m
+05:HASH JOIN                 10     10    2s514ms    2s645ms    1.04B       1.04B    4.43 MB        1.94 MB  INNER JOIN, BROADCAST
+|--15:EXCHANGE               10     10    8.464us   11.446us       32          32   16.00 KB       16.00 KB  BROADCAST
+|  F02:EXCHANGE SENDER        1      1  214.583us  214.583us                         1.78 KB      112.00 KB
+|  02:SCAN S3                 1      1  846.430us  846.430us       32          32   81.00 KB       32.00 MB  rsingh_spend_anl_fed.zone_dim z
+04:HASH JOIN                 10     10    3s640ms    3s944ms    1.04B       1.04B   24.11 MB       17.00 MB  INNER JOIN, BROADCAST
+|--14:EXCHANGE               10     10  483.525us  643.791us  196.93K     196.93K    3.95 MB        4.53 MB  BROADCAST
+|  F01:EXCHANGE SENDER        1      1   28.857ms   28.857ms                       150.12 KB      112.00 KB
+|  01:SCAN S3                 1      1    3.771ms    3.771ms  196.93K     196.93K    6.01 MB       32.00 MB  rsingh_spend_anl_fed.customer_dim c
+00:SCAN S3                   10     10  437.862ms  475.658ms    1.04B       1.04B  525.13 MB      288.00 MB  rsingh_spend_anl_fed.spend_event_1b s

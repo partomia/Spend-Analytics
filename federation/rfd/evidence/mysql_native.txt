@@ -1,0 +1,19 @@
+-- MySQL (mysql client in the container, as fed_demo)
+*************************** 1. row ***************************
+crm_interactions
+CREATE TABLE `crm_interactions` (
+  `interaction_id` varchar(12) NOT NULL,
+  `cif` varchar(20) NOT NULL,
+  `ts` datetime NOT NULL,
+  `channel` varchar(10) NOT NULL,
+  `topic` varchar(20) NOT NULL,
+  `note` varchar(300) NOT NULL,
+  `resolved` tinyint(1) NOT NULL,
+  PRIMARY KEY (`interaction_id`),
+  KEY `ix_crm_cif` (`cif`),
+  KEY `ix_crm_ts` (`ts`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+crm_interactions	0	PRIMARY	1	interaction_id	A	296505	NULL	NULL		BTREE			YES	NULL
+crm_interactions	1	ix_crm_cif	1	cif	A	152537	NULL	NULL		BTREE			YES	NULL
+crm_interactions	1	ix_crm_ts	1	ts	A	296505	NULL	NULL		BTREE			YES	NULL
+296505	48857088	17858560
