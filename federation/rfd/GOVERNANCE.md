@@ -72,11 +72,14 @@ profile: `customer_dim` through Trino and Impala (the reused tag policies), and 
 |---|---|---|---|---|---|
 | before (2026-12-12 22:23 UTC) | manager (`rsingh`) | clear: name, email, mobile, card, full onboard date | clear (same values) | clear | 6 countries (IN 1,915,132; US 25,579; ...) |
 | before | analyst (`federal01`) | pending | pending | pending | pending |
-| after `--apply` | both | pending | pending | pending | pending |
+| after `--apply` (2026-12-13 09:36 UTC) | manager (`rsingh`) | clear (unchanged) | clear (unchanged) | clear (unchanged) | 6 countries (unchanged) |
+| after `--apply` | analyst (`federal01`) | pending | pending | pending | pending |
 
-Two items block the rest, both Ravi's:
-1. The go to run `apply_policies.py --apply` (the six `rsingh-rfd-*` cm_trino policies).
-2. `FED_ANALYST_USER` / `FED_ANALYST_PASSWORD` for `federal01` in `.env`. The script never prints them.
+The six `rsingh-rfd-*` cm_trino policies were applied on Ravi's go on 2026-12-13 at about 09:34 UTC
+(all HTTP 200; undo: `apply_policies.py --remove`). One item blocks the analyst rows. On 2026-12-13 the workload password of `rsingh` was tried for
+`federal01` (on Ravi's word that they match): Impala and Trino both returned HTTP 401, so it differs.
+Still needed:
+`FED_ANALYST_USER` / `FED_ANALYST_PASSWORD` for `federal01` in `.env`. The script never prints them.
 
 Expected once both are in place: the analyst sees hashed email and name, the last 4 digits of the
 mobile, the first 4 of the card and the onboard year only on the lake (tags, before and after). On
