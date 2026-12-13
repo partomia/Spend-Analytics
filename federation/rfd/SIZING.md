@@ -17,13 +17,14 @@ Session: `docs/sessions/RFD_2B_SESSION.md`. All instance types are r5d.4xlarge (
 
 | # | Time (UTC) | Warehouse | From | To | Why | Reverted (time) |
 |---|---|---|---|---|---|---|
-| 1 | 2026-12-12 19:37 | CDE schedules `rsingh-spend-anl-orchestration` (21:00 UTC) and `rsingh-spend-anl-subl-orchestration` (01:00 UTC) | unpaused | paused (`cde job schedule pause`) | Ravi: run the PoC work now; the Spend and sub-ledger pipelines may stop; CDE service and VC stay up | |
+| 1 | 2026-12-12 19:37 | CDE schedules `rsingh-spend-anl-orchestration` (21:00 UTC) and `rsingh-spend-anl-subl-orchestration` (01:00 UTC) | unpaused | paused (`cde job schedule pause`) | Ravi: run the PoC work now; the Spend and sub-ledger pipelines may stop; CDE service and VC stay up | **Unpaused** 2026-12-13 04:12 UTC (Ravi: "start the pipelines"); see "Pipelines restart" below |
 | 2 | 2026-12-12 22:41 | federal-hive-1 | autoscaling 1-10 groups (2 executors each) | 1-1 group (2 executors, 32 vCPU) | Benchmark fairness: Hive must not scale out past Trino's 2 workers during the runs | **Restored** 2026-12-12 23:58: max 10 groups; verified (nodeCount 2, 1-10, scale wait 60 s) |
 | 3 | 2026-12-12 22:41 | federal-impala-1 | autoscaling min 5 / max 10 groups | min 1 / max 1 | Benchmark fairness (step toward a small Impala) | |
 | 4 | 2026-12-12 22:52-22:59 | federal-impala-1 | 50 executors (`nodeCount` 50, custom) | 10 executors (`--t-shirt-size xsmall`; 160 vCPU) | `--node-count 2` is refused ("No config changes detected", twice: from the 50-node custom size and from xsmall); xsmall (10) is the smallest size the API accepts for this existing VW. Impala therefore runs the benchmark with 5x Trino's worker vCPU; every result reports it | |
 | 5 | 2026-12-12 23:17-23:27 | federal-impala-1 | 10 executors (xsmall) | **2 executors (32 vCPU)**, suspended 23:18:26, started 23:27 | The benchmark's cache cycle (suspend, start). On start the VW came up with `nodeCount` 2: the `--node-count 2` request refused earlier as "no change" was applied at restart. Impala then ran the benchmark at the same 2-executor size as Hive and Trino. Impala was stopped for about 9 minutes (23:18-23:27) | |
 | 6 | 2026-12-12 23:13-23:16 | federal-impala-1 | - | suspend / start (2 executors) | Cache cycle before the tuple-cache-off runs (Impala stopped about 2 min) | - |
-| 7 | 2026-12-12 23:58-00:11 | federal-impala-1 | 2 executors, groups 1-1 | requested `--node-count 50`, groups min 5 / max 10; then suspend / start (00:09-00:11) | Restore after the benchmark | **Partly restored**: groups min 5 / max 10 are back; executors came up at **10, not 50** (watched to 00:19). The node count went 2 -> 10 (the xsmall preset) and did not reach 50 after a restart either. Left running at 10 rather than cycling a shared VW again. **Open: restore to 50 executors** (see below) |
+| 7 | 2026-12-12 23:58-00:11 | federal-impala-1 | 2 executors, groups 1-1 | requested `--node-count 50`, groups min 5 / max 10; then suspend / start (00:09-00:11) | Restore after the benchmark | **Partly restored**: groups min 5 / max 10 are back; executors came up at **10, not 50** (watched to 00:19). The node count went 2 -> 10 (the xsmall preset) and did not reach 50 after a restart either. Left running at 10 rather than cycling a shared VW again. **Kept at 10 by Ravi's decision, 2026-12-13** (increase later if needed) |
+| 8 | 2026-12-13 04:27 | CDE (new job) | - | job `rsingh-spend-anl-fed-agg-refresh`, daily 06:00 UTC, up to 12 executors x 4 cores / 8g | The Executive dashboard's pre-aggregate (`docs/RFD_CDV_DASHBOARD.md`). Outside the nightly window; skips in seconds when `txn_fact` is unchanged | Delete after the PoC: `cde job delete --name rsingh-spend-anl-fed-agg-refresh` |
 
 Approved plan ("go", 2026-12-12): reduce the existing Impala warehouse for the fair benchmark instead
 of creating a new one; Hive, Trino, Oracle and MySQL as the analysis fits.
@@ -39,15 +40,51 @@ benchmark, not at the end of the PoC:
 
 The exact pre-change state of each VW is in `federation/rfd/evidence/rfd2b/vw_baseline_*.json`.
 
-**Status 2026-12-13 00:20 UTC:** Hive is fully restored. Impala is running and serving, but at 10
-executors instead of its 50 (groups min 5 / max 10 restored). The API did not bring it back to 50
-with `--node-count 50` plus a restart. Options for whoever owns the VW: set the size in the CDW
-console (Edit -> size), or try `--node-count 50` again followed by one suspend / start. Both
-restart a warehouse that other projects use.
-
+**Status 2026-12-13 00:20 UTC:** Hive is fully restored. Impala is running and serving at 10
+executors instead of its 50 (groups min 5 / max 10 restored); the API did not bring it back to 50.
+**Decision (Ravi, 2026-12-13): Impala stays at 10 executors**, to be increased later if there is a
+need. To do it then: set the size in the CDW console (Edit -> size), or `--node-count 50` followed by
+one suspend / start. Both restart a warehouse that other projects use.
 
 Restore every row of the baseline table above: the same group size, autoscaling min-max and
 auto-suspend values, and delete any warehouse created for the PoC. Unpause the two schedules:
 
     cde job schedule unpause --name rsingh-spend-anl-orchestration
     cde job schedule unpause --name rsingh-spend-anl-subl-orchestration
+
+## Pipelines restart (2026-12-13)
+
+**Order of events:** Ravi said "start the pipelines", and both schedules were unpaused at 04:12 UTC.
+His later instruction to report the catch-up first and unpause before 19:45 UTC arrived after that,
+so the report below was written while the catch-up runs were already in flight.
+
+**How each catches up on the paused nights (paused 2026-12-12 19:37 to 2026-12-13 04:12 UTC):**
+
+| | Spend (`rsingh-spend-anl-orchestration`) | Sub-ledger (`rsingh-spend-anl-subl-orchestration`) |
+|---|---|---|
+| Schedule | 21:00 UTC daily | 01:00 UTC daily |
+| Catch-up setting | `catchup=False`, `max_active_runs=1` (`cde/dags/spend_dag.py`) | `catchup=False`, `max_active_runs=1` (`cde/dags/subledger_dag.py`, branch `feature/subledger`) |
+| Slots missed | one: 2026-12-12 21:00 | one: 2026-12-13 01:00 |
+| What unpausing did | one run at once for the latest closed interval: run **1713**, `as_of` 2026-12-11 (interval end - 1 day) | one run at once: run **1714**, `as_of` 2026-12-11 (interval end - 2 days) |
+| Missed days | none lost. The generator is prefix-stable: the world is simulated day by day from a fixed seed, `--as-of` only says where it stops, and bronze is dropped and rebuilt every run. Any run covers every day up to its `as_of` | none lost. The high-water mark is read from its own tables, not from the last run, so it recomputes from where the tables really end |
+| State before the catch-up | silver `spend_event` max `txn_date` 2026-12-10 | high-water mark **2026-12-10** on every table it rewrites (`settlement_line`, `stl_*`, `break_truth`, `generated_leg`); latest `source_snapshot.as_of` 2026-12-10 |
+| Dependency | - | its sensor waits for Spend's run with logical date 2026-12-11 21:00 (= 1713) to pass `dq_silver`; it did at 04:30, and 1714 moved on to `subl-check-pins` and `subl-generate-legs` |
+
+**A risk that predates the pause:** Spend's two runs before it failed:
+- 1671 (Dec 10) and 1692 (Dec 11), both at `cai_categorise`.
+- 1692's log: the CAI job "never left scheduling ... no room for its vCPU / memory". That is the
+  per-user CAI quota (about 12 vCPU, shared by every `rsingh` project; `docs/PROJECT_LOG.md`).
+- On 2026-12-13 04:25 UTC, 11 vCPU of long-running CAI workloads ran under `rsingh`:
+  - Spend app, 2 vCPU
+  - spend-scorer, 2 vCPU
+  - spend-persona-registry, 1 vCPU
+  - Sub-ledger Cockpit app, 4 vCPU
+  - subledger-scorer, 2 vCPU
+- The catch-up run's `cai_categorise` **succeeded** (about 04:31 UTC). The later CAI stages
+  (feature engineering, training, evaluation) and the sub-ledger's CAI scoring compete for the same
+  1 vCPU of headroom, so they can still hit it. Nothing was stopped or resized here.
+
+**Tomorrow's check (first scheduled runs: Spend 2026-12-13 21:00, sub-ledger 2026-12-14 01:00):**
+- Spend green, every task.
+- Sub-ledger: dq 23 critical + 1 warning pass; 6 reports; prefix stability (rows dated on or before
+  the previous `as_of` unchanged).

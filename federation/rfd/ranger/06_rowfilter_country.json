@@ -4,7 +4,7 @@
  "isAuditEnabled": true,
  "name": "rsingh-rfd-rowfilter-oracle-country",
  "policyType": 2,
- "description": "RFD PoC: the analyst sees resident (IN) customers only",
+ "description": "RFD PoC: the analyst sees US-resident customers only (the RFD row-filter test)",
  "resources": {
   "catalog": {
    "values": [
@@ -40,7 +40,7 @@
     }
    ],
    "rowFilterInfo": {
-    "filterExpr": "country_of_residence = 'IN'"
+    "filterExpr": "country_of_residence = 'US'"
    }
   }
  ]

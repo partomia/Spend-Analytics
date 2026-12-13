@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """
 RFD 2B step 3.1: governance by REUSE. Existing Atlas classifications + existing Ranger tag policies
-(service cm_tag) are applied to the new tables' columns. No tag definition and no policy is created.
+(service cm_tag) are applied to the new tables' columns. One exception, added on Ravi's request
+(2026-12-13): no reusable financial tag existed, so RFD_FINANCIAL (new classification) and its cm_tag
+policy rsingh-rfd-mask-financial (governance/tag_policy_financial.json) are created by "newtag".
 
 Why the register step exists: this environment's Atlas hook registers Hive/Parquet tables but not
 Iceberg tables (measured 2026-12-12: an Iceberg table created by Impala, by Hive or by Spark on CDE
@@ -13,8 +15,9 @@ tags to the cm_hive resources, which both Impala/Hive and Trino's hive and icebe
 (the Trino catalogs' ranger.service.name is the Hive service).
 
   .venv/bin/python federation/rfd/governance/apply_tags.py plan      # print what would change
-  .venv/bin/python federation/rfd/governance/apply_tags.py register  # Atlas entities for the PoC tables
-  .venv/bin/python federation/rfd/governance/apply_tags.py tag       # attach the reused tags
+  .venv/bin/python federation/rfd/governance/apply_tags.py register  # = register_atlas.py register
+  .venv/bin/python federation/rfd/governance/apply_tags.py newtag    # create RFD_FINANCIAL + its cm_tag policy
+  .venv/bin/python federation/rfd/governance/apply_tags.py tag       # attach the tags
   .venv/bin/python federation/rfd/governance/apply_tags.py verify    # Atlas + Ranger tag store state
   .venv/bin/python federation/rfd/governance/apply_tags.py untag     # remove only the tags added here
 
@@ -31,6 +34,7 @@ from pathlib import Path
 import requests
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE.parents[1]))
 from dotenv import load_dotenv  # noqa: E402
@@ -51,10 +55,11 @@ TAGS = {
     ("customer_dim", "credit_card"): "dp_creditcard",  # policy dp_creditcard: hive/trino MASK_SHOW_FIRST_4
     ("customer_dim", "mobile"): "PII_LAST_4",         # policy PII_LAST_4: hive/trino MASK_SHOW_LAST_4
     ("customer_dim", "onboard_date"): "PII_YEAR",     # policy PII_YEAR: hive/trino CUSTOM (year only)
+    ("txn_fact", "amount_inr"): "RFD_FINANCIAL",      # NEW tag; policy rsingh-rfd-mask-financial: hive/trino MASK_NULL
 }
-# Not tagged, with the reason (reported in GOVERNANCE.md): txn_fact.amount_inr as FINANCIAL. No
-# FINANCIAL classification exists; the only financial one, MCC_SENSITIVE_FINANCIAL, belongs to another
-# project and its policy covers Hive only (MASK_NULL), so it would hide amounts in Impala but not Trino.
+NEW_TAG = {"name": "RFD_FINANCIAL", "description": "RFD PoC: financial amounts (masked for analysts)",
+           "superTypes": [], "attributeDefs": []}
+TAG_POLICY = HERE / "tag_policy_financial.json"
 
 
 def session() -> requests.Session:
@@ -81,26 +86,9 @@ def get_table(s, table: str):
 
 
 def register(s) -> None:
-    db = s.get(ATLAS + "/entity/uniqueAttribute/type/hive_db", params={"attr:qualifiedName": f"{DB}@{CLUSTER}"},
-               timeout=60).json()["entity"]
-    for t in TABLES:
-        if get_table(s, t):
-            print(f"register {t}: already in Atlas")
-            continue
-        now = int(time.time() * 1000)
-        tbl = {"typeName": "hive_table", "guid": "-1", "attributes": {
-            "qualifiedName": qn(t), "name": t, "owner": os.environ["SPEND_IMPALA_USER"], "tableType": "EXTERNAL_TABLE",
-            "temporary": False, "createTime": now, "lastAccessTime": now,
-            "parameters": {"table_type": "ICEBERG", "registered_by": "federation/rfd/governance/apply_tags.py"},
-            "comment": "RFD PoC Iceberg table (registered: the Atlas hook skips Iceberg tables here)"},
-            "relationshipAttributes": {"db": {"typeName": "hive_db", "guid": db["guid"]}}}
-        cols = [{"typeName": "hive_column", "guid": str(-(i + 2)), "attributes": {
-            "qualifiedName": qn(t, c), "name": c, "type": ty, "position": i, "owner": os.environ["SPEND_IMPALA_USER"]},
-            "relationshipAttributes": {"table": {"typeName": "hive_table", "guid": "-1"}}}
-            for i, (c, ty) in enumerate(columns(t))]
-        r = s.post(ATLAS + "/entity/bulk", json={"entities": [tbl] + cols}, timeout=120)
-        r.raise_for_status()
-        print(f"register {t}: {len(cols)} columns -> {len(r.json().get('mutatedEntities', {}).get('CREATE', []))} created")
+    """Delegates to register_atlas.py (rerunnable: creates only missing tables and columns)."""
+    import register_atlas
+    register_atlas.register(s, TABLES)
 
 
 def col_guid(s, table: str, col: str) -> str:
@@ -123,6 +111,24 @@ def tag(s) -> None:
         r = s.post(f"{ATLAS}/entity/guid/{g}/classifications", json=[body], timeout=60)
         r.raise_for_status()
         print(f"tag {t}.{c}: + {cls}")
+
+
+def newtag(s) -> None:
+    have = {c["name"] for c in s.get(ATLAS + "/types/typedefs", params={"type": "classification"},
+                                     timeout=60).json()["classificationDefs"]}
+    if NEW_TAG["name"] in have:
+        print(f"newtag {NEW_TAG['name']}: already in Atlas")
+    else:
+        r = s.post(ATLAS + "/types/typedefs", json={"classificationDefs": [NEW_TAG]}, timeout=60)
+        r.raise_for_status()
+        print(f"newtag {NEW_TAG['name']}: created in Atlas")
+    pol = json.loads(TAG_POLICY.read_text())
+    api = RANGER + "/public/v2/api"
+    cur = {p["name"]: p for p in s.get(f"{api}/service/cm_tag/policy", timeout=60).json()}.get(pol["name"])
+    r = (s.put(f"{api}/policy/{cur['id']}", json={**pol, "id": cur["id"]}, timeout=60) if cur
+         else s.post(f"{api}/policy", json=pol, timeout=60))
+    print(f"{'update' if cur else 'create'} {pol['name']}: HTTP {r.status_code} {'' if r.ok else r.text[:300]}")
+    r.raise_for_status()
 
 
 def untag(s) -> None:
@@ -163,8 +169,8 @@ def main() -> int:
             print(f"{t}: {'in Atlas' if get_table(s, t) else 'NOT in Atlas -> register'}")
         for (t, c), cls in TAGS.items():
             print(f"  {t}.{c} -> {cls}")
-    elif cmd in ("register", "tag", "untag", "verify"):
-        {"register": register, "tag": tag, "untag": untag, "verify": verify}[cmd](s)
+    elif cmd in ("register", "newtag", "tag", "untag", "verify"):
+        {"register": register, "newtag": newtag, "tag": tag, "untag": untag, "verify": verify}[cmd](s)
     else:
         raise SystemExit(__doc__)
     return 0

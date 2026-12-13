@@ -41,7 +41,9 @@ bd.WORKSPACE = "RFD PoC"
 bd.DATASET_PK0 = 9100
 
 DATASETS = {   # key: (name, view, integer columns that are dimensions)
-    "rfd_zcm": ("RFD PoC - Zone category monthly", "v_zone_category_monthly", set()),
+    # pre-aggregate table (same columns as the view v_zone_category_monthly), refreshed by the CDE job
+    # rsingh-spend-anl-fed-agg-refresh (cde/jobs/fed/refresh_exec_agg.py): Executive + ATM-share visuals
+    "rfd_zcm": ("RFD PoC - Zone category monthly", "agg_zone_category_monthly", set()),
     "rfd_fail": ("RFD PoC - Failure heatmap", "v_failure_heatmap", {"hour_of_day"}),
     "rfd_360": ("RFD PoC - Customer spend 360", "v_customer_spend_360", {"customer_id"}),
     "rfd_tier": ("RFD PoC - Customer tier 90d", "v_customer_tier_90d", {"customer_id"}),
@@ -137,7 +139,7 @@ DASHBOARDS = [
                   "Ranger masks email and card and filters rows for the analyst",
          sheets=[
         ("Governance", [
-            dict(type="kpi", ds="rfd_360", title="Customers with spend on 31-Dec-2026 (row filter: analyst sees IN only)",
+            dict(type="kpi", ds="rfd_360", title="Customers with spend on 31-Dec-2026 (row filter: analyst sees US only)",
                  measures=[("count(distinct [customer_id])", "Customers")], filters=DEC, pos=(1, 1, 32, 10)),
             dict(type="trellis-bars", ds="rfd_360", title="Spend on 31-Dec-2026 by residence (INR lakh)",
                  x=[("residence", "Residence")], measures=[("round(sum([amount_inr]) / 100000, 1)", "Spend (lakh)")],
@@ -174,7 +176,9 @@ def build(conn_id: int, ws_id: int, version: dict, types: dict) -> dict:
         doc = bd.build(conn_id, ws_id, version, types)
         doc["dashboards"][0]["fields"]["report_description"] = "docs/RFD_CDV_DASHBOARD.md"
         for ds in doc["datasets"]:
-            ds["fields"]["dataset_description"] = f"{ds['fields']['dataset_detail']} (federation/rfd/rfd_views.sql)"
+            src = ("cde/jobs/fed/refresh_exec_agg.py, pre-aggregate" if "agg_" in ds["fields"]["dataset_detail"]
+                   else "federation/rfd/rfd_views.sql")
+            ds["fields"]["dataset_description"] = f"{ds['fields']['dataset_detail']} ({src})"
             if ds["pk"] in datasets:
                 datasets[ds["pk"]]["fields"]["dashboards"] += ds["fields"]["dashboards"]
             else:
@@ -188,11 +192,14 @@ def build(conn_id: int, ws_id: int, version: dict, types: dict) -> dict:
     return merged
 
 
-def verify(viz) -> list[dict]:
-    """Every visual's query through the CDV Data API (CDV -> Trino), timed: the visual's load time."""
+def verify(viz, only: str | None = None) -> list[dict]:
+    """Every visual's query through the CDV Data API (CDV -> Trino), timed: the visual's load time.
+    only: a substring of the dashboard title (e.g. "Executive") to time just that dashboard."""
     ids = {d["name"]: d["id"] for d in viz.get("/arc/adminapi/v1/datasets")}
     out = []
     for d in DASHBOARDS:
+        if only and only.lower() not in d["title"].lower():
+            continue
         for sheet, items in d["sheets"]:
             for v in items:
                 dims = v.get("dims", []) + v.get("x", []) + v.get("color", [])
@@ -230,6 +237,8 @@ def main() -> int:
     p.add_argument("--views", action="store_true")
     p.add_argument("--no-import", action="store_true")
     p.add_argument("--verify", action="store_true")
+    p.add_argument("--dashboard", help="with --verify: only dashboards whose title contains this")
+    p.add_argument("--label", default="", help="with --verify: a label in the log file name (before, after)")
     a = p.parse_args()
     if a.views:
         cur = trino("iceberg", "rsingh_spend_anl_fed").cursor()
@@ -240,8 +249,8 @@ def main() -> int:
         return 0
     viz = bd.DataViz()
     if a.verify:
-        res = verify(viz)
-        (LOGS / f"rfd_cdv_load_times_{time.strftime('%Y%m%d_%H%M%S')}.json").write_text(json.dumps(res, indent=1, default=str))
+        res = verify(viz, a.dashboard)
+        (LOGS / f"rfd_cdv_load_times_{a.label + '_' if a.label else ''}{time.strftime('%Y%m%d_%H%M%S')}.json").write_text(json.dumps(res, indent=1, default=str))
         return 0 if all(r["ok"] for r in res) else 1
     types = {k: column_types(k) for k in DATASETS}
     conn_id = next(c["id"] for c in viz.get("/arc/adminapi/v1/connections") if c["name"] == bd.CONNECTION)

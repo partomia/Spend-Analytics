@@ -6,7 +6,12 @@ analyst (federal01, masked / row-filtered), through Trino and Impala.
   lake    iceberg / Impala  customer_dim  (reused cm_tag tag policies: PII_HASH, dp_creditcard,
                                            PII_LAST_4, PII_YEAR)
   oracle  Trino only        customer_profile (new cm_trino policies: mask email / credit_card,
-                                           row filter country_of_residence = 'IN')
+                                           row filter country_of_residence = 'US')
+  amount  iceberg / Impala  txn_fact.amount_inr (new tag RFD_FINANCIAL, cm_tag policy
+                                           rsingh-rfd-mask-financial: NULL for the analyst)
+
+Before / after evidence: "before" is run with the rsingh-rfd-* cm_trino policies removed
+(ranger/apply_policies.py --remove), "after" with them applied (--apply).
 
   .venv/bin/python federation/rfd/governance/masking_test.py before|after
 
@@ -28,11 +33,13 @@ from dotenv import load_dotenv  # noqa: E402
 load_dotenv(HERE.parents[2] / ".env")
 from run_uc2_uc3 import IMPALA_HOST  # noqa: E402
 
-IDS = "(1, 2, 3, 1872705, 491875)"
+IDS = "(1, 2, 3, 51, 1872705, 491875)"   # 51: the first US resident (row-filter test)
 LAKE = (f"SELECT customer_id, full_name, email, mobile, credit_card, onboard_date FROM rsingh_spend_anl_fed.customer_dim "
         f"WHERE customer_id IN {IDS} ORDER BY customer_id")
 ORACLE = (f"SELECT customer_id, full_name, email, credit_card, country_of_residence FROM oracle.fed_demo.customer_profile "
           f"WHERE customer_id IN {IDS} ORDER BY customer_id")
+AMOUNT = ("SELECT txn_id, amount_inr FROM rsingh_spend_anl_fed.txn_fact "
+          "WHERE txn_date = DATE '2024-01-15' ORDER BY txn_id LIMIT 3")
 ORACLE_ROWS = ("SELECT country_of_residence, count(*) AS customers FROM oracle.fed_demo.customer_profile "
                "GROUP BY country_of_residence ORDER BY 2 DESC")
 
@@ -78,6 +85,7 @@ def main() -> int:
     for role, (u, p) in us.items():
         t, i = trino_as(u, p), impala_as(u, p)
         out["profiles"][role] = {"user": u, "trino_lake": run(t, LAKE), "impala_lake": run(i, LAKE),
+                                 "trino_amount": run(t, AMOUNT), "impala_amount": run(i, AMOUNT),
                                  "trino_oracle": run(t, ORACLE), "trino_oracle_rows": run(t, ORACLE_ROWS)}
     for role, r in out["profiles"].items():
         for k, v in r.items():
