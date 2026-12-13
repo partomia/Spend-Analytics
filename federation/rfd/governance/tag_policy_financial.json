@@ -7,9 +7,9 @@
  "isAuditEnabled": true,
  "resources": {"tag": {"values": ["RFD_FINANCIAL"], "isExcludes": false, "isRecursive": false}},
  "dataMaskPolicyItems": [
-  {"accesses": [{"type": "hive:select", "isAllowed": true}], "users": ["federal01", "federal07"],
+  {"accesses": [{"type": "hive:select", "isAllowed": true}], "users": ["federal01", "federal02", "federal07"],
    "delegateAdmin": false, "dataMaskInfo": {"dataMaskType": "hive:MASK_NULL"}},
-  {"accesses": [{"type": "trino:select", "isAllowed": true}], "users": ["federal01", "federal07"],
+  {"accesses": [{"type": "trino:select", "isAllowed": true}], "users": ["federal01", "federal02", "federal07"],
    "delegateAdmin": false, "dataMaskInfo": {"dataMaskType": "trino:MASK_NULL"}},
   {"accesses": [{"type": "hive:select", "isAllowed": true}], "users": ["rsingh"],
    "delegateAdmin": false, "dataMaskInfo": {"dataMaskType": "hive:MASK_NONE"}},

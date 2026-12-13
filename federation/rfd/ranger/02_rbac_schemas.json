@@ -25,7 +25,8 @@
  "policyItems": [
   {
    "users": [
-    "federal01"
+    "federal01",
+    "federal02"
    ],
    "accesses": [
     {

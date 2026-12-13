@@ -25,6 +25,7 @@ Session: `docs/sessions/RFD_2B_SESSION.md`. All instance types are r5d.4xlarge (
 | 6 | 2026-12-12 23:13-23:16 | federal-impala-1 | - | suspend / start (2 executors) | Cache cycle before the tuple-cache-off runs (Impala stopped about 2 min) | - |
 | 7 | 2026-12-12 23:58-00:11 | federal-impala-1 | 2 executors, groups 1-1 | requested `--node-count 50`, groups min 5 / max 10; then suspend / start (00:09-00:11) | Restore after the benchmark | **Partly restored**: groups min 5 / max 10 are back; executors came up at **10, not 50** (watched to 00:19). The node count went 2 -> 10 (the xsmall preset) and did not reach 50 after a restart either. Left running at 10 rather than cycling a shared VW again. **Kept at 10 by Ravi's decision, 2026-12-13** (increase later if needed) |
 | 8 | 2026-12-13 04:27 | CDE (new job) | - | job `rsingh-spend-anl-fed-agg-refresh`, daily 06:00 UTC, up to 12 executors x 4 cores / 8g | The Executive dashboard's pre-aggregate (`docs/RFD_CDV_DASHBOARD.md`). Outside the nightly window; skips in seconds when `txn_fact` is unchanged | Delete after the PoC: `cde job delete --name rsingh-spend-anl-fed-agg-refresh` |
+| 9 | 2026-12-13 06:14-06:16 | CAI app `Sub-ledger Reconciliation Cockpit` (project rsingh-subledger, Second Resource Group) | 4 vCPU / 8 GB | **2 vCPU / 8 GB** (API v2 PATCH; the app restarted, about 2 min down) | Ravi: free per-user CAI quota. With about 13 vCPU of quota and 11 in long-running apps and models, 4 vCPU sub-ledger jobs could not schedule (training stopped after 20 min on 2026-12-13). Now 9 vCPU long-running, so one 4 vCPU job fits | Back to 4 vCPU when the quota is raised. **Drift:** `ci/cai_profiles.py` on `feature/subledger` still says 4 vCPU, so a `setup_cai --profile subledger` apply would revert this |
 
 Approved plan ("go", 2026-12-12): reduce the existing Impala warehouse for the fair benchmark instead
 of creating a new one; Hive, Trino, Oracle and MySQL as the analysis fits.
@@ -88,3 +89,14 @@ so the report below was written while the catch-up runs were already in flight.
 - Spend green, every task.
 - Sub-ledger: dq 23 critical + 1 warning pass; 6 reports; prefix stability (rows dated on or before
   the previous `as_of` unchanged).
+
+**CAI quota (read 2026-12-13):**
+- The workspace (CAI 2.1.0) has no resource-pool configuration, so the classic per-user quota applies
+  across all resource groups. It is set in Site Administration -> Quotas; this API key cannot read the
+  admin API (HTTP 401).
+- Inferred from placements: about 13 vCPU for `rsingh`. With 11 in use, a 2 vCPU job placed in
+  seconds and a 4 vCPU job did not.
+- Resource groups do not add quota. The Second Resource Group (4-8 x m5.8xlarge, 4 always on) is
+  the right home for the jobs: it schedules at once. default_settings has 1 x m5.2xlarge that must
+  scale up first.
+- The real fix is a custom quota for `rsingh` (for example 32 vCPU / 128 GB) set by a CAI site admin.

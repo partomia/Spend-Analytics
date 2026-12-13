@@ -108,12 +108,31 @@ sync. The tags stay on throughout, so the lake masking is the same in both runs.
 Evidence: `evidence/rfd2b/governance_{before,after}_20261213_*.json` (file names in local time, IST;
 the UTC time is the `at` field inside).
 
-**The analyst rows are blocked on credentials.** `federal01` does not share `rsingh`'s password: on
-2026-12-13 Impala and Trino both returned HTTP 401 with it, and no further attempt was made. Ravi
-adds `FED_ANALYST_USER` / `FED_ANALYST_PASSWORD` to `.env` (the script never prints them). Then:
+**The analyst rows are blocked on credentials.**
+- `federal01` does not share `rsingh`'s password: on 2026-12-13 Impala and Trino both returned
+  HTTP 401 with it.
+- Ravi then named **`federal02`** as the analyst (`FED_ANALYST_USER` / `FED_ANALYST_PASSWORD` in
+  `.env`). At 05:55 UTC, Impala and Trino also returned HTTP 401 (`Invalid credentials`) for
+  `federal02` with the password in `.env`. That user's CDP workload password is either not set or
+  different. No further attempt was made.
+
+**`federal02` and the reused tag policies.** The six cm_trino policies and `rsingh-rfd-mask-financial`
+now name `federal02` as well as `federal01`. The five reused tag policies (`PII_HASH`, `PII_LAST_4`,
+`PII_YEAR`, `dp_creditcard`) mask `federal01` and `federal07` by name, not by group, so they do not
+cover `federal02`.
+- A PoC copy of them is not possible: Ranger allows one masking policy per tag ("Another policy
+  already exists for matching resource: policy-name=[PII_HASH]", HTTP 400).
+- The options are:
+  - add `federal02` to those four shared policies (a change to policies other projects use; Ravi's
+    decision);
+  - or run the test as `federal01`, which needs its password.
+- Until then, `federal02` would see clear PII on `customer_dim`. It would still see masked email
+  and card, US-only rows on Oracle, and NULL amounts.
+
+Once the password works:
 1. `apply_policies.py --remove`, wait 75 s, `masking_test.py before`;
 2. `apply_policies.py --apply`, wait 75 s, `masking_test.py after`;
-3. the analyst view of the Governance dashboard (CDV as `federal01`).
+3. the analyst view of the Governance dashboard (CDV as the analyst).
 
 Expected for the analyst:
 - **Lake (tags, before and after):** hashed email and name, the last 4 digits of the mobile, the
