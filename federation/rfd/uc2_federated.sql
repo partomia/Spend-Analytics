@@ -38,7 +38,7 @@ SELECT s.zone, s.category, p.segment, t.tier,
        round(avg(s.spend_90d), 2)  AS avg_spend_per_customer
 FROM spend_90d s
 JOIN tiered t                       ON t.cif = s.cif
-JOIN oracle.fed_demo.customer_profile p ON p.cif = s.cif
+JOIN oracle.fed_demo.customer_profile_p1 p ON p.cif = s.cif
 GROUP BY s.zone, s.category, p.segment, t.tier
 ORDER BY s.category, p.segment, t.tier;
 
@@ -81,7 +81,7 @@ SELECT CASE WHEN s.spend_90d >= 5000000 THEN 'PLATINUM'
        count(o.cif)                                    AS customers_with_open_tickets,
        coalesce(sum(o.open_tickets), 0)                AS open_tickets
 FROM spend_90d s
-JOIN oracle.fed_demo.customer_profile p ON p.cif = s.cif
+JOIN oracle.fed_demo.customer_profile_p1 p ON p.cif = s.cif
 LEFT JOIN persona pe                    ON pe.cif = s.cif
 LEFT JOIN open_tickets o                ON o.cif = s.cif
 GROUP BY 1, 2, 3

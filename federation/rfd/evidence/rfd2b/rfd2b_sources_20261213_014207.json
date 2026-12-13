@@ -1,0 +1,19 @@
+[
+ {
+  "kind": "oracle",
+  "rows_inserted": 2000000,
+  "target_rows": 2000000,
+  "source_rows": 2000000,
+  "insert_s": 19.4,
+  "rows_per_s": 103289,
+  "keys_stats_s": 21.9,
+  "before": {
+   "ec2_free_pct": 26.1,
+   "oracle_user_gb": 7.748
+  },
+  "after": {
+   "ec2_free_pct": 24.8,
+   "oracle_user_gb": 8.201
+  }
+ }
+]

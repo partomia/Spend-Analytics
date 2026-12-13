@@ -1,0 +1,54 @@
+{
+ "service": "cm_trino",
+ "isEnabled": true,
+ "isAuditEnabled": true,
+ "name": "rsingh-rfd-mask-oracle-email",
+ "policyType": 1,
+ "description": "RFD PoC: hash Oracle customer_profile.email for the analyst",
+ "resources": {
+  "catalog": {
+   "values": [
+    "oracle"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  },
+  "schema": {
+   "values": [
+    "fed_demo"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  },
+  "table": {
+   "values": [
+    "customer_profile"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  },
+  "column": {
+   "values": [
+    "email"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  }
+ },
+ "dataMaskPolicyItems": [
+  {
+   "users": [
+    "federal01"
+   ],
+   "accesses": [
+    {
+     "type": "select",
+     "isAllowed": true
+    }
+   ],
+   "dataMaskInfo": {
+    "dataMaskType": "MASK_HASH"
+   }
+  }
+ ]
+}

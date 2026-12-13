@@ -1,0 +1,19 @@
+[
+ {
+  "kind": "mysql",
+  "rows_inserted": 50000,
+  "target_rows": 50000,
+  "source_rows": 50000,
+  "insert_s": 1.8,
+  "rows_per_s": 28562,
+  "keys_stats_s": 2.1,
+  "before": {
+   "ec2_free_pct": 26.2,
+   "oracle_user_gb": 7.748
+  },
+  "after": {
+   "ec2_free_pct": 26.1,
+   "oracle_user_gb": 7.748
+  }
+ }
+]

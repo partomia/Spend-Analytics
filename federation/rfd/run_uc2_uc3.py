@@ -134,8 +134,10 @@ def run_trino(sql: str, catalog: str | None = None, schema: str | None = None) -
             "input_rows": qs.get("physicalInputPositions") or qs.get("processedInputPositions")}
 
 
-def run_impala(sql: str) -> dict:
+def run_impala(sql: str, options: dict | None = None) -> dict:
     cur = hs2(IMPALA_HOST).cursor()
+    for k, v in (options or {}).items():                 # e.g. {"ENABLE_TUPLE_CACHE": "0"}
+        cur.execute(f"SET {k}={v}")
     t = time.time()
     cur.execute(sql)
     rows = cur.fetchall()
@@ -185,8 +187,8 @@ def setup() -> int:
     cur = trino("hive", FED).cursor()
     zones = ", ".join(f"('{s}', '{z}')" for z, states in ZONES.items() for s in states)
     stmts = {
-        "customer_dim": ("SELECT cif, segment, support_tier, home_state, zone AS zone_name, country_of_residence "
-                         "FROM oracle.fed_demo.customer_profile"),
+        "p1_customer_dim": ("SELECT cif, segment, support_tier, home_state, zone AS zone_name, country_of_residence "
+                         "FROM oracle.fed_demo.customer_profile_p1"),
         "category_map": ("SELECT merchant_key, category FROM iceberg.rsingh_spend_anl_ref.merchant_category_map"),
         "zone_dim": f"SELECT * FROM (VALUES {zones}) AS t (state_name, zone_name)",
     }

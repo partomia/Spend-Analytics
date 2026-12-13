@@ -1,0 +1,54 @@
+{
+  "crn": "crn:cdp:dw:us-west-1:d1a4553c-a799-432d-8e54-372cc2ab95f2:cluster:env-jjwgzn.compute-1795671915-kvqz",
+  "id": "compute-1795671915-kvqz",
+  "name": "federal-hive-1",
+  "vwType": "hive",
+  "instanceType": "r5d.4xlarge",
+  "dbcId": "warehouse-1786368977-gcqp",
+  "status": "Running",
+  "statusChangedAt": "2026-12-11T08:39:12+00:00",
+  "creator": {
+    "crn": "crn:altus:iam:us-west-1:d1a4553c-a799-432d-8e54-372cc2ab95f2:user:78d14d04-2413-444c-b8e3-22593cf714ac",
+    "email": "rsingh@clouderaexample.com",
+    "workloadUsername": "rsingh"
+  },
+  "creationDate": "2026-11-26T05:45:20+00:00",
+  "configId": "1dce17b0-f8ea-44e3-8414-6bbfdf0f5dc9",
+  "cdhVersion": "2026.0.21.4-12",
+  "numOfCores": 32,
+  "memoryCapacity": 268544,
+  "nodeCount": 2,
+  "availabilityZone": "ap-south-1a",
+  "supportedAuthMethods": {
+    "ldap": true,
+    "jwt": true,
+    "sso": true
+  },
+  "tags": [],
+  "compactor": true,
+  "autoscalingOptions": {
+    "minClusters": 1,
+    "maxClusters": 10,
+    "disableAutoSuspend": true,
+    "autoSuspendTimeoutSeconds": 300,
+    "hiveScaleWaitTimeSeconds": 60,
+    "hiveDesiredFreeCapacity": 0,
+    "impalaHighAvailabilityMode": "DISABLED",
+    "impalaScaleUpDelaySeconds": 0,
+    "impalaScaleDownDelaySeconds": 0,
+    "impalaEnableShutdownOfCoordinator": false,
+    "impalaNumOfActiveCoordinators": 0,
+    "impalaShutdownOfCoordinatorDelaySeconds": 0,
+    "impalaEnableCatalogHighAvailability": false
+  },
+  "queryIsolationOptions": {},
+  "replicaStatus": {
+    "totalExecutorReplicas": 2,
+    "readyExecutorReplicas": 2,
+    "totalCoordinatorReplicas": 2,
+    "readyCoordinatorReplicas": 2
+  },
+  "hiveAuthenticationMode": "",
+  "resources": {},
+  "associatedConnectors": {}
+}

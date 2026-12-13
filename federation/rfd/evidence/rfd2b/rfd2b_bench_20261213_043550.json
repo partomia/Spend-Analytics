@@ -1,0 +1,109 @@
+{
+ "started": "2026-12-12T23:02:12.711332Z",
+ "sizes_before": {
+  "hive": {
+   "status": "Running",
+   "node_count": 2,
+   "min_groups": 1,
+   "max_groups": 1,
+   "executors_ready": 2,
+   "executors_total": 2
+  },
+  "impala": {
+   "status": "Running",
+   "node_count": 10,
+   "min_groups": 1,
+   "max_groups": 1,
+   "executors_ready": 10,
+   "executors_total": 10
+  },
+  "trino": {
+   "status": "Running",
+   "node_count": null,
+   "min_groups": 0,
+   "max_groups": 0,
+   "executors_ready": null,
+   "executors_total": null,
+   "workers_active": 2
+  }
+ },
+ "cycles": {
+  "hive": {
+   "suspend_s": 2,
+   "start_s": 89,
+   "first_query_s": 8
+  }
+ },
+ "runs": {
+  "hive:d3": [
+   {
+    "query_id": "hive_20261212230408_e7b38957-e997-4705-9b97-4b6535929887",
+    "wall_s": 102.70274186134338,
+    "scanned_bytes": 14133515350.0,
+    "cpu_s": 1511.058162277,
+    "peak_mem_bytes": NaN,
+    "run": 1,
+    "cold": true,
+    "row_count": 316,
+    "at": "2026-12-12T23:05:50.395952Z"
+   },
+   {
+    "query_id": "hive_20261212230553_3e8abb82-85ef-45be-92c6-658e672c3121",
+    "wall_s": 74.56635689735413,
+    "scanned_bytes": 0.0,
+    "cpu_s": 1394.972456472,
+    "peak_mem_bytes": NaN,
+    "run": 2,
+    "cold": false,
+    "row_count": 316,
+    "at": "2026-12-12T23:07:07.883516Z"
+   },
+   {
+    "query_id": "hive_20261212230710_025f4aff-04aa-4872-8a23-03427013d2f0",
+    "wall_s": 74.49706077575684,
+    "scanned_bytes": 0.0,
+    "cpu_s": 1399.889022575,
+    "peak_mem_bytes": NaN,
+    "run": 3,
+    "cold": false,
+    "row_count": 316,
+    "at": "2026-12-12T23:08:24.258850Z"
+   }
+  ],
+  "hive:d4": [
+   {
+    "query_id": "hive_20261212230826_3bccb6fd-959c-4a30-96a6-75e030e6e1ae",
+    "wall_s": 195.53035068511963,
+    "scanned_bytes": 7225404320.0,
+    "cpu_s": 3998.8107118,
+    "peak_mem_bytes": NaN,
+    "run": 1,
+    "cold": true,
+    "row_count": 8640,
+    "at": "2026-12-12T23:11:41.971371Z"
+   },
+   {
+    "query_id": "hive_20261212231144_82cbda3e-1c31-4097-b8dc-9f4c3fba9c4c",
+    "wall_s": 184.2724370956421,
+    "scanned_bytes": 635373725.0,
+    "cpu_s": 3949.247548662,
+    "peak_mem_bytes": NaN,
+    "run": 2,
+    "cold": false,
+    "row_count": 8640,
+    "at": "2026-12-12T23:14:48.118048Z"
+   },
+   {
+    "query_id": "hive_20261212231450_9c017ce2-cf5e-474e-9f41-6dbfac1a3951",
+    "wall_s": 188.94562101364136,
+    "scanned_bytes": 1145552858.0,
+    "cpu_s": 3970.353966244,
+    "peak_mem_bytes": NaN,
+    "run": 3,
+    "cold": false,
+    "row_count": 8640,
+    "at": "2026-12-12T23:17:58.952649Z"
+   }
+  ]
+ }
+}

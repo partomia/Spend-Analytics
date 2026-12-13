@@ -15,7 +15,7 @@ All numbers were measured on 2026-12-12. Data is synthetic (an Indian retail ban
 | Hive VW `federal-hive-1` (`hs2-federal-hive-1`) | Hive 3.1 on Tez with LLAP | 2 x r5d.4xlarge (32 vCPU) | UC3 Step A |
 | Impala VW `federal-impala-1` | Impala 4.5 | 50 x r5d.4xlarge (736 cores); the UC3 query ran on 10 executors | UC3 Step A (second baseline) |
 | Database Catalog `federal-aw-dl-default` | Hive Metastore | shared | one table definition for Hive, Impala and Trino's hive and iceberg catalogs |
-| Source B | Oracle AI Database 26ai Free (23.26), Docker on EC2 (2 vCPU, 7.6 GB) | | `FED_DEMO.CUSTOMER_PROFILE` |
+| Source B | Oracle AI Database 26ai Free (23.26), Docker on EC2 (2 vCPU, 7.6 GB) | | `FED_DEMO.CUSTOMER_PROFILE_P1` (Phase 1), `FED_DEMO.CUSTOMER_PROFILE` (RFD 2B) |
 | Source C | MySQL 8.4, same EC2 host | | `fed_demo.crm_interactions` |
 | SDX Data Lake `federal-aw-dl` | Light Duty: Ranger, Atlas | | governance |
 
@@ -39,7 +39,7 @@ Impala's VW is much larger, so its ratio is not.
 |---|---|---:|---:|---|
 | A, Hive Parquet | `hive.rsingh_spend_anl_fed.spend_event_1b` | 1,040,497,216 | 13.11 GB, 211 files, 21 partitions | Trino CTAS + 3 INSERTs of 260,124,304 rows: 0.8, 0.7, 0.7, 0.8 min (5.4-6.4 M rows/s) |
 | Lakehouse, Iceberg | `iceberg.rsingh_spend_anl_fed.spend_event_1b_ice` | 1,040,497,216 | 18.89 GB, 995 files | 4 batches, 1.3-1.4 min each (3.1-3.3 M rows/s) |
-| B, Oracle | `FED_DEMO.CUSTOMER_PROFILE` | 196,932 | 41.9 MB with indexes | sqlldr direct path, 7.8 s |
+| B, Oracle | `FED_DEMO.CUSTOMER_PROFILE_P1` (renamed from CUSTOMER_PROFILE on 2026-12-12 for RFD 2B) | 196,932 | 41.9 MB with indexes | sqlldr direct path, 7.8 s |
 | C, MySQL | `fed_demo.crm_interactions` | 300,000 | 75.5 MB | multi-row INSERTs, 20,517 rows/s; indexes 4.0 s |
 
 - Source A is `silver.spend_event` (32,515,538 rows, 2025-04-01..2026-12-10) x 32 copies (`copy_no` 0..31,
@@ -115,6 +115,22 @@ peak 7.46 GB. The coordinator retains about the last 100 queries, so this covers
   category map and a separately written zone mapping, with the window functions computed in Python.
   Every row of both UC2 results and all 6,300 UC3 rows from each of the four engine runs match (largest
   relative difference 1.1e-13). All 3 rounds of every query returned identical results.
+
+## RFD 2B: 2B-row lakehouse, CDV dashboards, governance reuse, D3-D6 (session `docs/sessions/RFD_2B_SESSION.md`)
+
+| RFD item | Asset | How to run | Measured result |
+|---|---|---|---|
+| Data model, about 2B rows | `cde/jobs/fed/generate_txn_fact.py` (CDE job `rsingh-spend-anl-fed-generate`), parameters from Spend `derive_gen_params.py` -> `gen_params.json`; `DATA_STORIES.md` | `cde job run --name rsingh-spend-anl-fed-generate --arg --fraction --arg 1.0 ...`; wait: `cde_wait.py <run>` | `txn_fact` 2,000,000,002 rows, 36 months, 46.08 GB, 117 files (394 MB average); 1% / 10% / full runs 1709 / 1711 / 1712, full load 63.7 min on up to 23 executors |
+| Sources | `load_rfd2b_sources.py` | `load_rfd2b_sources.py both` | Oracle `FED_DEMO.CUSTOMER_PROFILE` 2,000,000 rows in 19.4 s; MySQL `fed_demo.merchant_master` 50,000 rows in 1.8 s |
+| Statistics | `rfd2b_stats.py` | `rfd2b_stats.py impala\|trino\|hive` | txn_fact: Impala COMPUTE STATS 33.4 s; Trino ANALYZE 431 s; Hive column stats 2,455 s |
+| Validation on 3 engines | `rfd2b_validate.py` | `rfd2b_validate.py all` | All 6 checks pass on Hive, Impala and Trino with identical results (counts = manifest; Jan-2024 shares within 0.03 pt of the Spend mix; 3 planted stories visible) |
+| Governance (reuse first) | `governance/apply_tags.py`, `ranger/*.json` + `ranger/apply_policies.py`, `governance/masking_test.py`, `GOVERNANCE.md` | `apply_tags.py register\|tag\|verify`; `apply_policies.py [--apply]`; `masking_test.py before\|after` | 5 existing tags reused on customer_dim, in the Ranger tag store; cm_trino policies written, **not applied (awaiting go)**; analyst test **pending** (`federal01` credentials) |
+| CDV dashboards | `rfd_views.sql`, `dataviz/build_rfd_dashboards.py`, `dataviz/rfd_dashboards.json`, `docs/RFD_CDV_DASHBOARD.md` | `build_rfd_dashboards.py --views`, then without flags, then `--verify` | 4 "RFD PoC" dashboards, 22 visuals, over Trino (connection `rsingh-rfd-poc-trino`). Warm load 2-10 s; the Executive dashboard's 36-month aggregates take 17-53 s; cached 0.8 s |
+| D3 federated (lake + Oracle) | `d3_federated.sql` | `run_rfd2b.py bench` | Trino 8.9 s median vs Hive 74.6 s (8.4x) and Impala 16.3 s (1.8x), all on 32 worker vCPU |
+| D4 heavy (5-way join, windows) | `d4_heavy.sql` (unchanged on all 3 engines) | `run_rfd2b.py bench`; materialized view: `run_rfd2b.py mv` | Trino 80.0 s vs Hive 188.9 s (2.4x) and Impala 229.3 s (2.9x); with the labelled materialized view 0.6 s |
+| D5 benchmark | `run_rfd2b.py`, `BENCHMARK.md`, `rfd2b_checksums.py` | `run_rfd2b.py bench`, `report`; `rfd2b_checksums.py` | Same answer on all engines. 10x not reached on equal compute; reached only with a pre-aggregate or without the Oracle hop (see BENCHMARK.md) |
+| D6 consumption | `d6_consumption.sql` | `run_rfd2b.py d6` | Per query and per user from Trino (`system.runtime.queries` + query info API) and Impala (`sys.impala_query_log`); Hive from Tez counters. Sample: `evidence/rfd2b/rfd2b_d6_*.json` |
+| Sizing | `SIZING.md` | - | Every change timed. Hive restored. **Impala left at 10 executors instead of 50** (open item) |
 
 ## Files
 

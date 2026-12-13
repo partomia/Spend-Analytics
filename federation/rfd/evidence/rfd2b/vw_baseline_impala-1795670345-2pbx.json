@@ -1,0 +1,67 @@
+{
+  "crn": "crn:cdp:dw:us-west-1:d1a4553c-a799-432d-8e54-372cc2ab95f2:cluster:env-jjwgzn.impala-1795670345-2pbx",
+  "id": "impala-1795670345-2pbx",
+  "name": "federal-impala-1",
+  "vwType": "impala",
+  "instanceType": "r5d.4xlarge",
+  "dbcId": "warehouse-1786368977-gcqp",
+  "status": "Running",
+  "statusChangedAt": "2026-11-26T06:20:21+00:00",
+  "creator": {
+    "crn": "crn:altus:iam:us-west-1:d1a4553c-a799-432d-8e54-372cc2ab95f2:user:a5e0e0fd-e70a-460e-8802-99977fabbc9d",
+    "email": "aktiwari@cloudera.com",
+    "workloadUsername": "aktiwari"
+  },
+  "creationDate": "2026-11-26T05:19:09+00:00",
+  "configId": "81c9f4c6-ed0d-4d6d-a8a5-7fa7e6b74c82",
+  "cdhVersion": "2026.0.21.4-12",
+  "numOfCores": 736,
+  "memoryCapacity": 6100224,
+  "nodeCount": 50,
+  "availabilityZone": "ap-south-1a",
+  "supportedAuthMethods": {
+    "ldap": true,
+    "jwt": true,
+    "sso": true
+  },
+  "impalaQueryLog": true,
+  "tags": [],
+  "autoscalingOptions": {
+    "minClusters": 5,
+    "maxClusters": 10,
+    "disableAutoSuspend": true,
+    "autoSuspendTimeoutSeconds": 300,
+    "hiveScaleWaitTimeSeconds": 0,
+    "hiveDesiredFreeCapacity": 0,
+    "impalaHighAvailabilityMode": "ACTIVE_PASSIVE",
+    "impalaScaleUpDelaySeconds": 20,
+    "impalaScaleDownDelaySeconds": 300,
+    "impalaEnableShutdownOfCoordinator": false,
+    "impalaNumOfActiveCoordinators": 2,
+    "impalaShutdownOfCoordinatorDelaySeconds": 300,
+    "impalaEnableCatalogHighAvailability": true,
+    "impalaExecutorGroupSets": {}
+  },
+  "impalaOptions": {
+    "spillToS3Uri": "s3a://federal-buk-574bcea0/scratch/federal-impala-1",
+    "scratchSpaceLimit": 300
+  },
+  "impalaHaSettingsOptions": {
+    "highAvailabilityMode": "ACTIVE_PASSIVE",
+    "enableShutdownOfCoordinator": false,
+    "numOfActiveCoordinators": 2,
+    "shutdownOfCoordinatorDelaySeconds": 300,
+    "enableCatalogHighAvailability": true,
+    "enableStatestoreHighAvailability": true,
+    "impalaEnableGlobalAdmissionController": false
+  },
+  "replicaStatus": {
+    "totalExecutorReplicas": 50,
+    "readyExecutorReplicas": 50,
+    "totalCoordinatorReplicas": 2,
+    "readyCoordinatorReplicas": 0
+  },
+  "additionalQuota": {},
+  "resources": {},
+  "associatedConnectors": {}
+}

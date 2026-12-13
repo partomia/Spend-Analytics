@@ -1,0 +1,196 @@
+{
+ "label": "before",
+ "at": "2026-12-12T22:23:17Z",
+ "profiles": {
+  "manager": {
+   "user": "rsingh",
+   "trino_lake": {
+    "seconds": 0.8,
+    "cols": [
+     "customer_id",
+     "full_name",
+     "email",
+     "mobile",
+     "credit_card",
+     "onboard_date"
+    ],
+    "rows": [
+     [
+      "1",
+      "Gurpreet Fernandes",
+      "gurpreet.fernandes.1@example.com",
+      "+91-9160104416",
+      "4012889228163543",
+      "2017-12-24"
+     ],
+     [
+      "2",
+      "Suresh Kaur",
+      "suresh.kaur.2@example.com",
+      "+91-9735262533",
+      "4012884485850403",
+      "2023-09-03"
+     ],
+     [
+      "3",
+      "Farhan Nair",
+      "farhan.nair.3@example.com",
+      "+91-9891013994",
+      "5105107581370158",
+      "2021-08-24"
+     ],
+     [
+      "491875",
+      "Farhan Pillai",
+      "farhan.pillai.491875@example.com",
+      "+91-9779599185",
+      "5105108548983810",
+      "2012-10-20"
+     ],
+     [
+      "1872705",
+      "Maria Yadav",
+      "maria.yadav.1872705@example.com",
+      "+91-9953242580",
+      "4012885200557223",
+      "2025-02-10"
+     ]
+    ]
+   },
+   "impala_lake": {
+    "seconds": 1.7,
+    "cols": [
+     "customer_id",
+     "full_name",
+     "email",
+     "mobile",
+     "credit_card",
+     "onboard_date"
+    ],
+    "rows": [
+     [
+      "1",
+      "Gurpreet Fernandes",
+      "gurpreet.fernandes.1@example.com",
+      "+91-9160104416",
+      "4012889228163543",
+      "2017-12-24"
+     ],
+     [
+      "2",
+      "Suresh Kaur",
+      "suresh.kaur.2@example.com",
+      "+91-9735262533",
+      "4012884485850403",
+      "2023-09-03"
+     ],
+     [
+      "3",
+      "Farhan Nair",
+      "farhan.nair.3@example.com",
+      "+91-9891013994",
+      "5105107581370158",
+      "2021-08-24"
+     ],
+     [
+      "491875",
+      "Farhan Pillai",
+      "farhan.pillai.491875@example.com",
+      "+91-9779599185",
+      "5105108548983810",
+      "2012-10-20"
+     ],
+     [
+      "1872705",
+      "Maria Yadav",
+      "maria.yadav.1872705@example.com",
+      "+91-9953242580",
+      "4012885200557223",
+      "2025-02-10"
+     ]
+    ]
+   },
+   "trino_oracle": {
+    "seconds": 0.2,
+    "cols": [
+     "customer_id",
+     "full_name",
+     "email",
+     "credit_card",
+     "country_of_residence"
+    ],
+    "rows": [
+     [
+      "1",
+      "Gurpreet Fernandes",
+      "gurpreet.fernandes.1@example.com",
+      "4012889228163543",
+      "IN"
+     ],
+     [
+      "2",
+      "Suresh Kaur",
+      "suresh.kaur.2@example.com",
+      "4012884485850403",
+      "IN"
+     ],
+     [
+      "3",
+      "Farhan Nair",
+      "farhan.nair.3@example.com",
+      "5105107581370158",
+      "IN"
+     ],
+     [
+      "491875",
+      "Farhan Pillai",
+      "farhan.pillai.491875@example.com",
+      "5105108548983810",
+      "IN"
+     ],
+     [
+      "1872705",
+      "Maria Yadav",
+      "maria.yadav.1872705@example.com",
+      "4012885200557223",
+      "IN"
+     ]
+    ]
+   },
+   "trino_oracle_rows": {
+    "seconds": 0.6,
+    "cols": [
+     "country_of_residence",
+     "customers"
+    ],
+    "rows": [
+     [
+      "IN",
+      "1915132"
+     ],
+     [
+      "US",
+      "25579"
+     ],
+     [
+      "AE",
+      "21118"
+     ],
+     [
+      "GB",
+      "16866"
+     ],
+     [
+      "SG",
+      "12818"
+     ],
+     [
+      "CA",
+      "8487"
+     ]
+    ]
+   }
+  }
+ },
+ "note": "analyst credentials not in .env (FED_ANALYST_USER / FED_ANALYST_PASSWORD): manager side only"
+}

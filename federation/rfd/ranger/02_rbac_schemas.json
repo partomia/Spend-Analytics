@@ -1,0 +1,42 @@
+{
+ "service": "cm_trino",
+ "isEnabled": true,
+ "isAuditEnabled": true,
+ "name": "rsingh-rfd-analyst-use-fed-demo",
+ "policyType": 0,
+ "description": "RFD PoC: analyst may use schema fed_demo in oracle and mysql",
+ "resources": {
+  "catalog": {
+   "values": [
+    "oracle",
+    "mysql"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  },
+  "schema": {
+   "values": [
+    "fed_demo"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  }
+ },
+ "policyItems": [
+  {
+   "users": [
+    "federal01"
+   ],
+   "accesses": [
+    {
+     "type": "use",
+     "isAllowed": true
+    },
+    {
+     "type": "show",
+     "isAllowed": true
+    }
+   ]
+  }
+ ]
+}

@@ -180,7 +180,7 @@ def phase1() -> int:
     expect = {c["cif"]: p1s.profile(c) for c in cust}
     cols = p1s.COLS
     got = {}
-    for r in q(cur, f"SELECT {', '.join(cols)} FROM oracle.fed_demo.customer_profile"):
+    for r in q(cur, f"SELECT {', '.join(cols)} FROM oracle.fed_demo.customer_profile_p1"):
         d = dict(zip(cols, r))
         d["city_tier"] = int(d["city_tier"]) if d["city_tier"] is not None else None
         d["onboarded_on"] = d["onboarded_on"].date().isoformat() if isinstance(d["onboarded_on"], datetime) else (
@@ -197,11 +197,11 @@ def phase1() -> int:
     non_nri_out = sum(v["segment"] != "NRI" and v["country_of_residence"] != "IN" for v in got.values())
     us = sum(v["country_of_residence"] == "US" for v in got.values())
     R.check("D6", "country: IN unless NRI; NRI never IN", "0 / 0", f"{non_nri_out} / {nri_in}", nri_in == 0 and non_nri_out == 0, note=f"US rows: {us:,}")
-    nat = lines(sqlplus_app("SELECT COUNT(*) || ' ' || COUNT(DISTINCT cif) FROM customer_profile;\n"
-                            "SELECT constraint_type || ':' || constraint_name FROM user_constraints WHERE table_name = 'CUSTOMER_PROFILE' AND constraint_type = 'P';\n"
-                            "SELECT ROUND(SUM(bytes)/1e6, 1) FROM user_segments WHERE segment_name IN ('CUSTOMER_PROFILE','PK_CUSTOMER_PROFILE','IX_CP_COUNTRY');"))
-    R.check("D7", "native (as FED_DEMO): rows and distinct cif; primary key", f"{len(expect)} {len(expect)}; P:PK_CUSTOMER_PROFILE",
-            "; ".join(nat[:2]), nat[:2] == [f"{len(expect)} {len(expect)}", "P:PK_CUSTOMER_PROFILE"], note=f"{nat[2] if len(nat) > 2 else '?'} MB with indexes")
+    nat = lines(sqlplus_app("SELECT COUNT(*) || ' ' || COUNT(DISTINCT cif) FROM customer_profile_p1;\n"
+                            "SELECT constraint_type || ':' || constraint_name FROM user_constraints WHERE table_name = 'CUSTOMER_PROFILE_P1' AND constraint_type = 'P';\n"
+                            "SELECT ROUND(SUM(bytes)/1e6, 1) FROM user_segments WHERE segment_name IN ('CUSTOMER_PROFILE_P1','PK_CUSTOMER_PROFILE_P1','IX_CP1_COUNTRY');"))
+    R.check("D7", "native (as FED_DEMO): rows and distinct cif; primary key", f"{len(expect)} {len(expect)}; P:PK_CUSTOMER_PROFILE_P1",
+            "; ".join(nat[:2]), nat[:2] == [f"{len(expect)} {len(expect)}", "P:PK_CUSTOMER_PROFILE_P1"], note=f"{nat[2] if len(nat) > 2 else '?'} MB with indexes")
     gb = lines(ec2.sqlplus("SET HEADING OFF FEEDBACK OFF PAGESIZE 0\nSELECT ROUND(SUM(bytes)/1e9, 2) FROM dba_segments WHERE owner NOT IN (SELECT username FROM dba_users WHERE oracle_maintained = 'Y');"))
     R.check("D8", "Oracle user data under 11.5 GB", "< 11.5 GB", f"{gb[-1]} GB", float(gb[-1]) < 11.5)
 
@@ -212,7 +212,7 @@ def phase1() -> int:
     gotc = {r[0]: (r[0], r[1], r[2].strftime("%Y-%m-%d %H:%M:%S"), r[3], r[4], r[5], int(r[6])) for r in rows}
     R.check("E1", "MySQL rows", len(gen), len(gotc))
     R.check("E2", "every MySQL row equals the seeded generator's row (all 7 columns)", 0, sum(1 for g in gen if gotc.get(g[0]) != g))
-    orphan = q(cur, "SELECT count(*) FROM mysql.fed_demo.crm_interactions i LEFT JOIN oracle.fed_demo.customer_profile p ON p.cif = i.cif WHERE p.cif IS NULL")[0][0]
+    orphan = q(cur, "SELECT count(*) FROM mysql.fed_demo.crm_interactions i LEFT JOIN oracle.fed_demo.customer_profile_p1 p ON p.cif = i.cif WHERE p.cif IS NULL")[0][0]
     R.check("E3", "every interaction's cif exists in the Oracle customer master (federated anti-join)", 0, orphan)
     dom = q(cur, "SELECT count(DISTINCT channel), count(DISTINCT topic), count_if(resolved = 0), min(ts), max(ts) FROM mysql.fed_demo.crm_interactions")[0]
     R.check("E4", "4 channels, 5 topics, ts within the spend range", f"4, 5, {start}..{end}", f"{dom[0]}, {dom[1]}, {dom[3]:%Y-%m-%d}..{dom[4]:%Y-%m-%d}",
@@ -387,12 +387,12 @@ def impala_exec_summary(profile: str) -> str:
 def evidence() -> int:
     cur = trino().cursor()
     out = []
-    for t in (f"hive.{FED}.spend_event_1b", f"iceberg.{FED}.spend_event_1b_ice", "oracle.fed_demo.customer_profile",
-              "mysql.fed_demo.crm_interactions", f"hive.{FED}.customer_dim", f"hive.{FED}.category_map", f"hive.{FED}.zone_dim"):
+    for t in (f"hive.{FED}.spend_event_1b", f"iceberg.{FED}.spend_event_1b_ice", "oracle.fed_demo.customer_profile_p1",
+              "mysql.fed_demo.crm_interactions", f"hive.{FED}.p1_customer_dim", f"hive.{FED}.category_map", f"hive.{FED}.zone_dim"):
         out += [f"-- SHOW CREATE TABLE {t}", table_text(cur, f"SHOW CREATE TABLE {t}"), ""]
     write("trino_show_create.txt", "\n".join(out))
     out = []
-    for t in (f"hive.{FED}.spend_event_1b", f"iceberg.{FED}.spend_event_1b_ice", "oracle.fed_demo.customer_profile",
+    for t in (f"hive.{FED}.spend_event_1b", f"iceberg.{FED}.spend_event_1b_ice", "oracle.fed_demo.customer_profile_p1",
               "mysql.fed_demo.crm_interactions"):
         out += [f"-- DESCRIBE {t}", table_text(cur, f"DESCRIBE {t}"), "", f"-- SHOW STATS FOR {t}",
                 table_text(cur, f"SHOW STATS FOR {t}"), ""]
@@ -402,10 +402,10 @@ def evidence() -> int:
     write("trino_describe_stats.txt", "\n".join(out))
     # native DDL
     p = ec2.sqlplus("SET LONG 20000 LONGCHUNKSIZE 20000 PAGESIZE 0 LINESIZE 200 HEADING OFF FEEDBACK OFF\n"
-                    "DESC FED_DEMO.CUSTOMER_PROFILE\n"
+                    "DESC FED_DEMO.CUSTOMER_PROFILE_P1\n"
                     "SELECT index_name || ' (' || LISTAGG(column_name, ', ') WITHIN GROUP (ORDER BY column_position) || ')' FROM dba_ind_columns "
-                    "WHERE table_owner = 'FED_DEMO' AND table_name = 'CUSTOMER_PROFILE' GROUP BY index_name;\n"
-                    "SELECT 'num_rows=' || num_rows || ' blocks=' || blocks || ' last_analyzed=' || TO_CHAR(last_analyzed, 'YYYY-MM-DD HH24:MI') FROM dba_tables WHERE owner = 'FED_DEMO' AND table_name = 'CUSTOMER_PROFILE';")
+                    "WHERE table_owner = 'FED_DEMO' AND table_name = 'CUSTOMER_PROFILE_P1' GROUP BY index_name;\n"
+                    "SELECT 'num_rows=' || num_rows || ' blocks=' || blocks || ' last_analyzed=' || TO_CHAR(last_analyzed, 'YYYY-MM-DD HH24:MI') FROM dba_tables WHERE owner = 'FED_DEMO' AND table_name = 'CUSTOMER_PROFILE_P1';")
     write("oracle_native.txt", "-- Oracle (sqlplus in the container)\n" + p.stdout)
     p = mysql_app("SHOW CREATE TABLE crm_interactions\\G\nSHOW INDEX FROM crm_interactions;\n"
                   "SELECT table_rows, data_length, index_length FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'crm_interactions';")

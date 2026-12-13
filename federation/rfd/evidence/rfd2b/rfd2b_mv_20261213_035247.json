@@ -1,0 +1,7 @@
+{
+ "mv": "iceberg.rsingh_spend_anl_fed.mv_d4_monthly",
+ "create_s": 0.5,
+ "refresh_s": 81.2,
+ "rows": 8640,
+ "at": "2026-12-12T22:22:47.215016Z"
+}

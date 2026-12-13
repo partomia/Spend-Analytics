@@ -1,0 +1,35 @@
+{
+ "service": "cm_trino",
+ "isEnabled": true,
+ "isAuditEnabled": true,
+ "name": "rsingh-rfd-analyst-use-catalogs",
+ "policyType": 0,
+ "description": "RFD PoC: analyst (federal01 as analyst_a) may use the oracle and mysql catalogs",
+ "resources": {
+  "catalog": {
+   "values": [
+    "oracle",
+    "mysql"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  }
+ },
+ "policyItems": [
+  {
+   "users": [
+    "federal01"
+   ],
+   "accesses": [
+    {
+     "type": "use",
+     "isAllowed": true
+    },
+    {
+     "type": "show",
+     "isAllowed": true
+    }
+   ]
+  }
+ ]
+}

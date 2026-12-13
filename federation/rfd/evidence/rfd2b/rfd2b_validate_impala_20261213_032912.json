@@ -1,0 +1,176 @@
+[
+ {
+  "query": "counts",
+  "seconds": 1.0,
+  "pass": true,
+  "result": "36 months, total 2,000,000,002, mismatches 0",
+  "engine": "impala"
+ },
+ {
+  "query": "shares_2024_01",
+  "seconds": 1.0,
+  "pass": true,
+  "result": "Jan-2024 (no drift): 16 categories, max |actual - Spend mix| = 0.03 pt (CASH_WITHDRAWAL)",
+  "detail": {
+   "APPAREL": {
+    "actual": 5.2,
+    "spend_mix": 5.17
+   },
+   "CASH_WITHDRAWAL": {
+    "actual": 14.31,
+    "spend_mix": 14.35
+   },
+   "DINING": {
+    "actual": 5.87,
+    "spend_mix": 5.87
+   },
+   "EDUCATION": {
+    "actual": 2.84,
+    "spend_mix": 2.84
+   },
+   "ELECTRONICS": {
+    "actual": 3.3,
+    "spend_mix": 3.29
+   },
+   "EMI_LOAN": {
+    "actual": 5.28,
+    "spend_mix": 5.29
+   },
+   "ENTERTAINMENT": {
+    "actual": 2.17,
+    "spend_mix": 2.16
+   },
+   "FOOD_DELIVERY": {
+    "actual": 2.81,
+    "spend_mix": 2.83
+   },
+   "FUEL": {
+    "actual": 4.84,
+    "spend_mix": 4.83
+   },
+   "GROCERY": {
+    "actual": 11.23,
+    "spend_mix": 11.24
+   },
+   "HEALTH": {
+    "actual": 3.83,
+    "spend_mix": 3.83
+   },
+   "OTHER": {
+    "actual": 6.76,
+    "spend_mix": 6.76
+   },
+   "P2P_TRANSFER": {
+    "actual": 14.19,
+    "spend_mix": 14.18
+   },
+   "TELECOM": {
+    "actual": 7.81,
+    "spend_mix": 7.82
+   },
+   "TRAVEL": {
+    "actual": 2.93,
+    "spend_mix": 2.93
+   },
+   "UTILITIES": {
+    "actual": 6.64,
+    "spend_mix": 6.63
+   }
+  },
+  "engine": "impala"
+ },
+ {
+  "query": "shares",
+  "seconds": 0.9,
+  "pass": true,
+  "result": "36 months: 14 categories max 0.39 pt (APPAREL); planted drift CASH_WITHDRAWAL -4.10 pt, P2P_TRANSFER +4.07 pt",
+  "detail": {
+   "APPAREL": {
+    "actual": 5.56,
+    "spend_mix": 5.17
+   },
+   "CASH_WITHDRAWAL": {
+    "actual": 10.25,
+    "spend_mix": 14.35
+   },
+   "DINING": {
+    "actual": 5.76,
+    "spend_mix": 5.87
+   },
+   "EDUCATION": {
+    "actual": 2.82,
+    "spend_mix": 2.84
+   },
+   "ELECTRONICS": {
+    "actual": 3.57,
+    "spend_mix": 3.29
+   },
+   "EMI_LOAN": {
+    "actual": 5.2,
+    "spend_mix": 5.29
+   },
+   "ENTERTAINMENT": {
+    "actual": 2.1,
+    "spend_mix": 2.16
+   },
+   "FOOD_DELIVERY": {
+    "actual": 2.74,
+    "spend_mix": 2.83
+   },
+   "FUEL": {
+    "actual": 4.78,
+    "spend_mix": 4.83
+   },
+   "GROCERY": {
+    "actual": 11.15,
+    "spend_mix": 11.24
+   },
+   "HEALTH": {
+    "actual": 3.8,
+    "spend_mix": 3.83
+   },
+   "OTHER": {
+    "actual": 6.64,
+    "spend_mix": 6.76
+   },
+   "P2P_TRANSFER": {
+    "actual": 18.24,
+    "spend_mix": 14.18
+   },
+   "TELECOM": {
+    "actual": 7.76,
+    "spend_mix": 7.82
+   },
+   "TRAVEL": {
+    "actual": 3.09,
+    "spend_mix": 2.93
+   },
+   "UTILITIES": {
+    "actual": 6.55,
+    "spend_mix": 6.63
+   }
+  },
+  "engine": "impala"
+ },
+ {
+  "query": "story1_upi_outage",
+  "seconds": 2.3,
+  "pass": true,
+  "result": "Maharashtra 202508 9.01%; Tripura 202509 2.28%; Meghalaya 202508 2.28%",
+  "engine": "impala"
+ },
+ {
+  "query": "story2_festive_travel",
+  "seconds": 0.9,
+  "pass": true,
+  "result": "South TRAVEL Oct-Nov 6.21% vs Aug-Sep 2.94%; other zones Oct-Nov 2.67%",
+  "engine": "impala"
+ },
+ {
+  "query": "story3_atm_decline",
+  "seconds": 1.0,
+  "pass": true,
+  "result": "ATM share 202401 14.31% -> 202612 6.73% (47%)",
+  "engine": "impala"
+ }
+]

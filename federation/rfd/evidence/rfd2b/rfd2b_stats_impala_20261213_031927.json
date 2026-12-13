@@ -1,0 +1,32 @@
+[
+ {
+  "engine": "impala",
+  "table": "geo_dim",
+  "stmt": "COMPUTE STATS rsingh_spend_anl_fed.geo_dim",
+  "seconds": 2.0
+ },
+ {
+  "engine": "impala",
+  "table": "category_dim",
+  "stmt": "COMPUTE STATS rsingh_spend_anl_fed.category_dim",
+  "seconds": 1.9
+ },
+ {
+  "engine": "impala",
+  "table": "merchant_dim",
+  "stmt": "COMPUTE STATS rsingh_spend_anl_fed.merchant_dim",
+  "seconds": 2.0
+ },
+ {
+  "engine": "impala",
+  "table": "customer_dim",
+  "stmt": "COMPUTE STATS rsingh_spend_anl_fed.customer_dim",
+  "seconds": 2.2
+ },
+ {
+  "engine": "impala",
+  "table": "txn_fact",
+  "stmt": "COMPUTE STATS rsingh_spend_anl_fed.txn_fact",
+  "seconds": 33.4
+ }
+]

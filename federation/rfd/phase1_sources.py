@@ -1,6 +1,6 @@
 """RFD Phase 1, Sources B and C: the Oracle customer master and the MySQL CRM interactions (synthetic).
 
-    .venv/bin/python federation/rfd/phase1_sources.py oracle    # FED_DEMO.CUSTOMER_PROFILE, about 197k rows
+    .venv/bin/python federation/rfd/phase1_sources.py oracle    # FED_DEMO.CUSTOMER_PROFILE_P1, about 197k rows
     .venv/bin/python federation/rfd/phase1_sources.py mysql     # fed_demo.crm_interactions, 300k rows
     .venv/bin/python federation/rfd/phase1_sources.py sizes     # rows and size of both, Oracle user data, EC2 disk
 
@@ -39,7 +39,7 @@ from trino_smoke import connect  # noqa: E402
 
 STATE_ZONE = {s: z for z, states in ZONES.items() for s in states}
 CRM_ROWS, SEED = 300_000, 20261212
-ORA_TABLE = "FED_DEMO.CUSTOMER_PROFILE"
+ORA_TABLE = "FED_DEMO.CUSTOMER_PROFILE_P1"
 FIRST = ["Aarav", "Vivaan", "Aditya", "Arjun", "Sai", "Reyansh", "Ishaan", "Kabir", "Rohan", "Vikram", "Rahul",
          "Karan", "Nikhil", "Siddharth", "Manish", "Suresh", "Ramesh", "Anil", "Deepak", "Imran", "Farhan",
          "Joseph", "Harpreet", "Gurpreet", "Ananya", "Diya", "Saanvi", "Aadhya", "Kavya", "Priya", "Neha", "Pooja",
@@ -150,9 +150,9 @@ def load_oracle() -> int:
     log = ec2.ssh(f"sudo docker exec {c} sh -c 'grep -E \"Rows successfully|not loaded\" /tmp/customer_profile.log; "
                   "rm -f /tmp/customer_profile.csv /tmp/customer_profile.bad'").stdout.strip()
     print(f"sqlldr rc {p.returncode} in {secs:.1f} s:\n{log}", flush=True)
-    checked(ec2.sqlplus(f"ALTER TABLE {ORA_TABLE} ADD CONSTRAINT PK_CUSTOMER_PROFILE PRIMARY KEY (CIF);\n"
-                        f"CREATE INDEX FED_DEMO.IX_CP_COUNTRY ON {ORA_TABLE} (COUNTRY_OF_RESIDENCE);\n"
-                        f"EXEC DBMS_STATS.GATHER_TABLE_STATS('FED_DEMO', 'CUSTOMER_PROFILE');"), "keys and stats")
+    checked(ec2.sqlplus(f"ALTER TABLE {ORA_TABLE} ADD CONSTRAINT PK_CUSTOMER_PROFILE_P1 PRIMARY KEY (CIF);\n"
+                        f"CREATE INDEX FED_DEMO.IX_CP1_COUNTRY ON {ORA_TABLE} (COUNTRY_OF_RESIDENCE);\n"
+                        f"EXEC DBMS_STATS.GATHER_TABLE_STATS('FED_DEMO', 'CUSTOMER_PROFILE_P1');"), "keys and stats")
     return 0 if p.returncode == 0 else 1
 
 
@@ -239,8 +239,8 @@ def sizes() -> int:
     p = ec2.sqlplus("SET HEADING OFF FEEDBACK OFF\n"
                     f"SELECT 'oracle rows ' || COUNT(*) FROM {ORA_TABLE};\n"
                     "SELECT 'oracle profile MB ' || ROUND(SUM(bytes)/1e6, 1) FROM dba_segments WHERE owner = 'FED_DEMO' "
-                    "AND (segment_name = 'CUSTOMER_PROFILE' OR segment_name IN (SELECT index_name FROM dba_indexes "
-                    "WHERE table_owner = 'FED_DEMO' AND table_name = 'CUSTOMER_PROFILE'));\n"
+                    "AND (segment_name = 'CUSTOMER_PROFILE_P1' OR segment_name IN (SELECT index_name FROM dba_indexes "
+                    "WHERE table_owner = 'FED_DEMO' AND table_name = 'CUSTOMER_PROFILE_P1'));\n"
                     "SELECT 'oracle user data GB ' || ROUND(SUM(bytes)/1e9, 2) FROM dba_segments WHERE owner NOT IN "
                     "(SELECT username FROM dba_users WHERE oracle_maintained = 'Y');\n"
                     f"SELECT 'oracle country ' || country_of_residence || ' ' || COUNT(*) FROM {ORA_TABLE} "

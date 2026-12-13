@@ -1,0 +1,57 @@
+{
+ "service": "cm_trino",
+ "isEnabled": true,
+ "isAuditEnabled": true,
+ "name": "rsingh-rfd-analyst-select-sources",
+ "policyType": 0,
+ "description": "RFD PoC: analyst may SELECT the two source tables (read-only RBAC)",
+ "resources": {
+  "catalog": {
+   "values": [
+    "oracle",
+    "mysql"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  },
+  "schema": {
+   "values": [
+    "fed_demo"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  },
+  "table": {
+   "values": [
+    "customer_profile",
+    "merchant_master"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  },
+  "column": {
+   "values": [
+    "*"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  }
+ },
+ "policyItems": [
+  {
+   "users": [
+    "federal01"
+   ],
+   "accesses": [
+    {
+     "type": "select",
+     "isAllowed": true
+    },
+    {
+     "type": "show",
+     "isAllowed": true
+    }
+   ]
+  }
+ ]
+}

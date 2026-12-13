@@ -19,7 +19,7 @@ WITH monthly AS (
            AVG(s.amount)                           AS avg_amt,
            COUNT(*)                                AS txn_cnt
     FROM rsingh_spend_anl_fed.spend_event_1b s
-    JOIN rsingh_spend_anl_fed.customer_dim c      ON c.cif = s.cif
+    JOIN rsingh_spend_anl_fed.p1_customer_dim c      ON c.cif = s.cif
     JOIN rsingh_spend_anl_fed.zone_dim z          ON z.state_name = s.event_state
     LEFT JOIN rsingh_spend_anl_fed.category_map m ON m.merchant_key = s.merchant_key
     GROUP BY c.segment, z.zone_name, COALESCE(m.category, 'UNMAPPED'), s.txn_month

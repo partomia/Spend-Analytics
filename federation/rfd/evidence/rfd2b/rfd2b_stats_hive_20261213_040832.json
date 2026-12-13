@@ -1,0 +1,62 @@
+[
+ {
+  "engine": "hive",
+  "table": "geo_dim",
+  "stmt": "ANALYZE TABLE rsingh_spend_anl_fed.geo_dim COMPUTE STATISTICS",
+  "seconds": 1.1
+ },
+ {
+  "engine": "hive",
+  "table": "geo_dim",
+  "stmt": "ANALYZE TABLE rsingh_spend_anl_fed.geo_dim COMPUTE STATISTICS FOR COLUMNS",
+  "seconds": 3.8
+ },
+ {
+  "engine": "hive",
+  "table": "category_dim",
+  "stmt": "ANALYZE TABLE rsingh_spend_anl_fed.category_dim COMPUTE STATISTICS",
+  "seconds": 1.0
+ },
+ {
+  "engine": "hive",
+  "table": "category_dim",
+  "stmt": "ANALYZE TABLE rsingh_spend_anl_fed.category_dim COMPUTE STATISTICS FOR COLUMNS",
+  "seconds": 3.7
+ },
+ {
+  "engine": "hive",
+  "table": "merchant_dim",
+  "stmt": "ANALYZE TABLE rsingh_spend_anl_fed.merchant_dim COMPUTE STATISTICS",
+  "seconds": 1.0
+ },
+ {
+  "engine": "hive",
+  "table": "merchant_dim",
+  "stmt": "ANALYZE TABLE rsingh_spend_anl_fed.merchant_dim COMPUTE STATISTICS FOR COLUMNS",
+  "seconds": 4.3
+ },
+ {
+  "engine": "hive",
+  "table": "customer_dim",
+  "stmt": "ANALYZE TABLE rsingh_spend_anl_fed.customer_dim COMPUTE STATISTICS",
+  "seconds": 0.9
+ },
+ {
+  "engine": "hive",
+  "table": "customer_dim",
+  "stmt": "ANALYZE TABLE rsingh_spend_anl_fed.customer_dim COMPUTE STATISTICS FOR COLUMNS",
+  "seconds": 32.1
+ },
+ {
+  "engine": "hive",
+  "table": "txn_fact",
+  "stmt": "ANALYZE TABLE rsingh_spend_anl_fed.txn_fact COMPUTE STATISTICS",
+  "seconds": 1.0
+ },
+ {
+  "engine": "hive",
+  "table": "txn_fact",
+  "stmt": "ANALYZE TABLE rsingh_spend_anl_fed.txn_fact COMPUTE STATISTICS FOR COLUMNS",
+  "seconds": 2455.1
+ }
+]

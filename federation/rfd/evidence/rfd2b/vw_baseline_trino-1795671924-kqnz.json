@@ -1,0 +1,53 @@
+{
+  "crn": "crn:cdp:dw:us-west-1:d1a4553c-a799-432d-8e54-372cc2ab95f2:cluster:env-jjwgzn.trino-1795671924-kqnz",
+  "id": "trino-1795671924-kqnz",
+  "name": "federal-trino-1",
+  "vwType": "trino",
+  "instanceType": "r5d.4xlarge",
+  "dbcId": "warehouse-1786368977-gcqp",
+  "status": "Running",
+  "statusChangedAt": "2026-12-12T21:53:26+00:00",
+  "creator": {
+    "crn": "crn:altus:iam:us-west-1:d1a4553c-a799-432d-8e54-372cc2ab95f2:user:78d14d04-2413-444c-b8e3-22593cf714ac",
+    "email": "rsingh@clouderaexample.com",
+    "workloadUsername": "rsingh"
+  },
+  "creationDate": "2026-11-26T05:45:26+00:00",
+  "configId": "0d230297-7c3a-4f31-8027-2e8ed193626e",
+  "cdhVersion": "2026.0.24.0-37",
+  "availabilityZone": "ap-south-1a",
+  "tags": [],
+  "autoscalingOptions": {
+    "minClusters": 0,
+    "maxClusters": 0,
+    "disableAutoSuspend": false,
+    "autoSuspendTimeoutSeconds": 3000,
+    "hiveScaleWaitTimeSeconds": 0,
+    "hiveDesiredFreeCapacity": 0,
+    "impalaScaleUpDelaySeconds": 0,
+    "impalaScaleDownDelaySeconds": 0,
+    "impalaEnableShutdownOfCoordinator": false,
+    "impalaNumOfActiveCoordinators": 0,
+    "impalaShutdownOfCoordinatorDelaySeconds": 0,
+    "impalaEnableCatalogHighAvailability": false
+  },
+  "resources": {},
+  "associatedConnectors": {
+    "connector-1797011398-7lm4": {
+      "name": "mysql",
+      "configId": "e6797ab2-1eaa-4f33-a847-dbb100fa5e7c"
+    },
+    "connector-1796994054-vvt5": {
+      "name": "oracle",
+      "configId": "754864ef-2572-4870-9fec-89af2ed9dd18"
+    },
+    "connector-1786512585-wz5d": {
+      "name": "iceberg",
+      "configId": "4701e8f9-cfd9-495f-b138-2940451762ca"
+    },
+    "connector-1796979163-v97c": {
+      "name": "hive",
+      "configId": "97cab941-19d9-46d7-bb17-51e77df52b52"
+    }
+  }
+}

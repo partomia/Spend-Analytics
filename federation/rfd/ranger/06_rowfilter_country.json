@@ -1,0 +1,47 @@
+{
+ "service": "cm_trino",
+ "isEnabled": true,
+ "isAuditEnabled": true,
+ "name": "rsingh-rfd-rowfilter-oracle-country",
+ "policyType": 2,
+ "description": "RFD PoC: the analyst sees resident (IN) customers only",
+ "resources": {
+  "catalog": {
+   "values": [
+    "oracle"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  },
+  "schema": {
+   "values": [
+    "fed_demo"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  },
+  "table": {
+   "values": [
+    "customer_profile"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  }
+ },
+ "rowFilterPolicyItems": [
+  {
+   "users": [
+    "federal01"
+   ],
+   "accesses": [
+    {
+     "type": "select",
+     "isAllowed": true
+    }
+   ],
+   "rowFilterInfo": {
+    "filterExpr": "country_of_residence = 'IN'"
+   }
+  }
+ ]
+}
