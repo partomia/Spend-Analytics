@@ -179,12 +179,17 @@ analytics. Any federation engine is bounded by what the source can serve.
 - **Measured:** Trino pushed only the projected columns for D3 (no customer filter exists in D3) and the `resolved = 0`
   filter for the MySQL read in UC2. Source execution time and CPU are from Oracle `V$SQL` and MySQL `performance_schema`
   (CPU timing is not enabled there).
-- **Measured:** source CPU was not the bottleneck: Oracle container CPU at most 35% of one core during D3 (docker stats), Oracle CPU 0.78 s per D3 execution (V$SQL); MySQL container at most 13% of one core; EC2 host (t3.large, 2 vCPU) at most 23%.
-- **Inferred:** the remainder (D3: 2.4 s) is the transfer of 84 MB plus JDBC decoding on a
-  single split; round trips are few (81 fetches per run) and both sides are in
-  ap-south-1, one VPC. Trivial-query latency (Trino elapsed, median of 10): oracle
-  79 ms, mysql 74 ms, iceberg 101 ms.
+- **Measured:** source CPU was not the bottleneck: Oracle container CPU at most 35% of one core during D3 (docker stats), Oracle CPU 0.78 s per D3 execution (V$SQL); MySQL container at most 13% of one core; EC2 host (t3.large, 2 vCPU) at most 23%. The t3.large is burstable; 23% is below its 30% baseline, so no CPU-credit throttling applied.
+- **Inferred, not measured:** CDW and the EC2 instance are in the same region (ap-south-1), where network round trips
+  are about 1 ms, so the 81 fetches per D3 run account for roughly 0.1 s.
+- **Inferred:** the remaining 2.4 s moves 84 MB (about 34 MB/s, well below the network capacity), which is consistent
+  with a single-connection serial read: Trino's Oracle connector reads the table as one split, so the source read does
+  not parallelise across workers, and JDBC row decoding is serial.
+- **Measured, not latency:** trivial queries took 79 ms (oracle), 74 ms (mysql) and 101 ms (iceberg), Trino elapsed,
+  median of 10. That is Trino's end-to-end query overhead (planning, scheduling, coordinator), not network latency;
+  the iceberg query being the slowest shows this.
 - **Scope:** D3 (the live Oracle read adds about 4.0 s at 32 vCPU and about 2.1 s at production size; on the lake copy
   Trino matches Impala) and any query that reads MySQL live. D4 reads only the lake and is not affected.
-- **Production recommendation:** filter pushdown; read replicas; per-source connection limits; engines close to the
-  sources (same region); materialise hot source tables into Iceberg where live reads are too slow.
+- **Production recommendation:** for large live reads, materialise hot source tables into Iceberg first (the lake copy
+  removes the single-split read; on it Trino matches Impala). Also: filter pushdown; read replicas; per-source
+  connection limits; engines close to the sources (same region).

@@ -608,14 +608,22 @@ def source_constraint(R, D):
         f"{o['source_exec_s_per_run']:.2f} s per run ({o['source_cpu_s_per_run']:.2f} s CPU), {o['fetch_round_trips_per_run']:.0f} "
         f"fetches of about {o['rows_per_fetch']:,} rows; Trino's scan took {o['trino_scan_wall_s_mean']:.2f} s on one split, so the "
         f"source explains {o['source_share_of_scan_pct']:.0f}% of it.",
-        f"Inferred: the remaining {o['remainder_s']:.1f} s is the transfer of {o['trino_bytes'] / 1e6:.0f} MB and JDBC decoding on a "
-        f"single split; network round trips are few ({o['fetch_round_trips_per_run']:.0f} per run) and both sides are in "
-        f"{S['regions']['cdw_environment_region']} in one VPC (EC2 in {ec['placement/availability-zone']}). A trivial query took "
-        f"{lat['oracle']['trino_elapsed_median_ms']:.0f} ms through the oracle catalog, {lat['mysql']['trino_elapsed_median_ms']:.0f} ms "
-        f"through mysql and {lat['iceberg']['trino_elapsed_median_ms']:.0f} ms on iceberg (Trino elapsed, median of 10).",
-        "Measured: source CPU was not the bottleneck: " + S["verdict"]["basis"] + ".",
+        f"Inferred, not measured: CDW and the EC2 instance are in the same region ({S['regions']['cdw_environment_region']}), where "
+        f"network round trips are about 1 ms, so the {o['fetch_round_trips_per_run']:.0f} fetches account for roughly "
+        f"{o['fetch_round_trips_per_run'] / 1000:.1f} s.",
+        f"Inferred: the remaining {o['remainder_s']:.1f} s moves {o['trino_bytes'] / 1e6:.0f} MB (about "
+        f"{o['trino_bytes'] / 1e6 / o['remainder_s']:.0f} MB/s, well below the network capacity), which is consistent with a "
+        "single-connection serial read: Trino's Oracle connector reads the table as one split, so the source read does not "
+        "parallelise across workers, and JDBC row decoding is serial.",
+        f"Measured, not latency: trivial queries took {lat['oracle']['trino_elapsed_median_ms']:.0f} ms through the oracle catalog, "
+        f"{lat['mysql']['trino_elapsed_median_ms']:.0f} ms through mysql and {lat['iceberg']['trino_elapsed_median_ms']:.0f} ms on "
+        "iceberg (Trino elapsed, median of 10). That is Trino's end-to-end query overhead (planning, scheduling, coordinator), "
+        "not network latency; the iceberg query being the slowest shows this.",
+        "Measured: source CPU was not the bottleneck: " + S["verdict"]["basis"] + ". The EC2 host is a t3.large (burstable); "
+        "its CPU peaked at 23%, below its 30% baseline, so no CPU-credit throttling applied.",
         f"Scope: the effect shows in D3 (the live Oracle read adds about {L['live_warm_median_s'] - L['warm_median_s']:.1f} s at 32 vCPU"
         f"{prod_txt}; on the lake copy Trino matches Impala) and in any query that reads MySQL live. D4 reads only the lake and is not affected.",
-        "Production recommendation: push filters down to the source; read from replicas; limit connections per source; keep the "
-        "engines close to the sources (same region); materialise hot source tables into Iceberg where live reads are too slow.",
+        "Production recommendation: for large live reads, materialise hot source tables into Iceberg first (the lake copy removes "
+        "the single-split read; on it Trino matches Impala). Also: push filters down to the source; read from replicas; limit "
+        "connections per source; keep the engines close to the sources (same region).",
     ])
