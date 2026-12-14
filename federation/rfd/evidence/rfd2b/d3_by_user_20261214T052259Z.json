@@ -1,0 +1,198 @@
+{
+ "at": "2026-12-14T05:22:20Z",
+ "profiles": {
+  "manager": {
+   "user": "rsingh",
+   "trino_federated": {
+    "seconds": 6.0,
+    "rows": 316,
+    "query_id": "20261214_052221_00097_ghubv",
+    "customers": 1591359,
+    "spend_90d_sum": 139966112066.23,
+    "spend_90d_nulls": 0,
+    "residence": [
+     "NRI",
+     "RESIDENT"
+    ],
+    "first_rows": [
+     [
+      "GOLD",
+      "AFFLUENT",
+      "Andhra Pradesh",
+      "RESIDENT",
+      "7763",
+      "264221",
+      "2954194323.80",
+      "380548.03",
+      "4.97"
+     ],
+     [
+      "GOLD",
+      "AFFLUENT",
+      "Assam",
+      "RESIDENT",
+      "32",
+      "88",
+      "9698452.59",
+      "303076.64",
+      "2.25"
+     ],
+     [
+      "GOLD",
+      "AFFLUENT",
+      "Bihar",
+      "RESIDENT",
+      "19",
+      "62",
+      "6038198.94",
+      "317799.94",
+      "2.68"
+     ]
+    ]
+   },
+   "impala_lake_copy": {
+    "seconds": 14.1,
+    "rows": 316,
+    "query_id": null,
+    "customers": 1591359,
+    "spend_90d_sum": 139966112066.23,
+    "spend_90d_nulls": 0,
+    "residence": [
+     "NRI",
+     "RESIDENT"
+    ],
+    "first_rows": [
+     [
+      "GOLD",
+      "AFFLUENT",
+      "Andhra Pradesh",
+      "RESIDENT",
+      "7763",
+      "264221",
+      "2954194323.80",
+      "380548.03",
+      "4.97"
+     ],
+     [
+      "GOLD",
+      "AFFLUENT",
+      "Assam",
+      "RESIDENT",
+      "32",
+      "88",
+      "9698452.59",
+      "303076.64",
+      "2.25"
+     ],
+     [
+      "GOLD",
+      "AFFLUENT",
+      "Bihar",
+      "RESIDENT",
+      "19",
+      "62",
+      "6038198.94",
+      "317799.94",
+      "2.68"
+     ]
+    ]
+   }
+  },
+  "analyst": {
+   "user": "federal02",
+   "trino_federated": {
+    "seconds": 2.5,
+    "rows": 24,
+    "query_id": "20261214_052242_00098_ghubv",
+    "customers": 21810,
+    "spend_90d_sum": null,
+    "spend_90d_nulls": 24,
+    "residence": [
+     "NRI"
+    ],
+    "first_rows": [
+     [
+      "SILVER",
+      "NRI",
+      "Andhra Pradesh",
+      "NRI",
+      "1084",
+      "39463",
+      "None",
+      "None",
+      "4.58"
+     ],
+     [
+      "SILVER",
+      "NRI",
+      "Assam",
+      "NRI",
+      "276",
+      "555",
+      "None",
+      "None",
+      "1.72"
+     ],
+     [
+      "SILVER",
+      "NRI",
+      "Bihar",
+      "NRI",
+      "237",
+      "475",
+      "None",
+      "None",
+      "1.7"
+     ]
+    ]
+   },
+   "impala_lake_copy": {
+    "seconds": 14.4,
+    "rows": 144,
+    "query_id": null,
+    "customers": 1591359,
+    "spend_90d_sum": null,
+    "spend_90d_nulls": 144,
+    "residence": [
+     "NRI",
+     "RESIDENT"
+    ],
+    "first_rows": [
+     [
+      "SILVER",
+      "AFFLUENT",
+      "Andhra Pradesh",
+      "RESIDENT",
+      "13746",
+      "456460",
+      "None",
+      "None",
+      "4.88"
+     ],
+     [
+      "SILVER",
+      "AFFLUENT",
+      "Assam",
+      "RESIDENT",
+      "3223",
+      "6108",
+      "None",
+      "None",
+      "1.63"
+     ],
+     [
+      "SILVER",
+      "AFFLUENT",
+      "Bihar",
+      "RESIDENT",
+      "3223",
+      "6245",
+      "None",
+      "None",
+      "1.66"
+     ]
+    ]
+   }
+  }
+ }
+}

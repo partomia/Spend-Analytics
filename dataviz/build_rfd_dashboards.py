@@ -266,19 +266,22 @@ def analyst_connection(viz) -> int:
 
 def repoint(viz, conn_id: int) -> None:
     """The import's compatibility check fails on the analyst connection, so the file is imported
-    through rsingh-rfd-poc-trino and the analyst dataset is then moved to the analyst connection."""
+    through rsingh-rfd-poc-trino and the analyst dataset is then moved to the analyst connection.
+    A re-import can add a second dataset of the same name (measured 2026-12-14): every one is moved."""
     for name, _, _ in ANALYST_DS.values():
-        d = next(d for d in viz.get("/arc/adminapi/v1/datasets") if d["name"] == name)
-        full = viz.s.get(f"{viz.url}/arc/adminapi/v1/datasets/{d['id']}", params={"detail": "true"}, timeout=60).json()[0]
-        if full["dc_id"] == conn_id:
-            print(f"dataset {name}: already on {ANALYST_CONNECTION}")
-            continue
-        body = {k: full[k] for k in ("id", "name", "description", "type", "detail", "info", "settings")
-                if k in full} | {"dc_id": conn_id}
-        r = viz.s.post(f"{viz.url}/arc/adminapi/v1/datasets/{d['id']}", data={"data": json.dumps([body])}, timeout=60)
-        if r.status_code != 200:
-            raise SystemExit(f"repoint {name}: HTTP {r.status_code} {r.text[:300]}")
-        print(f"dataset {name}: moved to {ANALYST_CONNECTION} ({conn_id})")
+        for d in [d for d in viz.get("/arc/adminapi/v1/datasets") if d["name"] == name]:
+            full = viz.s.get(f"{viz.url}/arc/adminapi/v1/datasets/{d['id']}", params={"detail": "true"},
+                             timeout=60).json()[0]
+            if full["dc_id"] == conn_id:
+                print(f"dataset {name} ({d['id']}): already on {ANALYST_CONNECTION}")
+                continue
+            body = {k: full[k] for k in ("id", "name", "description", "type", "detail", "info", "settings")
+                    if k in full} | {"dc_id": conn_id}
+            r = viz.s.post(f"{viz.url}/arc/adminapi/v1/datasets/{d['id']}", data={"data": json.dumps([body])},
+                           timeout=60)
+            if r.status_code != 200:
+                raise SystemExit(f"repoint {name}: HTTP {r.status_code} {r.text[:300]}")
+            print(f"dataset {name} ({d['id']}): moved to {ANALYST_CONNECTION} ({conn_id})")
 
 
 def with_analyst(fn):

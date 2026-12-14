@@ -35,12 +35,13 @@ Trino run reads `customer_profile` from Oracle. Hive and Impala read its Iceberg
 
 | Engine | Cold s | Warm s | Median s | Data read GB | CPU s | Peak memory GB | Speed-up vs Hive | Speed-up vs Impala |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Hive direct | 102.7 | 74.5 | 74.6 | 14.13 cold, 0 warm (cache) | 1,399.9 | n/a (Tez) | 1.00x | 0.22x |
+| Hive direct | 102.7 | 74.5 | 74.6 | 14.13 cold, 0 warm (cache) | 1,399.9 | not measurable (LLAP)* | 1.00x | 0.22x |
 | Impala direct, tuple cache off | 23.8 | 16.2 | 16.3 | 5.57 | 100.0 | 1.82 | 4.57x | 1.00x |
 | Impala direct, tuple cache on (as configured) | 22.3 | 11.0 | 11.0 | 4.28 | 64.0 | 1.84 | 6.76x | 1.48x |
 | **Trino, federated (Iceberg + Oracle)** | **13.4** | **7.6** | **8.9** | 1.88 | 99.0 | 0.60 | **8.38x** | **1.83x** |
 | Trino, lake only (Iceberg customer_dim; not federated) | 4.4 | 4.2 | 4.2 | 1.90 | 71.4 | 0.56 | 17.87x | 3.91x |
 
+- **Hive and Impala read the lake copy of the customer master (`customer_dim`, the same 2M rows); they cannot reach Oracle. Only Trino does the Oracle hop.** So Hive and Impala do less work than Trino on D3, not more.
 - The Oracle hop costs about 4.7 s of D3's 8.9 s: the federated D3 minus the lake-only D3.
 - The 90-day window ends at `max(txn_date)`, a value known only at run time, so no engine prunes
   partitions by it. Every engine reads the date column across all 36 months.
@@ -49,7 +50,7 @@ Trino run reads `customer_profile` from Oracle. Hive and Impala read its Iceberg
 
 | Engine | Cold s | Warm s | Median s | Data read GB | CPU s | Peak memory GB | Speed-up vs Hive | Speed-up vs Impala |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Hive direct | 195.5 | 186.6 | 188.9 | 7.23 cold, ~1 warm (cache) | 3,970.4 | n/a (Tez) | 1.00x | 1.21x |
+| Hive direct | 195.5 | 186.6 | 188.9 | 7.23 cold, ~1 warm (cache) | 3,970.4 | not measurable (LLAP)* | 1.00x | 1.21x |
 | Impala direct, tuple cache off | 234.4 | 228.8 | 229.3 | 14.84 | 594.0 | 3.26 | 0.82x | 1.00x |
 | Impala direct, tuple cache on (as configured) | 237.2 | 1.2 (cache hit) | 1.3 | 0 (cache hit) | 0.8 | 0.48 | (cache) | (cache) |
 | **Trino** | **82.8** | **79.6** | **80.0** | 14.99 | 2,369.4 | 3.94 | **2.36x** | **2.87x** |
@@ -63,6 +64,12 @@ Trino run reads `customer_profile` from Oracle. Hive and Impala read its Iceberg
   ran D4 at `MT_DOP=0`, about one thread per fragment per node, so on 2 executors its wall time is
   the longest. Trino spread 2,369 CPU-seconds over 80 s on 2 workers.
 
+\* **Hive peak memory is not measurable here** (checked 2026-12-14, `evidence/rfd2b/d6_hive_memory_20261214T0525Z.json`).
+The Hive VW runs tasks inside LLAP daemons, and Tez's per-task heap counters (`COMMITTED_HEAP_BYTES`,
+`PHYSICAL_MEMORY_BYTES`) exist only in container mode. Neither the benchmark's logs nor a fresh query
+carry them, and `sys.query_data` holds no rows for these queries. Hive CPU (`EXECUTOR_CPU_NS`) and
+data read (`S3A_BYTES_READ`) are measured.
+
 ## Is 10x reached?
 
 **No, not by Trino on equal compute for the federated query or the heavy query.**
@@ -71,7 +78,7 @@ On the same 32 worker vCPU, Trino is faster than both direct engines on both que
 
 | Query | Trino vs Hive direct | Trino vs Impala direct (tuple cache off) |
 |---|---:|---:|
-| D3 (federated) | 8.4x | 1.8x |
+| D3 (federated on Trino; Hive and Impala read the lake copy of the customer master) | 8.4x | 1.8x |
 | D4 (heavy) | 2.4x | 2.9x |
 
 10x is reached only under conditions other than the engine alone:
@@ -82,3 +89,38 @@ On the same 32 worker vCPU, Trino is faster than both direct engines on both que
   effect on a repeat (1.3 s).
 
 No tuning was done to reach 10x. These are the warehouses as configured, at equal size.
+
+## Scaling: 2 vs 3 Trino workers (POC_CLOSURE A3, 2026-12-14)
+
+**3-worker figures are an extrapolation from the 2-worker measurement, not a measurement**
+(Ravi, 2026-12-14: the 3-worker run is skipped). Method: the work that runs on the workers is assumed
+to scale linearly with the worker count (x 2/3), and the Oracle hop is assumed not to scale (it is one
+JDBC read from Oracle). Inputs are the 2026-12-12 medians:
+
+| Query | 2 workers, measured median s | Part that scales | 3 workers, extrapolated s | Basis |
+|---|---:|---|---:|---|
+| D3 (federated) | 8.9 | 4.2 s lake work (D3 lake-only median); the 4.7 s Oracle hop stays | 4.2 x 2/3 + 4.7 = **7.5** | D3 is partly bound by the Oracle hop, so a third worker gains about 16% |
+| D4 | 80.0 | all of it (CPU-bound: 2,369 CPU s on 32 vCPU) | 80.0 x 2/3 = **53.3** | an upper bound on the gain: linear scaling is the best case |
+
+These numbers are for sizing only. They are not quoted as results.
+
+### Why there is no measured 3-worker run
+
+**The 3-worker run was not achieved.** `cdp dw update-vw --node-count 3` (05:34 UTC) and
+`--autoscaling {minClusters:3, maxClusters:3}` (05:43) were both accepted ("Update requested") but
+not applied: 2 workers stayed active through a suspend / start and for 4 minutes after the second
+request. CLI 0.9.163 has no Trino worker option; the resize needs the CDW UI. Both requests were set
+back at 05:47 (`SIZING.md` row 10). No measured scaling factor exists.
+
+What the run did give is a **repeat of the 2-worker benchmark** on another day (cold cache after a
+suspend / start, 3 rounds; `evidence/rfd2b/rfd2b_bench_20261214_110745.json`):
+
+| Query | Run | Cold s | Warm s | Median s | CPU s | Peak memory GB | Data read GB | Rows |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| D3 | 2026-12-12 | 13.4 | 7.6 | 8.9 | 99.0 | 0.60 | 1.88 | 316 |
+| D3 | 2026-12-14 | 14.6 | 7.7 | 7.8 | 94.2 | 0.57 | 1.88 | 316 |
+| D4 | 2026-12-12 | 82.8 | 79.6 | 80.0 | 2,369.4 | 3.94 | 14.99 | 8,640 |
+| D4 | 2026-12-14 | 89.1 | 84.2 | 84.6 | 2,389.2 | 5.30 | 14.99 | 8,640 |
+
+Run to run, the medians moved by -12% (D3) and +6% (D4) on the same size, data and SQL. Speed-ups
+quoted from one run carry about that much noise.

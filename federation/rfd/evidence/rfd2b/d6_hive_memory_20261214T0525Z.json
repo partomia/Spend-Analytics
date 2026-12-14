@@ -1,0 +1,15 @@
+{
+ "at": "2026-12-14T05:25:00Z",
+ "question": "Hive per-query memory from the Tez counters (committed and used heap per task type)",
+ "result": "not available in this environment",
+ "probes": [
+  {"what": "the saved HiveServer2 logs of the 2026-12-12 benchmark runs (federation/rfd/logs/hive_log_20261213_04*.txt, hive.tez.exec.print.summary=true)",
+   "found": "60 counters (EXECUTOR_CPU_NS, S3A_BYTES_READ, SHUFFLE_*, SPILLED_RECORDS, LLAPCACHE_*, ...); no COMMITTED_HEAP_BYTES, PHYSICAL_MEMORY_BYTES, VIRTUAL_MEMORY_BYTES or GC_TIME_MILLIS"},
+  {"what": "a fresh Hive query, hive_20261214052459_2913ad9f-0870-4b95-8780-b5a4878b326d, same settings",
+   "found": "LLAP execution (LLAP IO Summary in the log); memory-like counters only NUM_MEM_TO_DISK_MERGES and SHUFFLE_BYTES_TO_MEM"},
+  {"what": "sys.query_data (the Hive proto hook table) for the benchmark's D4 query id and for the fresh query",
+   "found": "0 rows"}
+ ],
+ "why": "The Hive VW runs tasks inside long-lived LLAP daemons. The per-task heap counters are written by Tez task JVMs in container mode; LLAP tasks share the daemon JVM, so Tez reports no per-query heap.",
+ "consequence": "BENCHMARK.md keeps Hive peak memory as not measurable (LLAP), with this file as the evidence; Hive CPU (EXECUTOR_CPU_NS) and data read (S3A_BYTES_READ) remain measured."
+}

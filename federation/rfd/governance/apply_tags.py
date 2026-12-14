@@ -54,8 +54,15 @@ TAGS = {
     ("customer_dim", "full_name"): "PII_HASH",
     ("customer_dim", "credit_card"): "dp_creditcard",  # policy dp_creditcard: hive/trino MASK_SHOW_FIRST_4
     ("customer_dim", "mobile"): "PII_LAST_4",         # policy PII_LAST_4: hive/trino MASK_SHOW_LAST_4
-    ("customer_dim", "onboard_date"): "PII_YEAR",     # policy PII_YEAR: hive/trino CUSTOM (year only)
-    ("txn_fact", "amount_inr"): "RFD_FINANCIAL",      # NEW tag; policy rsingh-rfd-mask-financial: hive/trino MASK_NULL
+}
+# Removed 2026-12-14 (Ravi, POC_CLOSURE A4); `remove` takes them off, with a rollback file first:
+#   onboard_date / PII_YEAR: the shared policy's Hive expression fails in Trino; replaced for the PoC by
+#     cm_trino rsingh-rfd-mask-onboard-year (ranger/12_mask_onboard_year.json); the shared policy is unchanged
+#   amount_inr / RFD_FINANCIAL: NULL amounts made the analyst's D3 and dashboards unusable; the tag, its
+#     cm_tag policy rsingh-rfd-mask-financial and the classification are removed
+REMOVED = {
+    ("customer_dim", "onboard_date"): "PII_YEAR",
+    ("txn_fact", "amount_inr"): "RFD_FINANCIAL",
 }
 NEW_TAG = {"name": "RFD_FINANCIAL", "description": "RFD PoC: financial amounts (masked for analysts)",
            "superTypes": [], "attributeDefs": []}
@@ -138,9 +145,32 @@ def untag(s) -> None:
         print(f"untag {t}.{c}: - {cls} ({r.status_code})")
 
 
+def remove(s) -> None:
+    """Rollback file first, then untag REMOVED, delete rsingh-rfd-mask-financial and the RFD_FINANCIAL type."""
+    api = RANGER + "/public/v2/api"
+    pol = {p["name"]: p for p in s.get(f"{api}/service/cm_tag/policy", timeout=60).json()}.get("rsingh-rfd-mask-financial")
+    tdef = s.get(f"{ATLAS}/types/classificationdef/name/{NEW_TAG['name']}", timeout=60)
+    back = {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "column_tags": [{"table": t, "column": c, "classification": cls, "guid": col_guid(s, t, c)}
+                            for (t, c), cls in REMOVED.items()],
+            "cm_tag_policy": pol, "classification_def": tdef.json() if tdef.ok else None}
+    p = HERE.parent / "evidence" / "rfd2b" / f"tags_removed_rollback_{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}.json"
+    p.write_text(json.dumps(back, indent=1))
+    print(f"rollback file {p.relative_to(HERE.parents[2])}")
+    for x in back["column_tags"]:
+        r = s.delete(f"{ATLAS}/entity/guid/{x['guid']}/classification/{x['classification']}", timeout=60)
+        print(f"untag {x['table']}.{x['column']}: - {x['classification']} (HTTP {r.status_code})")
+    if pol:
+        r = s.delete(f"{api}/policy/{pol['id']}", timeout=60)
+        print(f"delete cm_tag policy {pol['name']}: HTTP {r.status_code}")
+    if tdef.ok:
+        r = s.delete(f"{ATLAS}/types/typedef/name/{NEW_TAG['name']}", timeout=60)
+        print(f"delete classification {NEW_TAG['name']}: HTTP {r.status_code} {'' if r.ok else r.text[:200]}")
+
+
 def verify(s) -> dict:
     out = {"atlas": {}, "ranger_tag_store": {}}
-    for (t, c), cls in TAGS.items():
+    for (t, c), cls in {**TAGS, **REMOVED}.items():
         try:
             g = col_guid(s, t, c)
             out["atlas"][f"{t}.{c}"] = [x["typeName"] for x in
@@ -169,8 +199,8 @@ def main() -> int:
             print(f"{t}: {'in Atlas' if get_table(s, t) else 'NOT in Atlas -> register'}")
         for (t, c), cls in TAGS.items():
             print(f"  {t}.{c} -> {cls}")
-    elif cmd in ("register", "newtag", "tag", "untag", "verify"):
-        {"register": register, "newtag": newtag, "tag": tag, "untag": untag, "verify": verify}[cmd](s)
+    elif cmd in ("register", "newtag", "tag", "untag", "verify", "remove"):
+        {"register": register, "newtag": newtag, "tag": tag, "untag": untag, "verify": verify, "remove": remove}[cmd](s)
     else:
         raise SystemExit(__doc__)
     return 0

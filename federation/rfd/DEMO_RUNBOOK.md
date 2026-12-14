@@ -1,0 +1,91 @@
+# RFD PoC demo runbook
+
+The agreed scope, in order: UC1 sources, UC2 D3 federated query, UC3 D4-D6 (heavy query,
+benchmark, consumption), UC4 D7 REST API, UC6 governance, UC7 BI on Cloudera Data Visualization.
+Out of scope, not shown: UC5 (AI / NL-to-SQL), UC8 (BCM, DR, audit, migration, resource limits),
+Azure, Tableau.
+
+Primary source A: `iceberg.rsingh_spend_anl_fed.txn_fact` (2,000,000,002 rows). All data is
+synthetic. Every number below was measured; the evidence file is named next to it.
+
+Commands run from the repo root with `.venv`; credentials come from `.env` (never shown on screen).
+
+## Pre-demo checklist (T-60 min)
+
+| # | Check | Command / place | Expected |
+|---|---|---|---|
+| 1 | Warehouse states and sizes | `.venv/bin/python federation/rfd/run_rfd2b.py sizes` | Trino Running, 2 workers active (the benchmark size); Impala Running, 10 executors; Hive Running, 1-10 groups |
+| 2 | Trino not auto-suspended mid-demo | CDW UI, federal-trino-1: auto-suspend 3,000 s | Start the warm-up within 50 min of the demo |
+| 3 | Durable query log, start | `.venv/bin/python federation/rfd/capture_query_log.py` | "captured N queries"; the table grows |
+| 4 | Logins | `.venv/bin/python federation/rfd/d3_by_user.py` | manager: 316 rows; analyst on Trino: 51 rows, 21,810 US customers, spend 5,016,719,993 (no 401 / permission errors) |
+| 5 | Warm-up: D3 and D4 once each on Trino | `run_rfd2b.py bench --engines trino --rounds 1 --no-cycle` | D3 about 8 s, D4 about 80 s |
+| 6 | Warm-up: CDV dashboards (fills the CDV result cache) | `.venv/bin/python dataviz/build_rfd_dashboards.py --verify` | 22 "ok" lines; Executive 1.0-1.2 s |
+| 7 | API endpoint up | `.venv/bin/python federation/rfd/api/d7_call.py '{"zone": "South", "min_spend": 500}'` | HTTP 200, 316 rows, a Trino query id |
+| 8 | Oracle and MySQL up (EC2) | Hue on federal-trino-1: `SELECT count(*) FROM oracle.fed_demo.customer_profile`; `SELECT count(*) FROM mysql.fed_demo.merchant_master` | 2,000,000; 300,000 |
+| 9 | Browser tabs open | CDV workspace "RFD PoC"; Hue on federal-trino-1; CAI model fed-spend-api page | logged in as rsingh; a private window as federal02 |
+
+At the end: `capture_query_log.py` again, then `d6_per_user.py` (per-user consumption of the session).
+
+## UC1: the sources
+
+| Show | How | Expected | Fallback |
+|---|---|---|---|
+| Three sources in one Trino session | Hue (federal-trino-1): `SHOW CATALOGS`; `SELECT count(*) FROM iceberg.rsingh_spend_anl_fed.txn_fact`; `SELECT count(*) FROM oracle.fed_demo.customer_profile`; `SELECT count(*) FROM mysql.fed_demo.merchant_master` | 2,000,000,002; 2,000,000; 300,000 | `evidence/rfd2b/rfd2b_validate_trino_*.json` (same counts) |
+| The same lake table from Hive and Impala | Hue (Impala VW): `SELECT count(*) FROM rsingh_spend_anl_fed.txn_fact` | 2,000,000,002 | `evidence/rfd2b/rfd2b_validate_impala_*.json`, `..._hive_*.json` |
+
+## UC2: D3, the federated query (lake + Oracle)
+
+| Show | How | Expected | Fallback |
+|---|---|---|---|
+| D3 on Trino | Hue: paste `federation/rfd/d3_federated.sql` | 316 rows; summed spend 139,966,112,066; about 8-9 s warm (median 8.9 s, cold 13.4 s) | `evidence/rfd2b/rfd2b_bench_20261213_050815.json` |
+| The Oracle hop in the plan | Hue: `EXPLAIN ANALYZE` + the D3 text | a `ScanProject` on `oracle.fed_demo.customer_profile` reading only the projected columns; Iceberg scan with the zone / status / category filters pushed down | `BENCHMARK.md` D3 section |
+| Same answer elsewhere | `evidence/rfd2b/rfd2b_checksums_20261213_060038.json` | Hive, Impala and Trino: 316 rows, same sums | - |
+
+Say: Hive and Impala read the lake copy of the customer master (they cannot reach Oracle); only
+Trino does the Oracle hop.
+
+## UC3: D4-D6, heavy query, benchmark, consumption
+
+| Show | How | Expected | Fallback |
+|---|---|---|---|
+| D4 on Trino | Hue: `federation/rfd/d4_heavy.sql` | 8,640 rows; about 80 s (median 80.0 s) | `evidence/rfd2b/rfd2b_bench_20261213_050815.json` |
+| D5 the benchmark table | `federation/rfd/BENCHMARK.md` | D3: 8.4x vs Hive, 1.8x vs Impala; D4: 2.4x, 2.9x; 10x only with the labelled MV (0.6 s) or without the Oracle hop | - |
+| Run-to-run repeat (2 workers) | `BENCHMARK.md` "Scaling" | D3 median 7.8 s, D4 84.6 s on 2026-12-14 (8.9 s / 80.0 s on 12-12). The 3-worker run was not achieved (the CLI resize was not applied); do not quote a scaling factor | `evidence/rfd2b/rfd2b_bench_20261214_110745.json` |
+| D6 per query | `BENCHMARK.md` columns CPU s, peak memory, data read | Trino D4: 2,369 CPU s, 3.94 GB peak, 15.0 GB read | - |
+| D6 per user | `.venv/bin/python federation/rfd/d6_per_user.py` | Trino: rsingh 95 queries, 8,804 CPU s; rsingh via the API 4; federal02 34 queries, 109 CPU s. Impala: rsingh 95, federal02 8 (no CPU column in Impala's log) | `evidence/rfd2b/d6_per_user_20261214T054814Z.json` |
+
+## UC4: D7, the REST API
+
+| Show | How | Expected | Fallback |
+|---|---|---|---|
+| A call | `federation/rfd/api/d7_call.py '{"zone": "South", "min_spend": 500}'` | (A1 result) | `evidence/rfd2b/d7_params_*.json` |
+| Parameters change the payload | `'{"zone": "West", "min_spend": 5000}'` | (A1 result) | same file |
+| Load test | `federation/rfd/api/d7_load.py` | (A1 result) | `evidence/rfd2b/d7_load_*.json` |
+| Identity | - | The API authenticates the caller with the CAI model access key and a CAI API key; Trino and Ranger see the PoC service user `rsingh` for every call, not the caller | - |
+
+## UC6: governance (RBAC, masking, row filter)
+
+| Show | How | Expected | Fallback |
+|---|---|---|---|
+| Manager vs analyst, same query | `.venv/bin/python federation/rfd/governance/masking_test.py after` (analyst: `onboard_date` year only on Trino and Impala) | manager: clear values, 6 countries; analyst: email hashed, card `XXXXXXXXXXXX8427`, only customer 51 (US), US 25,579 rows | `evidence/rfd2b/governance_{before,after}_20261214_*.json` |
+| Before / after | `ranger/apply_policies.py --remove`, wait 80 s, `masking_test.py before`; `--apply`, wait 80 s, `after` | before: the analyst sees clear Oracle data, all countries | the same files |
+| Policies | Ranger UI: cm_trino and cm_hive `rsingh-rfd-*`; cm_tag tags `PII_HASH`, `PII_LAST_4`, `dp_creditcard` | `GOVERNANCE.md` sections 1-3 | - |
+| RBAC denial | as federal02 in Hue: `SELECT * FROM mysql.fed_demo.<a table outside the policy>` | Access Denied | - |
+
+## UC7: BI on Cloudera Data Visualization
+
+| Show | How | Expected | Fallback |
+|---|---|---|---|
+| Executive | CDV, workspace "RFD PoC", "RFD PoC - Executive" | Spend 2026 INR 239,298.9 crore; loads in about 1 s | `evidence/rfd2b/rfd_cdv_load_times_invoker_*.json` |
+| Customer tiering, Operations | the two dashboards | PLATINUM 108,985; UPI outage Maharashtra Aug-2025 | the same file |
+| Governance, manager vs analyst | "RFD PoC - Governance" and "RFD PoC - Governance (analyst)" side by side | 1,248,869 vs 15,825 customers; clear vs hashed email and last-4 card; analyst amounts visible (NRI 1,406.5 lakh) | `evidence/rfd2b/rfd_cdv_governance_analyst_*.json` |
+
+## If something fails
+
+| Symptom | Likely cause | Action |
+|---|---|---|
+| Trino query hangs at start | VW auto-suspended | Start it in the CDW UI (about 2-4 min), rerun the warm-up |
+| `Access Denied` for the analyst on a lake table | a `rsingh-rfd-*` grant was removed | `ranger/apply_policies.py --apply`, wait 80 s |
+| CDV visual slow (> 10 s) | cold CDV cache | open it once before the demo (checklist 6) |
+| API HTTP 403 | the key is not a key this model accepts | a new Application key from Ravi in `.env` as `FED_API_KEY` |
+| Oracle query fails | EC2 / container down | show the evidence file; restart per `federation/rfd/README.md` |

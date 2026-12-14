@@ -1,0 +1,49 @@
+{
+ "service": "cm_hive",
+ "isEnabled": true,
+ "isAuditEnabled": true,
+ "name": "rsingh-rfd-mask-onboard-year",
+ "policyType": 1,
+ "description": "RFD PoC: the analyst sees only the year of customer_dim.onboard_date, in Trino, Impala and Hive. Replaces the shared PII_YEAR tag on this column (its Hive expression fails in Trino). One cm_hive policy: Trino's iceberg catalog applies cm_hive masks too, and a second (cm_trino) mask on the column fails with 'Multiple masks for the same column'. The expression is valid in all three engines.",
+ "resources": {
+  "database": {
+   "values": [
+    "rsingh_spend_anl_fed"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  },
+  "table": {
+   "values": [
+    "customer_dim"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  },
+  "column": {
+   "values": [
+    "onboard_date"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  }
+ },
+ "dataMaskPolicyItems": [
+  {
+   "users": [
+    "federal01",
+    "federal02"
+   ],
+   "accesses": [
+    {
+     "type": "select",
+     "isAllowed": true
+    }
+   ],
+   "dataMaskInfo": {
+    "dataMaskType": "CUSTOM",
+    "valueExpr": "CAST(concat(CAST(year({col}) AS varchar(4)), '-01-01') AS date)"
+   }
+  }
+ ]
+}

@@ -18,7 +18,7 @@ Which controls protect the RFD PoC data, where each comes from, and why. Session
   Tag masks still reach Trino's `iceberg` catalog: `cm_tag` is the tag service of both.
 - `cm_trino` holds only its 13 default policies (`trino` user and the Ranger admins group).
 
-## 1. Tags on the lake tables (five reused, one new)
+## 1. Tags on the lake tables (four reused; two taken off on 2026-12-14)
 
 | Column | Reused tag | Existing policy that now applies | Effect for the analyst (federal01, federal02) |
 |---|---|---|---|
@@ -26,8 +26,8 @@ Which controls protect the RFD PoC data, where each comes from, and why. Session
 | `customer_dim.full_name` | `PII_HASH` | PII_HASH | hashed |
 | `customer_dim.credit_card` | `dp_creditcard` (status accepted) | dp_creditcard | first 4 digits shown |
 | `customer_dim.mobile` | `PII_LAST_4` | PII_LAST_4 | last 4 digits shown |
-| `customer_dim.onboard_date` | `PII_YEAR` | PII_YEAR | year only in Impala/Hive; **full date in Trino** (finding below) |
-| `txn_fact.amount_inr` | **`RFD_FINANCIAL` (new)** | **rsingh-rfd-mask-financial (new)** | NULL (Hive/Impala and Trino) |
+| `customer_dim.onboard_date` | ~~`PII_YEAR`~~ removed 2026-12-14 | **PoC policy `rsingh-rfd-mask-onboard-year` (cm_hive)** | year only in Trino, Impala and Hive (section 6) |
+| `txn_fact.amount_inr` | ~~`RFD_FINANCIAL`~~ removed 2026-12-14 | (policy deleted) | clear (section 6) |
 
 Applied by `federation/rfd/governance/apply_tags.py tag` (Atlas REST, workload user). Ranger tagsync
 carried the five reused tags into the `cm_hive` tag store (resource ids 595-599) within a minute, and
@@ -49,27 +49,17 @@ resource path (database/table/column), not by format, so the PoC registers its o
   Rerun 2026-12-13: all five tables in Atlas, 0 entities to create.
 - `apply_tags.py register` calls the same code. Undo of the tags: `apply_tags.py untag`.
 
-**The one new tag: `RFD_FINANCIAL` on `txn_fact.amount_inr`** (added on Ravi's request, 2026-12-13).
-Nothing reusable existed: the only financial classification, `MCC_SENSITIVE_FINANCIAL`, belongs to
-another project, and its policy masks in Hive/Impala only, so it would hide amounts in Impala but not
-in Trino.
-- `apply_tags.py newtag` creates the Atlas classification and the cm_tag policy
-  `rsingh-rfd-mask-financial` (`governance/tag_policy_financial.json`). It follows the pattern of
-  the existing tag policies: `federal01`, `federal02` and `federal07` get `MASK_NULL` in both
-  Hive/Impala and Trino; `rsingh` gets `MASK_NONE`.
-- Effect: the analyst sees NULL amounts, so spend sums on the dashboards are empty for the analyst.
-  Counts, channels and failure rates stay visible.
-  - A softer mask (amounts rounded to the nearest 1,000) is a one-line change to a CUSTOM mask, if
-    the analyst should still see totals.
-- The tag is on the base table only. The Executive pre-aggregate `agg_zone_category_monthly` is a
-  separate table and is not tagged.
-
-  The analyst reads its amounts in clear; untag-free options are a `cm_hive` column mask on it or
-  dropping it from the analyst's grants.
+**`RFD_FINANCIAL` (2026-12-13 to 2026-12-14, removed).** A new tag on `txn_fact.amount_inr`, with
+the cm_tag policy `rsingh-rfd-mask-financial` (`governance/tag_policy_financial.json`): `MASK_NULL`
+for the analysts in Hive/Impala and Trino. It made the analyst's D3 useless (spend all NULL, every
+customer in one tier) and the analyst's dashboard empty, so on Ravi's decision the tag, the policy
+and the classification were removed on 2026-12-14 at 06:10 UTC (`apply_tags.py remove`). Rollback:
+`evidence/rfd2b/tags_removed_rollback_20261214T061010Z.json`; `apply_tags.py newtag` and `tag`
+recreate it.
 
 ## 2. New: rsingh-rfd-* Ranger policies (source systems and the analyst's access)
 
-Oracle and MySQL tables are not in Atlas, so no tag can reach them. Eleven policies in
+Oracle and MySQL tables are not in Atlas, so no tag can reach them. Twelve policies in
 `federation/rfd/ranger/*.json` (each file names its service), applied by
 `federation/rfd/ranger/apply_policies.py`:
 - dry run by default; `--apply` creates or updates;
@@ -93,6 +83,7 @@ logged in for the first time.
 | 9 | rsingh-rfd-analyst-select-lake | cm_hive | access | rsingh_spend_anl_fed . * . * | select (Impala/Hive) |
 | 10 | rsingh-rfd-analyst-use-lake-schema | cm_trino | access | iceberg . rsingh_spend_anl_fed | use, show |
 | 11 | rsingh-rfd-analyst-select-lake-tables | cm_trino | access | iceberg . rsingh_spend_anl_fed . * . * | select, show |
+| 12 | rsingh-rfd-mask-onboard-year | **cm_hive** | mask | rsingh_spend_anl_fed . customer_dim . onboard_date | CUSTOM `CAST(concat(CAST(year({col}) AS varchar(4)), '-01-01') AS date)` (section 6) |
 
 Why 7-11: a CDP user with a workload password still cannot run a Trino query here. In turn, Trino
 refused `federal02` with "cannot become user", "Cannot execute query", "Cannot access catalog
@@ -149,7 +140,7 @@ the access grants stay on throughout, so the lake masking is the same in both ru
 |---|---|---|---|---|---|
 | before, 2026-12-14 04:22 | manager (`rsingh`) | clear on Trino and Impala | clear (353.27, 173.82, ...) | clear, 6 of 6 customers | 6 countries (IN 1,915,132; US 25,579; ...) |
 | after, 2026-12-14 04:24 | manager (`rsingh`) | unchanged | unchanged | unchanged | unchanged |
-| before, 2026-12-14 04:22 | analyst (`federal02`) | name, email hashed; mobile `+xx-xxxxxx4416`; card `4012xxxxxxxxxxxx`; onboard year only on Impala, **full date on Trino** | NULL on Trino and Impala | clear, 6 of 6 customers | 6 countries |
+| before, 2026-12-14 04:22 | analyst (`federal02`) | name, email hashed; mobile `+xx-xxxxxx4416`; card `4012xxxxxxxxxxxx`; onboard year only on Impala, **full date on Trino** (stale; see Findings) | NULL on Trino and Impala | clear, 6 of 6 customers | 6 countries |
 | after, 2026-12-14 04:24 | analyst (`federal02`) | unchanged | unchanged | **customer 51 only (US); email SHA-256 hash; card `XXXXXXXXXXXX8427`** | **US 25,579 only** |
 
 Between the runs, only the analyst's two Oracle results changed. The manager's results are identical,
@@ -160,10 +151,27 @@ the UTC time is the `at` field inside). The 2026-12-13 manager-only runs are kep
 
 ### Findings
 
-- **`PII_YEAR` does not mask in Trino.** Its Trino item is `trino:CUSTOM` with
-  `TRUNC({col}, 'YYYY')`, a Hive expression. Trino returned the full date (2017-12-24), while Impala
-  returned 2017-01-01. A Trino expression such as `date_trunc('year', {col})` would fix it. That is
-  a change to a shared policy, so it was not made: Ravi's decision.
+- **`PII_YEAR` fails in Trino (corrected 2026-12-14).** The policy (id 186) was created by `rsingh`
+  on 2026-09-30 ("PII_YEAR IndianBank"). Results:
+  - **Trino:** the analyst's queries that read `onboard_date` through the `iceberg` catalog fail
+    with "Invalid column mask ... Function 'trunc' not registered". The 04:22 "full date" reading
+    above was taken before Trino had synced the policy.
+  - **Impala:** the analyst gets the year only (2017-01-01).
+  - **Manager:** the full date on both engines.
+
+  **Cause:** for the `iceberg` catalog, Trino applies the policy's `hive:select` item,
+  `TRUNC({col}, 'YYYY')`, which is Hive syntax. Measured: with only the Trino item changed to
+  `date_trunc('year', {col})` (05:26 UTC), the error was the same.
+  - The change was rolled back at 05:29 from
+    `evidence/rfd2b/pii_year_rollback_20261214T052615Z.json`
+    (`governance/pii_year_trino.py apply | rollback`).
+  - Tests: `evidence/rfd2b/pii_year_test_*.json`.
+
+  **A fix that works on all three engines:** `CAST(concat(CAST(year({col}) AS varchar(4)), '-01-01') AS date)`.
+  - Read-only, as the manager, it gave 2017-01-01 on Trino, Impala and Hive
+    (`evidence/rfd2b/pii_year_candidate_*.json`).
+  - Using it means changing the Hive item too, which other projects use. Ravi decided not to change
+    the shared policy; the PoC's column uses its own policy instead (section 6).
 - **Hashes differ by engine:** Trino's `MASK_HASH` gives a 16-byte base64 value, and Impala's a
   64-hex SHA-256. Both hide the value, but they cannot be joined across engines.
 - **Oracle `full_name` is clear for the analyst.** The RFD asks for email and card masks only. Lake
@@ -181,9 +189,39 @@ Through CDV, 2026-12-14:
 | Visual | Manager (`rsingh-rfd-poc-trino`) | Analyst (`rsingh-rfd-poc-trino-analyst`) |
 |---|---|---|
 | Customers with spend on 31-Dec-2026 | 1,248,869 | 15,825 (US only) |
-| Spend by residence | RESIDENT, NRI with amounts | NRI, amount empty (NULL) |
-| Top 20 Kerala customers | clear email and card | hashed email, card `XXXXXXXXXXXX0441`, all US |
+| Spend by residence | RESIDENT, NRI with amounts | NRI only, 1,406.5 lakh (amounts visible since 2026-12-14 06:10) |
+| Top 20 Kerala customers | clear email and card | hashed email, card `XXXXXXXXXXXX8788`, all US, spend shown |
 
 The CDV import's compatibility check fails on the analyst connection (HTTP 500), so the file is
 imported through the manager connection and the dataset is then moved to the analyst one (`repoint`
-in the script). Evidence: `evidence/rfd2b/rfd_cdv_governance_analyst_*.json`.
+in the script). A re-import added a second dataset and dashboard of the same name; `repoint` now
+moves every dataset of that name, and the older duplicate (dashboard 464, dataset 82) was deleted.
+Evidence: `evidence/rfd2b/rfd_cdv_governance_analyst_20261214_114844.json`.
+
+## 6. onboard_date and amounts after the 2026-12-14 changes (Ravi's decisions)
+
+**onboard_date.**
+- The `PII_YEAR` tag is off this column only. The shared `PII_YEAR` policy is unchanged.
+- Its replacement is one PoC policy, `rsingh-rfd-mask-onboard-year`, with an expression that is
+  valid in all three engines (`ranger/12_mask_onboard_year.json`).
+- It is a **cm_hive** policy, not cm_trino. Measured at 06:12-06:14 UTC:
+  - a cm_trino mask alone masked Trino, but left Impala showing the full date;
+  - a cm_trino mask plus a cm_hive mask failed in Trino with "Multiple masks for the same column
+    found". Trino's `iceberg` catalog applies cm_hive masks as well.
+- Result at 06:16 UTC (`evidence/rfd2b/onboard_year_test_20261214T061629Z.json`):
+  - analyst: year only on Trino and Impala (2017-01-01);
+  - manager: the full date on Trino, Impala and Hive (2017-12-24).
+
+**Amounts (RFD_FINANCIAL removed).** D3 as each profile at 06:17 UTC
+(`evidence/rfd2b/d3_by_user_20261214T061709Z.json`):
+
+| Profile | Engine | Rows | Customers | Spend 90 d (INR) |
+|---|---|---:|---:|---:|
+| manager | Trino (federated) | 316 | 1,591,359 | 139,966,112,066 |
+| analyst | Trino (federated) | 51 | 21,810 (US only, NRI) | 5,016,719,993 |
+| analyst | Impala (lake copy of the customer master) | 316 | 1,591,359 | 139,966,112,066 |
+
+**Gap shown by the last row:** the Oracle row filter does not reach the lake copy, `customer_dim`.
+Through Impala (or Trino on `customer_dim`), the analyst sees every customer. The RFD's row filter
+is on the source system (Oracle) and holds there. A matching cm_hive row filter on `customer_dim`
+would close the gap; it is not in the agreed scope.

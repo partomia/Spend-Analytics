@@ -76,7 +76,12 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--status", action="store_true")
     ap.add_argument("--rebuild", action="store_true")
+    ap.add_argument("--replicas", type=int, default=SIZE["replicas"])
+    ap.add_argument("--rg", type=int, default=SIZE["resource_group_id"], help="resource group id (3 Second, 1 default)")
+    ap.add_argument("--stop", action="store_true", help="stop every live deployment of the model (one at a time rule)")
+    ap.add_argument("--wait", type=int, default=900, help="seconds to wait for 'deployed'")
     a = ap.parse_args()
+    SIZE.update(replicas=a.replicas, resource_group_id=a.rg)
     wb = Workbench(os.environ["SPEND_CAI_HOST"], os.environ["SPEND_CAI_API_KEY"])
     if a.status:
         p = find_project(wb, PROJECT)
@@ -93,6 +98,13 @@ def main() -> int:
     pid = p["id"]
     m = model(wb, pid)
     bl = builds(wb, pid, m["id"])
+    if a.stop:
+        for b0 in bl:
+            for d in deployments(wb, pid, m["id"], b0["id"]):
+                if d.get("status", "").lower() in ("deployed", "deploying", "pending"):
+                    wb("POST", f"/projects/{pid}/models/{m['id']}/builds/{b0['id']}/deployments/{d['id']}:stop")
+                    print(f"deployment {d['id']}: stop requested (was {d['status']}, {d.get('replicas')} replicas, rg {d.get('resource_group_id')})")
+        return 0
     if not bl or a.rebuild:
         b = wb("POST", f"/projects/{pid}/models/{m['id']}/builds", body={
             "project_id": pid, "model_id": m["id"], "file_path": "federation/rfd/api/predict.py",
@@ -117,11 +129,12 @@ def main() -> int:
         d = wb("POST", f"/projects/{pid}/models/{m['id']}/builds/{b['id']}/deployments",
                body={"project_id": pid, "model_id": m["id"], "build_id": b["id"], "cpu": SIZE["cpu"],
                      "memory": SIZE["memory"], "replicas": SIZE["replicas"],
-                     "resource_group_id": SIZE["resource_group_id"], "environment": json.dumps(env)})
+                     "resource_group_id": SIZE["resource_group_id"], "environment": env})
         print(f"deployment {d['id']}: requested {SIZE}")
     t0 = time.time()
-    while time.time() - t0 < 900:
+    while time.time() - t0 < a.wait:
         ds = deployments(wb, pid, m["id"], b["id"])
+        ds = sorted(ds, key=lambda d: d.get("created_at", ""), reverse=True)
         st = ds[0].get("status", "") if ds else "?"
         if st.lower() in ("deployed", "failed", "stopped"):
             break
@@ -130,7 +143,7 @@ def main() -> int:
     print(f"deployment: {st} after {int(time.time() - t0)} s")
     host = wb.base.split("://", 1)[1].split("/", 1)[0]
     out = {"url": f"https://modelservice.{host}/model", "project_id": pid, "model_id": m["id"], "build_id": b["id"],
-           "deployment_status": st, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+           "deployment_status": st, "replicas": SIZE["replicas"], "resource_group_id": SIZE["resource_group_id"], "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     (ROOT / "federation/rfd/logs/d7_endpoint.json").write_text(json.dumps(out, indent=1))
     return 0 if st.lower() == "deployed" else 1
 

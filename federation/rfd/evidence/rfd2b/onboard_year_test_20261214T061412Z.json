@@ -1,0 +1,94 @@
+{
+ "at": "2026-12-14T06:13:57Z",
+ "query": "SELECT customer_id, onboard_date FROM rsingh_spend_anl_fed.customer_dim WHERE customer_id IN (1, 2, 51) ORDER BY customer_id",
+ "results": {
+  "analyst_trino": {
+   "seconds": 0.7,
+   "error": "TrinoUserError: TrinoUserError(type=USER_ERROR, name=INVALID_COLUMN_MASK, message=\"Multiple masks for the same column found\", query_id=20261214_061358_00041_kbbbh)"
+  },
+  "analyst_impala": {
+   "seconds": 3.9,
+   "cols": [
+    "customer_id",
+    "onboard_date"
+   ],
+   "rows": [
+    [
+     "1",
+     "2017-01-01"
+    ],
+    [
+     "2",
+     "2023-01-01"
+    ],
+    [
+     "51",
+     "2017-01-01"
+    ]
+   ]
+  },
+  "manager_trino": {
+   "seconds": 0.5,
+   "cols": [
+    "customer_id",
+    "onboard_date"
+   ],
+   "rows": [
+    [
+     "1",
+     "2017-12-24"
+    ],
+    [
+     "2",
+     "2023-09-03"
+    ],
+    [
+     "51",
+     "2017-02-09"
+    ]
+   ]
+  },
+  "manager_impala": {
+   "seconds": 1.9,
+   "cols": [
+    "customer_id",
+    "onboard_date"
+   ],
+   "rows": [
+    [
+     "1",
+     "2017-12-24"
+    ],
+    [
+     "2",
+     "2023-09-03"
+    ],
+    [
+     "51",
+     "2017-02-09"
+    ]
+   ]
+  },
+  "manager_hive": {
+   "seconds": 4.1,
+   "cols": [
+    "customer_id",
+    "onboard_date"
+   ],
+   "rows": [
+    [
+     "1",
+     "2017-12-24"
+    ],
+    [
+     "2",
+     "2023-09-03"
+    ],
+    [
+     "51",
+     "2017-02-09"
+    ]
+   ]
+  }
+ }
+}

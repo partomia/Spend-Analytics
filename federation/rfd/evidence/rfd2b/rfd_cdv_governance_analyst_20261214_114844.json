@@ -1,0 +1,38 @@
+[
+ {
+  "dashboard": "RFD PoC - Governance (analyst)",
+  "visual": "Customers with spend on 31-Dec-2026 (row filter: analyst sees US only)",
+  "seconds": 1.9,
+  "ok": true,
+  "rows": 1,
+  "first": [
+   15825
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Governance (analyst)",
+  "visual": "Spend on 31-Dec-2026 by residence (INR lakh)",
+  "seconds": 1.9,
+  "ok": true,
+  "rows": 1,
+  "first": [
+   "NRI",
+   1406.5
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Governance (analyst)",
+  "visual": "Top 20 customers, Kerala, 31-Dec-2026: masked vs clear PII",
+  "seconds": 1.6,
+  "ok": true,
+  "rows": 20,
+  "first": [
+   1217303,
+   "Farhan Sharma",
+   "30E75FD295013F39FF7456F17D75ABA7B2A1A0C887B83C27120E59F8DDF2B6E8",
+   "XXXXXXXXXXXX8788",
+   "US",
+   1577.7
+  ]
+ }
+]

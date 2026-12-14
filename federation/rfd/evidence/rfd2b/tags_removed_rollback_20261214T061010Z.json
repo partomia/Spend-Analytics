@@ -1,0 +1,122 @@
+{
+ "at": "2026-12-14T06:10:10Z",
+ "column_tags": [
+  {
+   "table": "customer_dim",
+   "column": "onboard_date",
+   "classification": "PII_YEAR",
+   "guid": "91065195-cc92-4733-a230-3ed770217ac6"
+  },
+  {
+   "table": "txn_fact",
+   "column": "amount_inr",
+   "classification": "RFD_FINANCIAL",
+   "guid": "d06b5525-58cf-461f-a776-6a816e7c5720"
+  }
+ ],
+ "cm_tag_policy": {
+  "id": 218,
+  "guid": "503a1f97-50da-4b16-94f5-432a659ee5e5",
+  "isEnabled": true,
+  "version": 2,
+  "service": "cm_tag",
+  "name": "rsingh-rfd-mask-financial",
+  "policyType": 1,
+  "policyPriority": 0,
+  "description": "RFD PoC: amounts tagged RFD_FINANCIAL are NULL for the test analysts; clear for rsingh. Hive/Impala and Trino.",
+  "isAuditEnabled": true,
+  "resources": {
+   "tag": {
+    "values": [
+     "RFD_FINANCIAL"
+    ],
+    "isExcludes": false,
+    "isRecursive": false
+   }
+  },
+  "dataMaskPolicyItems": [
+   {
+    "accesses": [
+     {
+      "type": "hive:select",
+      "isAllowed": true
+     }
+    ],
+    "users": [
+     "federal01",
+     "federal02",
+     "federal07"
+    ],
+    "delegateAdmin": false,
+    "dataMaskInfo": {
+     "dataMaskType": "hive:MASK_NULL"
+    }
+   },
+   {
+    "accesses": [
+     {
+      "type": "trino:select",
+      "isAllowed": true
+     }
+    ],
+    "users": [
+     "federal01",
+     "federal02",
+     "federal07"
+    ],
+    "delegateAdmin": false,
+    "dataMaskInfo": {
+     "dataMaskType": "trino:MASK_NULL"
+    }
+   },
+   {
+    "accesses": [
+     {
+      "type": "hive:select",
+      "isAllowed": true
+     }
+    ],
+    "users": [
+     "rsingh"
+    ],
+    "delegateAdmin": false,
+    "dataMaskInfo": {
+     "dataMaskType": "hive:MASK_NONE"
+    }
+   },
+   {
+    "accesses": [
+     {
+      "type": "trino:select",
+      "isAllowed": true
+     }
+    ],
+    "users": [
+     "rsingh"
+    ],
+    "delegateAdmin": false,
+    "dataMaskInfo": {
+     "dataMaskType": "trino:MASK_NONE"
+    }
+   }
+  ],
+  "serviceType": "tag",
+  "isDenyAllElse": false
+ },
+ "classification_def": {
+  "category": "CLASSIFICATION",
+  "guid": "43e7fa9c-dc71-4733-8f0c-0a0acc6c34f5",
+  "createdBy": "rsingh",
+  "updatedBy": "rsingh",
+  "createTime": 1797135250598,
+  "updateTime": 1797135250598,
+  "version": 1,
+  "name": "RFD_FINANCIAL",
+  "description": "RFD PoC: financial amounts (masked for analysts)",
+  "typeVersion": "1.0",
+  "attributeDefs": [],
+  "superTypes": [],
+  "entityTypes": [],
+  "subTypes": []
+ }
+}

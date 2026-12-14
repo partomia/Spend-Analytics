@@ -1,0 +1,73 @@
+{
+ "at": "2026-12-14T05:27:43Z",
+ "query": "SELECT customer_id, onboard_date FROM rsingh_spend_anl_fed.customer_dim WHERE customer_id IN (1, 2, 51) ORDER BY customer_id",
+ "results": {
+  "analyst_trino": {
+   "seconds": 0.7,
+   "error": "TrinoUserError: TrinoUserError(type=USER_ERROR, name=FUNCTION_NOT_FOUND, message=\"line 1:39: Invalid column mask for 'iceberg.rsingh_spend_anl_fed.customer_dim.onboard_date': Function 'trunc' not registered\", query_id=20261214_052744_00099_ghubv)"
+  },
+  "analyst_impala": {
+   "seconds": 3.4,
+   "cols": [
+    "customer_id",
+    "onboard_date"
+   ],
+   "rows": [
+    [
+     "1",
+     "2017-01-01"
+    ],
+    [
+     "2",
+     "2023-01-01"
+    ],
+    [
+     "51",
+     "2017-01-01"
+    ]
+   ]
+  },
+  "manager_trino": {
+   "seconds": 0.6,
+   "cols": [
+    "customer_id",
+    "onboard_date"
+   ],
+   "rows": [
+    [
+     "1",
+     "2017-12-24"
+    ],
+    [
+     "2",
+     "2023-09-03"
+    ],
+    [
+     "51",
+     "2017-02-09"
+    ]
+   ]
+  },
+  "manager_impala": {
+   "seconds": 2.5,
+   "cols": [
+    "customer_id",
+    "onboard_date"
+   ],
+   "rows": [
+    [
+     "1",
+     "2017-12-24"
+    ],
+    [
+     "2",
+     "2023-09-03"
+    ],
+    [
+     "51",
+     "2017-02-09"
+    ]
+   ]
+  }
+ }
+}

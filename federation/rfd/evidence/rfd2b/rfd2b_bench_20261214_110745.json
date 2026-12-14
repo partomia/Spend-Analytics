@@ -1,0 +1,148 @@
+{
+ "started": "2026-12-14T05:35:09.055561Z",
+ "sizes_before": {
+  "hive": {
+   "status": "Running",
+   "node_count": 2,
+   "min_groups": 1,
+   "max_groups": 10,
+   "executors_ready": 2,
+   "executors_total": 2
+  },
+  "impala": {
+   "status": "Running",
+   "node_count": 10,
+   "min_groups": 5,
+   "max_groups": 10,
+   "executors_ready": 10,
+   "executors_total": 10
+  },
+  "trino": {
+   "status": "Running",
+   "node_count": null,
+   "min_groups": 0,
+   "max_groups": 0,
+   "executors_ready": null,
+   "executors_total": null,
+   "workers_active": 2
+  }
+ },
+ "cycles": {
+  "trino": {
+   "suspend_s": 45,
+   "start_s": 77,
+   "first_query_s": 3
+  }
+ },
+ "runs": {
+  "trino:d3": [
+   {
+    "query_id": "20261214_053731_00001_kbbbh",
+    "wall_s": 14.628980159759521,
+    "engine_elapsed_s": 14.02,
+    "scanned_bytes": 1883357698.0,
+    "cpu_s": 132.6,
+    "peak_mem_bytes": 606716198.0,
+    "input_rows": 2095923355,
+    "run": 1,
+    "cold": true,
+    "row_count": 316,
+    "at": "2026-12-14T05:37:45.757592Z"
+   },
+   {
+    "query_id": "20261214_053746_00002_kbbbh",
+    "wall_s": 7.59221076965332,
+    "engine_elapsed_s": 7.04,
+    "scanned_bytes": 1883357698.0,
+    "cpu_s": 94.2,
+    "peak_mem_bytes": 570837159.0,
+    "input_rows": 2095923355,
+    "run": 2,
+    "cold": false,
+    "row_count": 316,
+    "at": "2026-12-14T05:37:54.004442Z"
+   },
+   {
+    "query_id": "20261214_053754_00003_kbbbh",
+    "wall_s": 7.770416975021362,
+    "engine_elapsed_s": 7.22,
+    "scanned_bytes": 1883357698.0,
+    "cpu_s": 82.8,
+    "peak_mem_bytes": 567421942.0,
+    "input_rows": 2095923355,
+    "run": 3,
+    "cold": false,
+    "row_count": 316,
+    "at": "2026-12-14T05:38:02.343726Z"
+   }
+  ],
+  "trino:d4": [
+   {
+    "query_id": "20261214_053802_00004_kbbbh",
+    "wall_s": 89.06726622581482,
+    "engine_elapsed_s": 87.6,
+    "scanned_bytes": 14992094269.0,
+    "cpu_s": 2424.6,
+    "peak_mem_bytes": 5343824834.0,
+    "input_rows": 1408283990,
+    "run": 1,
+    "cold": true,
+    "row_count": 8640,
+    "at": "2026-12-14T05:39:32.332662Z"
+   },
+   {
+    "query_id": "20261214_053933_00005_kbbbh",
+    "wall_s": 83.84366297721863,
+    "engine_elapsed_s": 82.2,
+    "scanned_bytes": 14992094269.0,
+    "cpu_s": 2389.2,
+    "peak_mem_bytes": 5158316722.0,
+    "input_rows": 1408283990,
+    "run": 2,
+    "cold": false,
+    "row_count": 8640,
+    "at": "2026-12-14T05:40:57.037381Z"
+   },
+   {
+    "query_id": "20261214_054057_00006_kbbbh",
+    "wall_s": 84.57514309883118,
+    "engine_elapsed_s": 83.39999999999999,
+    "scanned_bytes": 14992094269.0,
+    "cpu_s": 2364.6,
+    "peak_mem_bytes": 5296366186.0,
+    "input_rows": 1408283990,
+    "run": 3,
+    "cold": false,
+    "row_count": 8640,
+    "at": "2026-12-14T05:42:22.679506Z"
+   }
+  ]
+ },
+ "sizes_after": {
+  "hive": {
+   "status": "Running",
+   "node_count": 2,
+   "min_groups": 1,
+   "max_groups": 10,
+   "executors_ready": 2,
+   "executors_total": 2
+  },
+  "impala": {
+   "status": "Running",
+   "node_count": 10,
+   "min_groups": 5,
+   "max_groups": 10,
+   "executors_ready": 10,
+   "executors_total": 10
+  },
+  "trino": {
+   "status": "Running",
+   "node_count": null,
+   "min_groups": 0,
+   "max_groups": 0,
+   "executors_ready": null,
+   "executors_total": null,
+   "workers_active": 2
+  }
+ }
+}

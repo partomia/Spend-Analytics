@@ -1,0 +1,67 @@
+{
+ "at": "2026-12-14T05:48:14Z",
+ "roles": {
+  "rsingh": "manager (and PoC service user)",
+  "federal02": "analyst"
+ },
+ "trino_by_user_source": [
+  {
+   "query_user": "federal02",
+   "source": "trino-python-client",
+   "queries": 34,
+   "wall_s": 30.9,
+   "cpu_s": 109.0,
+   "peak_mem_gb": 0.404,
+   "read_gb": 5.36,
+   "first_at": "2026-12-14 04:08:15.322000 UTC",
+   "last_at": "2026-12-14 05:31:09.281000 UTC"
+  },
+  {
+   "query_user": "rsingh",
+   "source": "rsingh-fed-api",
+   "queries": 4,
+   "wall_s": 11.3,
+   "cpu_s": 157.2,
+   "peak_mem_gb": 0.577,
+   "read_gb": 3.64,
+   "first_at": "2026-12-14 05:19:27.952000 UTC",
+   "last_at": "2026-12-14 05:19:35.240000 UTC"
+  },
+  {
+   "query_user": "rsingh",
+   "source": "trino-python-client",
+   "queries": 95,
+   "wall_s": 626.0,
+   "cpu_s": 8804.4,
+   "peak_mem_gb": 5.344,
+   "read_gb": 78.41,
+   "first_at": "2026-12-13 04:35:03.912000 UTC",
+   "last_at": "2026-12-14 05:47:25.262000 UTC"
+  }
+ ],
+ "impala_by_user": [
+  {
+   "db_user": "federal02",
+   "queries": 8,
+   "wall_s": 22.9,
+   "peak_mem_gb": 0.856,
+   "read_gb": 2.73,
+   "first_at": "2026-12-14 04:15:23.633833000",
+   "last_at": "2026-12-14 05:31:11.206748000"
+  },
+  {
+   "db_user": "rsingh",
+   "queries": 95,
+   "wall_s": 1518.5,
+   "peak_mem_gb": 1.654,
+   "read_gb": 186.85,
+   "first_at": "2026-12-11 22:58:30.686329000",
+   "last_at": "2026-12-14 05:31:34.424697000"
+  }
+ ],
+ "notes": [
+  "Impala: sys.impala_query_log has no CPU column; CPU is n/a there",
+  "Impala rows are restricted to queries naming rsingh_spend_anl_fed",
+  "Trino rows cover what capture_query_log.py has captured (the coordinator keeps ~100 queries)"
+ ]
+}

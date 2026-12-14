@@ -1,0 +1,82 @@
+{
+ "at": "2026-12-14T05:31:31Z",
+ "candidate_expr": "CAST(concat(CAST(year({col}) AS varchar(4)), '-01-01') AS date)",
+ "query": "SELECT customer_id, onboard_date, CAST(concat(CAST(year(onboard_date) AS varchar(4)), '-01-01') AS date) AS masked FROM rsingh_spend_anl_fed.customer_dim WHERE customer_id IN (1, 2, 51) ORDER BY customer_id",
+ "results": {
+  "trino": {
+   "seconds": 0.8,
+   "cols": [
+    "customer_id",
+    "onboard_date",
+    "masked"
+   ],
+   "rows": [
+    [
+     "1",
+     "2017-12-24",
+     "2017-01-01"
+    ],
+    [
+     "2",
+     "2023-09-03",
+     "2023-01-01"
+    ],
+    [
+     "51",
+     "2017-02-09",
+     "2017-01-01"
+    ]
+   ]
+  },
+  "impala": {
+   "seconds": 4.0,
+   "cols": [
+    "customer_id",
+    "onboard_date",
+    "masked"
+   ],
+   "rows": [
+    [
+     "1",
+     "2017-12-24",
+     "2017-01-01"
+    ],
+    [
+     "2",
+     "2023-09-03",
+     "2023-01-01"
+    ],
+    [
+     "51",
+     "2017-02-09",
+     "2017-01-01"
+    ]
+   ]
+  },
+  "hive": {
+   "seconds": 5.9,
+   "cols": [
+    "customer_id",
+    "onboard_date",
+    "masked"
+   ],
+   "rows": [
+    [
+     "1",
+     "2017-12-24",
+     "2017-01-01"
+    ],
+    [
+     "2",
+     "2023-09-03",
+     "2023-01-01"
+    ],
+    [
+     "51",
+     "2017-02-09",
+     "2017-01-01"
+    ]
+   ]
+  }
+ }
+}
