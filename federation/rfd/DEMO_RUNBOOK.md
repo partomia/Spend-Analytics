@@ -12,7 +12,7 @@ Commands run from the repo root with `.venv`; credentials come from `.env` (neve
 
 ## Warehouses for the demo
 
-Trino runs on **federal-trino** (10 workers, created 2026-12-14; `federal-trino-1` is out of service after the
+Trino runs on **federal-trino** (10 workers, created 2026-12-14; `federal-trino-1` was deleted after the
 caching-session incident, see `TUNING.md`). Impala: federal-impala-1 (10 executors). Hive: federal-hive-1.
 Saved queries: Hue folder **RFD PoC** in each warehouse's Hue (import files and steps: `docs/hue/IMPORT_STEPS.md`).
 

@@ -14,7 +14,7 @@ below (`spend_event_1b`) are kept as earlier evidence. All data is synthetic (an
   [`SIZING.md`](SIZING.md).
 - Measurements: 2026-12-12 to 2026-12-14. Clean-up after the PoC: the last section (not executed).
 - **Trino warehouse (2026-12-14):** federal-trino-1 went to Error after this session's cache-off attempt (root
-  cause in `TUNING.md`); it is out of service and left as is. **federal-trino** (10 workers, created by Ravi) is the
+  cause in `TUNING.md`); Ravi deleted it on 2026-12-14 (gone from `list-vws` at 17:50 UTC). **federal-trino** (10 workers, created by Ravi) is the
   Trino warehouse for testing and the demo; `.env`, the CDV connections and the scripts point at it. The before/after CSV and XLSX are in `docs/reports/`.
 
 ## RFD PoC status, agreed scope (2026-12-14)
