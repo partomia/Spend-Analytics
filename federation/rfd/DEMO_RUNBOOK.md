@@ -20,7 +20,7 @@ Saved queries: Hue folder **RFD PoC** in each warehouse's Hue (import files and 
 
 | # | Check | Command / place | Expected |
 |---|---|---|---|
-| 1 | Warehouse states and sizes | `.venv/bin/python federation/rfd/run_rfd2b.py sizes` | Trino Running, 2 workers active (the benchmark size); Impala Running, 10 executors; Hive Running, 1-10 groups |
+| 1 | Warehouse states and sizes | `.venv/bin/python federation/rfd/run_rfd2b.py sizes` | Trino: federal-trino Running, 10 workers active (production size; the 2-worker benchmark numbers come from federal-trino-1, report section 2); Impala Running, 10 executors; Hive Running, 1-10 groups |
 | 2 | Trino not auto-suspended mid-demo | CDW UI, federal-trino: auto-suspend 3,000 s | Start the warm-up within 50 min of the demo |
 | 3 | Durable query log, start | `.venv/bin/python federation/rfd/capture_query_log.py` | "captured N queries"; the table grows |
 | 4 | Logins | `.venv/bin/python federation/rfd/d3_by_user.py` | manager: 316 rows; analyst on Trino: 51 rows, 21,810 US customers, spend 5,016,719,993 (no 401 / permission errors) |
@@ -43,7 +43,7 @@ At the end: `capture_query_log.py` again, then `d6_per_user.py` (per-user consum
 
 | Show | How | Expected | Fallback |
 |---|---|---|---|
-| D3 on Trino | Hue: paste `federation/rfd/d3_federated.sql` | 316 rows; summed spend 139,966,112,066; about 8-9 s warm (median 8.9 s, cold 13.4 s) | `evidence/rfd2b/rfd2b_bench_20261213_050815.json` |
+| D3 on Trino | Hue (federal-trino): saved query D3 federated - AFTER (tuned SQL); D3 federated - BEFORE is the original `d3_federated.sql` | 316 rows; summed spend 139,966,112,066; AFTER on federal-trino (10 workers): cold 5.6 s, warm 4.2 s. The 2-worker times (8.9 s median, 2026-12-12) were measured on federal-trino-1 | `evidence/rfd2b/prodsize_trino_cell_20261214T173545Z.json` |
 | The Oracle hop in the plan | Hue: `EXPLAIN ANALYZE` + the D3 text | a `ScanProject` on `oracle.fed_demo.customer_profile` reading only the projected columns; Iceberg scan with the zone / status / category filters pushed down | `BENCHMARK.md` D3 section |
 | Same answer elsewhere | `evidence/rfd2b/rfd2b_checksums_20261213_060038.json` | Hive, Impala and Trino: 316 rows, same sums | - |
 
@@ -61,9 +61,9 @@ push filters down and read from replicas (`BENCHMARK.md`, "Source systems as a c
 
 | Show | How | Expected | Fallback |
 |---|---|---|---|
-| D4 on Trino | Hue: `federation/rfd/d4_heavy.sql` | 8,640 rows; about 80 s (median 80.0 s) | `evidence/rfd2b/rfd2b_bench_20261213_050815.json` |
+| D4 on Trino | Hue (federal-trino): saved query D4 heavy - AFTER (`federation/rfd/d4_heavy.sql`) | 8,640 rows; on federal-trino (10 workers): cold 20.5 s, warm 19.1 s. The 80.0 s median (2026-12-12) was federal-trino-1 at 2 workers | `evidence/rfd2b/prodsize_trino_cell_20261214T173545Z.json` |
 | D5 the benchmark table | `federation/rfd/BENCHMARK.md` | D3: 8.4x vs Hive, 1.8x vs Impala; D4: 2.4x, 2.9x; 10x only with the labelled MV (0.6 s) or without the Oracle hop | - |
-| Run-to-run repeat (2 workers) | `BENCHMARK.md` "Scaling" | D3 median 7.8 s, D4 84.6 s on 2026-12-14 (8.9 s / 80.0 s on 12-12). The 3-worker run was not achieved (the CLI resize was not applied); do not quote a scaling factor | `evidence/rfd2b/rfd2b_bench_20261214_110745.json` |
+| Run-to-run repeat and scaling | `BENCHMARK.md` "Scaling"; report section 9 | 2-worker repeat on federal-trino-1: D3 median 7.8 s, D4 84.6 s on 2026-12-14 (8.9 s / 80.0 s on 12-12). Measured scaling (tuned, warm): D4 81.6 s at 32 vCPU (federal-trino-1) -> 19.1 s at 160 vCPU (federal-trino), 4.3x for 5x compute; D3 6.5 -> 4.2 s (the Oracle read is one split). The 3-worker run was not done (the CLI resize was not applied) | `evidence/rfd2b/rfd2b_bench_20261214_110745.json` |
 | D6 per query | `BENCHMARK.md` columns CPU s, peak memory, data read | Trino D4: 2,369 CPU s, 3.94 GB peak, 15.0 GB read | - |
 | D6 per user | `.venv/bin/python federation/rfd/d6_per_user.py` | Trino: rsingh 95 queries, 8,804 CPU s; rsingh via the API 4; federal02 34 queries, 109 CPU s. Impala: rsingh 95, federal02 8 (no CPU column in Impala's log) | `evidence/rfd2b/d6_per_user_20261214T054814Z.json` |
 
