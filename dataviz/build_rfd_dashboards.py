@@ -12,6 +12,8 @@ range in its query: a month_start / txn_date filter, or the view's own rolling 9
   .venv/bin/python dataviz/build_rfd_dashboards.py              # write dataviz/rfd_dashboards.json, import, move
   .venv/bin/python dataviz/build_rfd_dashboards.py --no-import  # write the file only
   .venv/bin/python dataviz/build_rfd_dashboards.py --verify     # every visual through the CDV Data API, timed
+  .venv/bin/python dataviz/build_rfd_dashboards.py --analyst    # "RFD PoC - Governance (analyst)": connection
+                                                                # as FED_ANALYST_USER, dataset, import, verify
 
 Needs SPEND_CDV_URL / SPEND_CDV_API_KEY and the Trino settings in .env. Secrets are never printed.
 """
@@ -33,6 +35,7 @@ import build_dashboard as bd  # noqa: E402
 from run_uc2_uc3 import statements, trino  # noqa: E402
 
 OUT = ROOT / "dataviz" / "rfd_dashboards.json"
+ANALYST_OUT = ROOT / "dataviz" / "rfd_dashboards_analyst.json"
 LOGS = ROOT / "federation" / "rfd" / "logs"
 DB = "iceberg.rsingh_spend_anl_fed"
 bd.DB = DB
@@ -221,6 +224,77 @@ def verify(viz, only: str | None = None) -> list[dict]:
     return out
 
 
+ANALYST_CONNECTION = "rsingh-rfd-poc-trino-analyst"
+ANALYST_DS = {"rfd_360_an": ("RFD PoC - Customer spend 360 (analyst)", "v_customer_spend_360", {"customer_id"})}
+
+
+def analyst_dashboard() -> dict:
+    """The Governance dashboard again, on a dataset whose connection logs in as the analyst."""
+    gov = next(d for d in DASHBOARDS if d["key"] == "rfd-governance")
+    sheets = [(s, [{**v, "ds": "rfd_360_an"} for v in items]) for s, items in gov["sheets"]]
+    return {**gov, "key": "rfd-governance-analyst", "pk": 9004, "vpk": 9600, "ds": "rfd_360_an",
+            "title": "RFD PoC - Governance (analyst)",
+            "subtitle": f"The same visuals as RFD PoC - Governance, through the connection {ANALYST_CONNECTION}, "
+                        f"which logs in as the analyst ({os.environ.get('FED_ANALYST_USER', 'federal02')}): "
+                        "Ranger hashes email, shows the card's last 4, keeps US rows only and nulls amounts",
+            "sheets": sheets}
+
+
+def analyst_connection(viz) -> int:
+    """Create or update the CDV Trino connection that logs in as FED_ANALYST_USER (same settings as
+    rsingh-rfd-poc-trino). The password (FED_ANALYST_WORKLOAD_PASSWORD) is sent, never printed."""
+    params = {"HOST": os.environ["TRINO_HOST"], "PORT": str(os.environ["TRINO_PORT"]),
+              "USERNAME": os.environ["FED_ANALYST_USER"], "CONNECTIONNAME_EXTENDED": "cdw-trino", "SOCK": "ssl",
+              "AUTH": "ldap", "SSLCERT_NAME_MISMATCH": False, "SOCKET_TIMEOUT": 600, "CONCURRENCY": 20,
+              "CONCURRENCY_USER": 5, "QUERY_TIMEOUT": 300, "QUERY_LOADING_WARNING_SECONDS": 20,
+              "CACHE": {"ENABLED": 1, "RETENTION": 600}}
+    found = next((c for c in viz.get("/arc/adminapi/v1/connections") if c["name"] == ANALYST_CONNECTION), None)
+    body = {"name": ANALYST_CONNECTION, "type": "trino", "info": {"PARAMS": params},
+            "password": os.environ["FED_ANALYST_WORKLOAD_PASSWORD"]}
+    if found:
+        body["id"] = found["id"]
+        r = viz.s.post(f"{viz.url}/arc/adminapi/v1/connections/{found['id']}", data={"data": json.dumps([body])},
+                       timeout=60)
+        if r.status_code != 200:
+            raise SystemExit(f"connection {ANALYST_CONNECTION}: HTTP {r.status_code} {r.text[:200]}")
+        print(f"connection {ANALYST_CONNECTION}: updated ({found['id']})")
+        return found["id"]
+    conn_id = viz.post("/arc/adminapi/v1/connections", [body])[0]["id"]
+    print(f"connection {ANALYST_CONNECTION}: created ({conn_id})")
+    return conn_id
+
+
+def repoint(viz, conn_id: int) -> None:
+    """The import's compatibility check fails on the analyst connection, so the file is imported
+    through rsingh-rfd-poc-trino and the analyst dataset is then moved to the analyst connection."""
+    for name, _, _ in ANALYST_DS.values():
+        d = next(d for d in viz.get("/arc/adminapi/v1/datasets") if d["name"] == name)
+        full = viz.s.get(f"{viz.url}/arc/adminapi/v1/datasets/{d['id']}", params={"detail": "true"}, timeout=60).json()[0]
+        if full["dc_id"] == conn_id:
+            print(f"dataset {name}: already on {ANALYST_CONNECTION}")
+            continue
+        body = {k: full[k] for k in ("id", "name", "description", "type", "detail", "info", "settings")
+                if k in full} | {"dc_id": conn_id}
+        r = viz.s.post(f"{viz.url}/arc/adminapi/v1/datasets/{d['id']}", data={"data": json.dumps([body])}, timeout=60)
+        if r.status_code != 200:
+            raise SystemExit(f"repoint {name}: HTTP {r.status_code} {r.text[:300]}")
+        print(f"dataset {name}: moved to {ANALYST_CONNECTION} ({conn_id})")
+
+
+def with_analyst(fn):
+    """Run fn with the module globals pointed at the analyst dashboard, dataset and connection."""
+    saved_ds, saved_db, saved_conn, saved_pk0 = dict(DATASETS), list(DASHBOARDS), bd.CONNECTION, bd.DATASET_PK0
+    DATASETS.clear(); DATASETS.update(ANALYST_DS)
+    DASHBOARDS[:] = [analyst_dashboard()]
+    bd.DATASET_PK0 = 9110   # the import goes through the manager connection (see repoint)
+    try:
+        return fn()
+    finally:
+        DATASETS.clear(); DATASETS.update(saved_ds)
+        DASHBOARDS[:] = saved_db
+        bd.CONNECTION, bd.DATASET_PK0 = saved_conn, saved_pk0
+
+
 def workspace(viz) -> int:
     found = next((w for w in viz.get("/arc/adminapi/v1/workspaces") if w["name"] == bd.WORKSPACE), None)
     if found:
@@ -239,6 +313,8 @@ def main() -> int:
     p.add_argument("--verify", action="store_true")
     p.add_argument("--dashboard", help="with --verify: only dashboards whose title contains this")
     p.add_argument("--label", default="", help="with --verify: a label in the log file name (before, after)")
+    p.add_argument("--analyst", action="store_true",
+                   help="the Governance dashboard as the analyst: its own connection, dataset, import, verify")
     a = p.parse_args()
     if a.views:
         cur = trino("iceberg", "rsingh_spend_anl_fed").cursor()
@@ -248,6 +324,22 @@ def main() -> int:
             print(f"view {name}: ok")
         return 0
     viz = bd.DataViz()
+    if a.analyst:
+        conn_id, ws_id = analyst_connection(viz), workspace(viz)
+
+        def go():
+            types = {k: column_types(k) for k in DATASETS}
+            doc = build(conn_id, ws_id, viz.version(), types)
+            ANALYST_OUT.write_text(json.dumps(doc, indent=1) + "\n")
+            print(f"wrote {ANALYST_OUT.relative_to(ROOT)}: {len(doc['visuals'])} visuals")
+            viz.import_file(ANALYST_OUT)
+            repoint(viz, conn_id)
+            viz.move_to_workspace(ws_id)
+            res = verify(viz)
+            (LOGS / f"rfd_cdv_governance_analyst_{time.strftime('%Y%m%d_%H%M%S')}.json").write_text(
+                json.dumps(res, indent=1, default=str))
+            return 0 if all(r["ok"] for r in res) else 1
+        return with_analyst(go)
     if a.verify:
         res = verify(viz, a.dashboard)
         (LOGS / f"rfd_cdv_load_times_{a.label + '_' if a.label else ''}{time.strftime('%Y%m%d_%H%M%S')}.json").write_text(json.dumps(res, indent=1, default=str))

@@ -1,0 +1,14 @@
+{
+ "service": "cm_trino",
+ "isEnabled": true,
+ "isAuditEnabled": true,
+ "name": "rsingh-rfd-analyst-impersonate-self",
+ "policyType": 0,
+ "description": "RFD PoC: the analyst users may run Trino queries as themselves only (same grant federal11/federal12 have in the default all - trinouser policy, scoped to self)",
+ "resources": {
+  "trinouser": {"values": ["federal01", "federal02"], "isExcludes": false, "isRecursive": false}
+ },
+ "policyItems": [
+  {"users": ["federal01", "federal02"], "accesses": [{"type": "impersonate", "isAllowed": true}]}
+ ]
+}

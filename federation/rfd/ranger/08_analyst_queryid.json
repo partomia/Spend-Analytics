@@ -1,0 +1,14 @@
+{
+ "service": "cm_trino",
+ "isEnabled": true,
+ "isAuditEnabled": true,
+ "name": "rsingh-rfd-analyst-execute-queries",
+ "policyType": 0,
+ "description": "RFD PoC: the analyst users may execute Trino queries (Trino query ids start with the date, yyyymmdd_; 20* matches them all and avoids the one-policy-per-resource rule that the default all - queryid policy on * holds; same grant federal11/federal12 have there)",
+ "resources": {
+  "queryid": {"values": ["20*"], "isExcludes": false, "isRecursive": false}
+ },
+ "policyItems": [
+  {"users": ["federal01", "federal02"], "accesses": [{"type": "execute", "isAllowed": true}]}
+ ]
+}

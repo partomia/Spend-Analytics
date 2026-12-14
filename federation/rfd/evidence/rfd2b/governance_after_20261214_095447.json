@@ -1,0 +1,459 @@
+{
+ "label": "after",
+ "at": "2026-12-14T04:24:24Z",
+ "profiles": {
+  "manager": {
+   "user": "rsingh",
+   "trino_lake": {
+    "seconds": 1.0,
+    "cols": [
+     "customer_id",
+     "full_name",
+     "email",
+     "mobile",
+     "credit_card",
+     "onboard_date"
+    ],
+    "rows": [
+     [
+      "1",
+      "Gurpreet Fernandes",
+      "gurpreet.fernandes.1@example.com",
+      "+91-9160104416",
+      "4012889228163543",
+      "2017-12-24"
+     ],
+     [
+      "2",
+      "Suresh Kaur",
+      "suresh.kaur.2@example.com",
+      "+91-9735262533",
+      "4012884485850403",
+      "2023-09-03"
+     ],
+     [
+      "3",
+      "Farhan Nair",
+      "farhan.nair.3@example.com",
+      "+91-9891013994",
+      "5105107581370158",
+      "2021-08-24"
+     ],
+     [
+      "51",
+      "Rohan Banerjee",
+      "rohan.banerjee.51@example.com",
+      "+91-9863289314",
+      "4012888913678427",
+      "2017-02-09"
+     ],
+     [
+      "491875",
+      "Farhan Pillai",
+      "farhan.pillai.491875@example.com",
+      "+91-9779599185",
+      "5105108548983810",
+      "2012-10-20"
+     ],
+     [
+      "1872705",
+      "Maria Yadav",
+      "maria.yadav.1872705@example.com",
+      "+91-9953242580",
+      "4012885200557223",
+      "2025-02-10"
+     ]
+    ]
+   },
+   "impala_lake": {
+    "seconds": 3.7,
+    "cols": [
+     "customer_id",
+     "full_name",
+     "email",
+     "mobile",
+     "credit_card",
+     "onboard_date"
+    ],
+    "rows": [
+     [
+      "1",
+      "Gurpreet Fernandes",
+      "gurpreet.fernandes.1@example.com",
+      "+91-9160104416",
+      "4012889228163543",
+      "2017-12-24"
+     ],
+     [
+      "2",
+      "Suresh Kaur",
+      "suresh.kaur.2@example.com",
+      "+91-9735262533",
+      "4012884485850403",
+      "2023-09-03"
+     ],
+     [
+      "3",
+      "Farhan Nair",
+      "farhan.nair.3@example.com",
+      "+91-9891013994",
+      "5105107581370158",
+      "2021-08-24"
+     ],
+     [
+      "51",
+      "Rohan Banerjee",
+      "rohan.banerjee.51@example.com",
+      "+91-9863289314",
+      "4012888913678427",
+      "2017-02-09"
+     ],
+     [
+      "491875",
+      "Farhan Pillai",
+      "farhan.pillai.491875@example.com",
+      "+91-9779599185",
+      "5105108548983810",
+      "2012-10-20"
+     ],
+     [
+      "1872705",
+      "Maria Yadav",
+      "maria.yadav.1872705@example.com",
+      "+91-9953242580",
+      "4012885200557223",
+      "2025-02-10"
+     ]
+    ]
+   },
+   "trino_amount": {
+    "seconds": 0.9,
+    "cols": [
+     "txn_id",
+     "amount_inr"
+    ],
+    "rows": [
+     [
+      "42",
+      "353.27"
+     ],
+     [
+      "130",
+      "173.82"
+     ],
+     [
+      "158",
+      "1211.23"
+     ]
+    ]
+   },
+   "impala_amount": {
+    "seconds": 3.5,
+    "cols": [
+     "txn_id",
+     "amount_inr"
+    ],
+    "rows": [
+     [
+      "42",
+      "353.27"
+     ],
+     [
+      "130",
+      "173.82"
+     ],
+     [
+      "158",
+      "1211.23"
+     ]
+    ]
+   },
+   "trino_oracle": {
+    "seconds": 0.4,
+    "cols": [
+     "customer_id",
+     "full_name",
+     "email",
+     "credit_card",
+     "country_of_residence"
+    ],
+    "rows": [
+     [
+      "1",
+      "Gurpreet Fernandes",
+      "gurpreet.fernandes.1@example.com",
+      "4012889228163543",
+      "IN"
+     ],
+     [
+      "2",
+      "Suresh Kaur",
+      "suresh.kaur.2@example.com",
+      "4012884485850403",
+      "IN"
+     ],
+     [
+      "3",
+      "Farhan Nair",
+      "farhan.nair.3@example.com",
+      "5105107581370158",
+      "IN"
+     ],
+     [
+      "51",
+      "Rohan Banerjee",
+      "rohan.banerjee.51@example.com",
+      "4012888913678427",
+      "US"
+     ],
+     [
+      "491875",
+      "Farhan Pillai",
+      "farhan.pillai.491875@example.com",
+      "5105108548983810",
+      "IN"
+     ],
+     [
+      "1872705",
+      "Maria Yadav",
+      "maria.yadav.1872705@example.com",
+      "4012885200557223",
+      "IN"
+     ]
+    ]
+   },
+   "trino_oracle_rows": {
+    "seconds": 0.8,
+    "cols": [
+     "country_of_residence",
+     "customers"
+    ],
+    "rows": [
+     [
+      "IN",
+      "1915132"
+     ],
+     [
+      "US",
+      "25579"
+     ],
+     [
+      "AE",
+      "21118"
+     ],
+     [
+      "GB",
+      "16866"
+     ],
+     [
+      "SG",
+      "12818"
+     ],
+     [
+      "CA",
+      "8487"
+     ]
+    ]
+   }
+  },
+  "analyst": {
+   "user": "federal02",
+   "trino_lake": {
+    "seconds": 0.7,
+    "cols": [
+     "customer_id",
+     "full_name",
+     "email",
+     "mobile",
+     "credit_card",
+     "onboard_date"
+    ],
+    "rows": [
+     [
+      "1",
+      "SWZ6McdzKyKaRzJc+KcC4g==",
+      "N9Ea0NtDAmn2aS/DjnPIiQ==",
+      "+xx-xxxxxx4416",
+      "4012xxxxxxxxxxxx",
+      "2017-12-24"
+     ],
+     [
+      "2",
+      "8fSDySGEneg0ihwT2xkH1A==",
+      "RnArSJA+Jo3Fp/gxNgJL5A==",
+      "+xx-xxxxxx2533",
+      "4012xxxxxxxxxxxx",
+      "2023-09-03"
+     ],
+     [
+      "3",
+      "63AMLZpt0z8azaolfPW6ig==",
+      "wk9eCpDrMcxHT1RwbZBqCA==",
+      "+xx-xxxxxx3994",
+      "5105xxxxxxxxxxxx",
+      "2021-08-24"
+     ],
+     [
+      "51",
+      "UazMbNvfHeRodeZQsER5tg==",
+      "6BEKxfCfkGEt870EvWOLew==",
+      "+xx-xxxxxx9314",
+      "4012xxxxxxxxxxxx",
+      "2017-02-09"
+     ],
+     [
+      "491875",
+      "XoNFKk8fEjXgtrmSA8z/+A==",
+      "qgwgrET6aONv8rC4njxKrw==",
+      "+xx-xxxxxx9185",
+      "5105xxxxxxxxxxxx",
+      "2012-10-20"
+     ],
+     [
+      "1872705",
+      "JgfgvnnC8S6JKZGBumM74A==",
+      "PTOun8qGDt2/y87XFgREKQ==",
+      "+xx-xxxxxx2580",
+      "4012xxxxxxxxxxxx",
+      "2025-02-10"
+     ]
+    ]
+   },
+   "impala_lake": {
+    "seconds": 2.6,
+    "cols": [
+     "customer_id",
+     "full_name",
+     "email",
+     "mobile",
+     "credit_card",
+     "onboard_date"
+    ],
+    "rows": [
+     [
+      "1",
+      "fc189b3d5d9976e9ba845c2b479f89d29c7b34ad0ae5ead9ea7bc0d726cf744f",
+      "f02e6d86ae71b8e5608fc8217ff02e60b6dba832f0930a6326f694e08afcab68",
+      "+xx-xxxxxx4416",
+      "4012xxxxxxxxxxxx",
+      "2017-01-01"
+     ],
+     [
+      "2",
+      "662605441a271e070ef133783cb5715a39aeb85cf3247cd53dc12e4e826e7da2",
+      "8a662661b9ecf457fa30b5fa2205c321d6b02b57afa8c0b6ae5ba6e38c7e81ca",
+      "+xx-xxxxxx2533",
+      "4012xxxxxxxxxxxx",
+      "2023-01-01"
+     ],
+     [
+      "3",
+      "f35cb8b005827b4711aadb286110c763a8648fd5913e0e2022382f4d774e9224",
+      "ec1c158925bd3b81273f22fd3fb10bea391b4b68fed1e62d5ba6438680557122",
+      "+xx-xxxxxx3994",
+      "5105xxxxxxxxxxxx",
+      "2021-01-01"
+     ],
+     [
+      "51",
+      "ec9edc2dd81c04c2688c91585b1bcf2195617504018b481183d7d7b0090b0ce5",
+      "282fa73cfe564309334ad7926e485d278dceb02e893548df2b59d82cdd0e715f",
+      "+xx-xxxxxx9314",
+      "4012xxxxxxxxxxxx",
+      "2017-01-01"
+     ],
+     [
+      "491875",
+      "707c626d3804cd9e1fd063b35e521cbe3523d5b96dfaa75766071af55a59b1c3",
+      "31f9978749e39699c4e75555cd455f00f54300a6d66e027097407b81d6b73206",
+      "+xx-xxxxxx9185",
+      "5105xxxxxxxxxxxx",
+      "2012-01-01"
+     ],
+     [
+      "1872705",
+      "9b2fa99ca925ed8aa41f5fcbf274c680f4abe9450148a6a297354362c6ef4c07",
+      "0538b9b683365c6045bc82d5a3e803446003d616d87b9bf54b45ab5f59926470",
+      "+xx-xxxxxx2580",
+      "4012xxxxxxxxxxxx",
+      "2025-01-01"
+     ]
+    ]
+   },
+   "trino_amount": {
+    "seconds": 0.6,
+    "cols": [
+     "txn_id",
+     "amount_inr"
+    ],
+    "rows": [
+     [
+      "42",
+      "None"
+     ],
+     [
+      "130",
+      "None"
+     ],
+     [
+      "158",
+      "None"
+     ]
+    ]
+   },
+   "impala_amount": {
+    "seconds": 2.6,
+    "cols": [
+     "txn_id",
+     "amount_inr"
+    ],
+    "rows": [
+     [
+      "42",
+      "None"
+     ],
+     [
+      "130",
+      "None"
+     ],
+     [
+      "158",
+      "None"
+     ]
+    ]
+   },
+   "trino_oracle": {
+    "seconds": 0.4,
+    "cols": [
+     "customer_id",
+     "full_name",
+     "email",
+     "credit_card",
+     "country_of_residence"
+    ],
+    "rows": [
+     [
+      "51",
+      "Rohan Banerjee",
+      "282FA73CFE564309334AD7926E485D278DCEB02E893548DF2B59D82CDD0E715F",
+      "XXXXXXXXXXXX8427",
+      "US"
+     ]
+    ]
+   },
+   "trino_oracle_rows": {
+    "seconds": 0.4,
+    "cols": [
+     "country_of_residence",
+     "customers"
+    ],
+    "rows": [
+     [
+      "US",
+      "25579"
+     ]
+    ]
+   }
+  }
+ }
+}

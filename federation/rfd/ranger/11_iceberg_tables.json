@@ -1,0 +1,56 @@
+{
+ "service": "cm_trino",
+ "isEnabled": true,
+ "isAuditEnabled": true,
+ "name": "rsingh-rfd-analyst-select-lake-tables",
+ "policyType": 0,
+ "description": "RFD PoC: the analyst users may read (select only) the iceberg tables in rsingh_spend_anl_fed through Trino",
+ "resources": {
+  "catalog": {
+   "values": [
+    "iceberg"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  },
+  "schema": {
+   "values": [
+    "rsingh_spend_anl_fed"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  },
+  "table": {
+   "values": [
+    "*"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  },
+  "column": {
+   "values": [
+    "*"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  }
+ },
+ "policyItems": [
+  {
+   "users": [
+    "federal01",
+    "federal02"
+   ],
+   "accesses": [
+    {
+     "type": "select",
+     "isAllowed": true
+    },
+    {
+     "type": "show",
+     "isAllowed": true
+    }
+   ]
+  }
+ ]
+}

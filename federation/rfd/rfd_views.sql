@@ -1,13 +1,16 @@
 -- RFD 2B step 4.2: the data products the "RFD PoC - ..." dashboards read. Trino views in
 -- iceberg.rsingh_spend_anl_fed (created through Trino; CDV connection rsingh-rfd-poc-trino).
--- Plain views: nothing is copied. Each dashboard visual adds its own date range on top
+-- Plain views, SECURITY INVOKER (since 2026-12-14): each reader's own Ranger masks and row filters
+-- apply through the view. Trino's default, DEFINER, read the sources as the owner (rsingh), so the
+-- analyst saw clear PII, all countries and real amounts through the view (measured 2026-12-14).
+-- Nothing is copied. Each dashboard visual adds its own date range on top
 -- (no visual scans the 2B-row table without one).
 -- Run by dataviz/build_rfd_dashboards.py --views (splits on the "-- name:" markers).
 
 -- name: v_zone_category_monthly
 -- Iceberg only. Month x zone x state x category x channel. A filter on month_start reaches the
 -- table as a txn_date range (Trino unwraps date_trunc), so Iceberg prunes the monthly partitions.
-CREATE OR REPLACE VIEW iceberg.rsingh_spend_anl_fed.v_zone_category_monthly AS
+CREATE OR REPLACE VIEW iceberg.rsingh_spend_anl_fed.v_zone_category_monthly SECURITY INVOKER AS
 SELECT date_trunc('month', t.txn_date)                                   AS month_start,
        t.zone, t.state, t.category, c.category_group, t.channel,
        count(*)                                                          AS txns,
@@ -21,7 +24,7 @@ GROUP BY 1, 2, 3, 4, 5, 6;
 -- name: v_failure_heatmap
 -- Iceberg only. Month x channel x hour x state: volume, failures, and the BANK_SERVER_DOWN share
 -- (the planted UPI outage, Maharashtra, Aug-2025).
-CREATE OR REPLACE VIEW iceberg.rsingh_spend_anl_fed.v_failure_heatmap AS
+CREATE OR REPLACE VIEW iceberg.rsingh_spend_anl_fed.v_failure_heatmap SECURITY INVOKER AS
 SELECT date_trunc('month', txn_date)                         AS month_start,
        channel, hour_of_day, state, zone,
        count(*)                                              AS txns,
@@ -34,7 +37,7 @@ GROUP BY 1, 2, 3, 4, 5;
 -- Federated, three sources: lake transactions + Oracle customer master + MySQL merchant master.
 -- Transaction grain; visuals filter txn_date. PII columns come from Oracle, so the cm_trino
 -- policies (federation/rfd/ranger) mask them for the analyst.
-CREATE OR REPLACE VIEW iceberg.rsingh_spend_anl_fed.v_customer_spend_360 AS
+CREATE OR REPLACE VIEW iceberg.rsingh_spend_anl_fed.v_customer_spend_360 SECURITY INVOKER AS
 SELECT t.txn_date, t.customer_id, t.channel, t.category, t.status,
        CAST(t.amount_inr AS double)                                          AS amount_inr,
        t.zone                                                                AS txn_zone,
@@ -51,7 +54,7 @@ LEFT JOIN mysql.fed_demo.merchant_master m ON m.merchant_id = t.merchant_id;
 -- name: v_customer_tier_90d
 -- Federated (lake + Oracle). D3's tiering per customer, all zones: the rolling 90 days ending at
 -- max(txn_date), the same five categories and cut-offs as federation/rfd/d3_federated.sql.
-CREATE OR REPLACE VIEW iceberg.rsingh_spend_anl_fed.v_customer_tier_90d AS
+CREATE OR REPLACE VIEW iceberg.rsingh_spend_anl_fed.v_customer_tier_90d SECURITY INVOKER AS
 WITH bounds AS (SELECT max(txn_date) AS max_d FROM iceberg.rsingh_spend_anl_fed.txn_fact),
 cust AS (
     SELECT t.customer_id, sum(t.amount_inr) AS spend_90d, count(*) AS txn_90d

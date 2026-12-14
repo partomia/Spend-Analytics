@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 RFD 2B step 3.3: the governance test. The same queries as the manager (rsingh, clear) and as the
-analyst (federal01, masked / row-filtered), through Trino and Impala.
+analyst (federal02, masked / row-filtered), through Trino and Impala.
 
   lake    iceberg / Impala  customer_dim  (reused cm_tag tag policies: PII_HASH, dp_creditcard,
                                            PII_LAST_4, PII_YEAR)
@@ -10,12 +10,14 @@ analyst (federal01, masked / row-filtered), through Trino and Impala.
   amount  iceberg / Impala  txn_fact.amount_inr (new tag RFD_FINANCIAL, cm_tag policy
                                            rsingh-rfd-mask-financial: NULL for the analyst)
 
-Before / after evidence: "before" is run with the rsingh-rfd-* cm_trino policies removed
-(ranger/apply_policies.py --remove), "after" with them applied (--apply).
+Before / after evidence: "before" is run with the rsingh-rfd-* masking and row-filter policies
+removed (ranger/apply_policies.py --remove; the access grants stay, so the analyst can still log in
+and read), "after" with them applied (--apply).
 
   .venv/bin/python federation/rfd/governance/masking_test.py before|after
 
-Analyst credentials: FED_ANALYST_USER / FED_ANALYST_PASSWORD in .env (never printed). Without them
+Analyst credentials: FED_ANALYST_USER / FED_ANALYST_WORKLOAD_PASSWORD (the CDP workload password;
+FED_ANALYST_PASSWORD as a fallback) in .env, never printed. Without them
 only the manager side runs, and the output says so. Writes logs/governance_<label>_*.json.
 """
 from __future__ import annotations
@@ -46,8 +48,9 @@ ORACLE_ROWS = ("SELECT country_of_residence, count(*) AS customers FROM oracle.f
 
 def users() -> dict[str, tuple[str, str]]:
     out = {"manager": (os.environ["TRINO_USER"], os.environ["TRINO_PASSWORD"])}
-    if os.environ.get("FED_ANALYST_USER") and os.environ.get("FED_ANALYST_PASSWORD"):
-        out["analyst"] = (os.environ["FED_ANALYST_USER"], os.environ["FED_ANALYST_PASSWORD"])
+    pwd = os.environ.get("FED_ANALYST_WORKLOAD_PASSWORD") or os.environ.get("FED_ANALYST_PASSWORD")
+    if os.environ.get("FED_ANALYST_USER") and pwd:
+        out["analyst"] = (os.environ["FED_ANALYST_USER"], pwd)
     return out
 
 

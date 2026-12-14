@@ -1,0 +1,45 @@
+{
+ "service": "cm_hive",
+ "isEnabled": true,
+ "isAuditEnabled": true,
+ "name": "rsingh-rfd-analyst-select-lake",
+ "policyType": 0,
+ "description": "RFD PoC: the analyst users may read (select only) the RFD lake tables in rsingh_spend_anl_fed; tag masking (cm_tag) still applies",
+ "resources": {
+  "database": {
+   "values": [
+    "rsingh_spend_anl_fed"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  },
+  "table": {
+   "values": [
+    "*"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  },
+  "column": {
+   "values": [
+    "*"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  }
+ },
+ "policyItems": [
+  {
+   "users": [
+    "federal01",
+    "federal02"
+   ],
+   "accesses": [
+    {
+     "type": "select",
+     "isAllowed": true
+    }
+   ]
+  }
+ ]
+}

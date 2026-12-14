@@ -121,8 +121,12 @@ coordinator + 2 workers; log files in `federation/rfd/evidence/rfd2b/rfd_cdv_loa
 
 ## Governance dashboard (analyst vs manager)
 
-The Governance dashboard reads `v_customer_spend_360`, whose PII comes from Oracle. Opened through
-`rsingh-rfd-poc-trino` (the manager profile, `rsingh`) it shows clear values and all residences. The
-analyst view needs a second connection as `federal01`. The `cm_trino` policies are applied (row filter
-`country_of_residence = 'US'` since 2026-12-13); the view waits only for that user's password (see
-`federation/rfd/GOVERNANCE.md`). It is not built yet.
+The Governance dashboard reads `v_customer_spend_360`, whose PII comes from Oracle. It exists twice:
+- "RFD PoC - Governance" over `rsingh-rfd-poc-trino` (the manager, `rsingh`): clear values, all
+  residences, 1,248,869 customers on 31-Dec-2026.
+- "RFD PoC - Governance (analyst)" over `rsingh-rfd-poc-trino-analyst` (the analyst, `federal02`;
+  `build_rfd_dashboards.py --analyst`): 15,825 customers (US only), hashed email, card showing the
+  last 4, spend empty (NULL amounts).
+
+The views are `SECURITY INVOKER` since 2026-12-14. Before that (Trino's default, DEFINER), the
+analyst saw everything through them. Details: `federation/rfd/GOVERNANCE.md` sections 4 and 5.

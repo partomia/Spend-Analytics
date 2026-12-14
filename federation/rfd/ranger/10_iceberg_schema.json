@@ -1,0 +1,42 @@
+{
+ "service": "cm_trino",
+ "isEnabled": true,
+ "isAuditEnabled": true,
+ "name": "rsingh-rfd-analyst-use-lake-schema",
+ "policyType": 0,
+ "description": "RFD PoC: the analyst users may use the iceberg schema rsingh_spend_anl_fed (Trino's iceberg catalog is authorised by cm_trino, measured 2026-12-14)",
+ "resources": {
+  "catalog": {
+   "values": [
+    "iceberg"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  },
+  "schema": {
+   "values": [
+    "rsingh_spend_anl_fed"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  }
+ },
+ "policyItems": [
+  {
+   "users": [
+    "federal01",
+    "federal02"
+   ],
+   "accesses": [
+    {
+     "type": "use",
+     "isAllowed": true
+    },
+    {
+     "type": "show",
+     "isAllowed": true
+    }
+   ]
+  }
+ ]
+}

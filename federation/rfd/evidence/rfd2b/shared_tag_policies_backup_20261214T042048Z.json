@@ -1,0 +1,337 @@
+[
+ {
+  "id": 183,
+  "guid": "4a5bc973-8d19-4f37-b8fe-00eabef33c7c",
+  "isEnabled": true,
+  "version": 1,
+  "service": "cm_tag",
+  "name": "PII_LAST_4",
+  "policyType": 1,
+  "policyPriority": 0,
+  "description": "PII_LAST_4 IndianBank",
+  "isAuditEnabled": true,
+  "resources": {
+   "tag": {
+    "values": [
+     "PII_LAST_4"
+    ],
+    "isExcludes": false,
+    "isRecursive": false
+   }
+  },
+  "dataMaskPolicyItems": [
+   {
+    "accesses": [
+     {
+      "type": "hive:select",
+      "isAllowed": true
+     }
+    ],
+    "users": [
+     "federal01",
+     "federal07"
+    ],
+    "delegateAdmin": false,
+    "dataMaskInfo": {
+     "dataMaskType": "hive:MASK_SHOW_LAST_4"
+    }
+   },
+   {
+    "accesses": [
+     {
+      "type": "trino:select",
+      "isAllowed": true
+     }
+    ],
+    "users": [
+     "federal01",
+     "federal07"
+    ],
+    "delegateAdmin": false,
+    "dataMaskInfo": {
+     "dataMaskType": "trino:MASK_SHOW_LAST_4"
+    }
+   },
+   {
+    "accesses": [
+     {
+      "type": "nestedstructure:read",
+      "isAllowed": true
+     }
+    ],
+    "users": [
+     "federal01",
+     "federal07"
+    ],
+    "delegateAdmin": false,
+    "dataMaskInfo": {
+     "dataMaskType": "nestedstructure:MASK_SHOW_LAST_4"
+    }
+   }
+  ],
+  "serviceType": "tag",
+  "policyLabels": [
+   "PII_LAST_4"
+  ],
+  "isDenyAllElse": false
+ },
+ {
+  "id": 184,
+  "guid": "d8ff8aad-6710-47cd-88d0-43184aabab36",
+  "isEnabled": true,
+  "version": 1,
+  "service": "cm_tag",
+  "name": "PII_HASH",
+  "policyType": 1,
+  "policyPriority": 0,
+  "description": "PII_HASH IndianBank",
+  "isAuditEnabled": true,
+  "resources": {
+   "tag": {
+    "values": [
+     "PII_HASH"
+    ],
+    "isExcludes": false,
+    "isRecursive": false
+   }
+  },
+  "dataMaskPolicyItems": [
+   {
+    "accesses": [
+     {
+      "type": "hive:select",
+      "isAllowed": true
+     }
+    ],
+    "users": [
+     "federal01",
+     "federal07"
+    ],
+    "delegateAdmin": false,
+    "dataMaskInfo": {
+     "dataMaskType": "hive:MASK_HASH"
+    }
+   },
+   {
+    "accesses": [
+     {
+      "type": "trino:select",
+      "isAllowed": true
+     }
+    ],
+    "users": [
+     "federal01",
+     "federal07"
+    ],
+    "delegateAdmin": false,
+    "dataMaskInfo": {
+     "dataMaskType": "trino:MASK_HASH"
+    }
+   },
+   {
+    "accesses": [
+     {
+      "type": "hive:select",
+      "isAllowed": true
+     }
+    ],
+    "users": [
+     "rsingh"
+    ],
+    "delegateAdmin": false,
+    "dataMaskInfo": {
+     "dataMaskType": "hive:MASK_NONE"
+    }
+   },
+   {
+    "accesses": [
+     {
+      "type": "trino:select",
+      "isAllowed": true
+     }
+    ],
+    "users": [
+     "rsingh"
+    ],
+    "delegateAdmin": false,
+    "dataMaskInfo": {
+     "dataMaskType": "trino:MASK_NONE"
+    }
+   }
+  ],
+  "serviceType": "tag",
+  "policyLabels": [
+   "PII_HASH"
+  ],
+  "isDenyAllElse": false
+ },
+ {
+  "id": 186,
+  "guid": "b3754b6d-12d2-4e49-9ec6-68260b44da7f",
+  "isEnabled": true,
+  "version": 4,
+  "service": "cm_tag",
+  "name": "PII_YEAR",
+  "policyType": 1,
+  "policyPriority": 0,
+  "description": "PII_YEAR IndianBank",
+  "isAuditEnabled": true,
+  "resources": {
+   "tag": {
+    "values": [
+     "PII_YEAR"
+    ],
+    "isExcludes": false,
+    "isRecursive": false
+   }
+  },
+  "dataMaskPolicyItems": [
+   {
+    "accesses": [
+     {
+      "type": "hive:select",
+      "isAllowed": true
+     }
+    ],
+    "users": [
+     "federal01",
+     "federal07"
+    ],
+    "delegateAdmin": false,
+    "dataMaskInfo": {
+     "dataMaskType": "hive:CUSTOM",
+     "valueExpr": "TRUNC({col},  'YYYY')"
+    }
+   },
+   {
+    "accesses": [
+     {
+      "type": "trino:select",
+      "isAllowed": true
+     }
+    ],
+    "users": [
+     "federal01",
+     "federal07"
+    ],
+    "delegateAdmin": false,
+    "dataMaskInfo": {
+     "dataMaskType": "trino:CUSTOM",
+     "valueExpr": "TRUNC({col},  'YYYY')"
+    }
+   },
+   {
+    "accesses": [
+     {
+      "type": "hive:select",
+      "isAllowed": true
+     }
+    ],
+    "users": [
+     "rsingh"
+    ],
+    "delegateAdmin": false,
+    "dataMaskInfo": {
+     "dataMaskType": "hive:MASK_NONE"
+    }
+   },
+   {
+    "accesses": [
+     {
+      "type": "trino:select",
+      "isAllowed": true
+     }
+    ],
+    "users": [
+     "rsingh"
+    ],
+    "delegateAdmin": false,
+    "dataMaskInfo": {
+     "dataMaskType": "trino:MASK_NONE"
+    }
+   },
+   {
+    "accesses": [
+     {
+      "type": "nestedstructure:read",
+      "isAllowed": true
+     }
+    ],
+    "users": [
+     "federal01",
+     "federal07"
+    ],
+    "delegateAdmin": false,
+    "dataMaskInfo": {
+     "dataMaskType": "nestedstructure:CUSTOM",
+     "valueExpr": "TRUNC({col},  'YYYY')"
+    }
+   }
+  ],
+  "serviceType": "tag",
+  "policyLabels": [
+   "PII_YEAR"
+  ],
+  "isDenyAllElse": false
+ },
+ {
+  "id": 194,
+  "guid": "d5bfa4ff-0411-4f91-a9ed-adbe02c8ecfe",
+  "isEnabled": true,
+  "version": 1,
+  "service": "cm_tag",
+  "name": "dp_creditcard",
+  "policyType": 1,
+  "policyPriority": 0,
+  "description": "dp_creditcard",
+  "isAuditEnabled": true,
+  "resources": {
+   "tag": {
+    "values": [
+     "dp_creditcard"
+    ],
+    "isExcludes": false,
+    "isRecursive": false
+   }
+  },
+  "dataMaskPolicyItems": [
+   {
+    "accesses": [
+     {
+      "type": "hive:select",
+      "isAllowed": true
+     }
+    ],
+    "users": [
+     "federal01",
+     "federal07"
+    ],
+    "delegateAdmin": false,
+    "dataMaskInfo": {
+     "dataMaskType": "hive:MASK_SHOW_FIRST_4"
+    }
+   },
+   {
+    "accesses": [
+     {
+      "type": "trino:select",
+      "isAllowed": true
+     }
+    ],
+    "users": [
+     "federal01",
+     "federal07"
+    ],
+    "delegateAdmin": false,
+    "dataMaskInfo": {
+     "dataMaskType": "trino:MASK_SHOW_FIRST_4"
+    }
+   }
+  ],
+  "serviceType": "tag",
+  "policyLabels": [
+   "dp_creditcard"
+  ],
+  "isDenyAllElse": false
+ }
+]
