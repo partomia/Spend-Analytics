@@ -770,13 +770,17 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
         R.table(["Concurrency", "Calls", "OK", "Errors", "p50 s", "p95 s", "Max s", "Wall s"], lt, rel(dep_f[-1]),
                 "Load test on 1 replica (closed loop, zones rotating)")
         R.p("At concurrency 4 the single 1-vCPU replica queues requests (p50 about doubles); the one HTTP 500 is most likely the "
-            "gateway's 30 s deadline (inferred). More concurrent callers need more replicas.", size=9)
+            "gateway's 30 s deadline (inferred). In production the API would run more replicas, or autoscale them, sized to "
+            "the expected number of concurrent callers.", bold_prefix="Scaling. ")
         idn = dep["identity"]
         R.p(f"Every response carried trino_user = {', '.join(idn['trino_user_in_responses'])} (the service user), and both calls "
             "returned the same rows and customers as that user's own run of the function: its Ranger policies (manager: clear "
-            "values, no row filter) apply, not the caller's. The caller is authenticated by CAI (model access key + Application "
-            "key) but does not reach Trino or Ranger; per-caller governance would need Trino impersonation, which this PoC does "
-            "not do.", bold_prefix="Identity (confirmed). ")
+            "values, no row filter) apply, not the caller's. The API returns aggregates only (tier, segment, state, residence, "
+            "counts and sums; no PII columns), but a caller-specific row filter such as the analyst's US-only filter does not "
+            "apply through it. The caller is authenticated by CAI (model access key + Application key) and does not reach "
+            "Trino or Ranger. Production design: a least-privilege service user for the API, or per-caller Trino "
+            "impersonation (the PoC already has the impersonation policy rsingh-rfd-analyst-impersonate-self).",
+            bold_prefix="Identity (confirmed). ")
     else:
         pr = [[json.dumps(c["request"]), fi(c["row_count"]), fi(c["customers"]), f1(c["spend_90d_sum"], 0),
                fi(c["server"]["elapsed_ms"]), fi(c["server"]["cpu_ms"]), c["trino_query_id"]] for c in d7l["calls"]]
@@ -886,7 +890,10 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
         "on federal-trino after it. No engine was measured with its data cache off.",
         "Governance (UC6) passed on both Trino warehouses and on Impala and Hive. D7 REST API: demonstrated on 2026-12-14 "
         "(section 11): the deployment had failed at every replica start because the model's local-test block ran in the CAI "
-        "model runtime; fixed, it deployed in 25 s and answered both parameter calls; calls run as the service user.",
+        "model runtime; fixed, it deployed in 25 s and answered both parameter calls. Scaling: one 1-vCPU replica queues at "
+        "concurrency 4; production would use more replicas or autoscaling. Identity: the API returns aggregates only (no PII "
+        "columns), but calls run as the service user, so caller-specific row filters do not apply; production would use a "
+        "least-privilege service user or per-caller Trino impersonation (policy rsingh-rfd-analyst-impersonate-self exists).",
         f"Original benchmark (2026-12-12, untuned): 10x not reached by the engine alone on equal compute (D3 {sp(d3['hive'], d3['trino']):.1f}x / "
         f"{sp(d3['impala_nocache'], d3['trino']):.1f}x, D4 {sp(d4['hive'], d4['trino']):.1f}x / {sp(d4['impala_nocache'], d4['trino']):.1f}x "
         f"vs Hive / Impala). Reached without the Oracle hop ({sp(d3['hive'], d3['trino_lake']):.1f}x) and with the labelled "
