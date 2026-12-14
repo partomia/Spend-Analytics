@@ -191,3 +191,14 @@ the corrected config. Not done by this session (instruction: stop if it stays in
 
 Lesson: in CDW, Trino's file system cache cannot be switched off on a connector alone; the warehouse's catalog
 template still renders the cache keys. Do not repeat.
+
+### Restart attempt on Ravi's go (2026-12-14 16:46-16:54 UTC)
+
+- 16:46:34 `suspend-vw` refused: "can't stop Virtual Warehouse (Trino) in status 'Error'" (HTTP 400).
+- 16:47:15 `start-vw` refused: "can't start Virtual Warehouse (Trino) in status 'Error'" (HTTP 500).
+- 16:48:04 `rebuild-vw` accepted (the only restart CDW allows from Error): Deleting from 16:48:15, **Error at
+  16:54:24**. Same pattern as Ravi's rebuild at 14:36-14:42 (Deleting -> Error). The failure is in the delete
+  phase of the rebuild, before new Trino pods start, so it is not the (corrected) cache configuration. Reason
+  not readable from the API; the diagnostic bundle ends at 14:35. Stopped (instruction: stop if Error).
+- Needed: the reason the delete phase fails (CDW UI events for federal-trino-1, or a new diagnostic bundle
+  covering 16:48-16:55 UTC: the warehouse namespace's pods / PVCs / finalizers), or Cloudera support.
