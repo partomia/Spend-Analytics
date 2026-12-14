@@ -7,6 +7,23 @@ Phases 1 (data) and 2 (UC2 federation, UC3 acceleration) are built, validated an
 
 All numbers were measured on 2026-12-12. Data is synthetic (an Indian retail bank).
 
+## RFD PoC status, agreed scope (2026-12-14)
+
+Scope realigned with the bank: UC1, UC2, UC3, UC4, UC6, UC7 in; UC5, UC8, Azure and Tableau out.
+Report: `docs/reports/RFD_Federation_Benchmark_Report.pdf` (built by `report/build_report.py` from the
+evidence files). Demo: `DEMO_RUNBOOK.md`.
+
+| RFD item | Status | Result (measured) | Evidence |
+|---|---|---|---|
+| UC1 sources: Hive/Iceberg, Oracle, MySQL | Done | `txn_fact` 2,000,000,002 rows; Oracle customer master 2,000,000; MySQL merchants 300,000; validated on Trino, Impala and Hive | `evidence/rfd2b/rfd2b_validate_*.json` |
+| UC2 D3 federated query | Done | Trino 8.9 s median (Iceberg + Oracle); same result on 3 engines | `evidence/rfd2b/rfd2b_bench_*.json`, `rfd2b_checksums_*.json` |
+| UC3 D4 heavy query | Done | Trino 80.0 s median; 8,640 rows on 3 engines | same |
+| UC3 D5 direct vs federation | Done | D3 8.4x vs Hive, 1.8x vs Impala; D4 2.4x, 2.9x on equal compute. 10x only without the Oracle hop (17.9x) or with the labelled materialized view (328x). 3-worker Trino: extrapolated, not measured | `BENCHMARK.md` |
+| UC3 D6 memory / CPU, per user | Done | Per query: CPU, peak memory, data read (Hive memory not measurable in LLAP). Per user from the durable Trino log and Impala's query log | `evidence/rfd2b/d6_per_user_*.json`, `d6_hive_memory_*.json` |
+| UC4 D7 REST API | **Partly** | Model `fed-spend-api` built; bind parameters change the payload (316 vs 297 rows, locally). Not deployed: 5 attempts on both resource groups stuck in "deploying"; load test not run | `D7_API.md`, `evidence/rfd2b/d7_params_local_*.json` |
+| UC6 RBAC, masking, row filter | Done | Analyst: hashed email, last-4 card, year-only onboard date, US rows only on Oracle and the lake copy, on Trino, Impala and Hive; RBAC denial outside the grants; manager unchanged | `GOVERNANCE.md`, `evidence/rfd2b/governance_*_20261214_*.json`, `d3_by_user_*.json` |
+| UC7 BI on Cloudera Data Visualization | Done | 4 dashboards (22 visuals) plus the analyst view; Executive first load 1.0-4.3 s on the labelled pre-aggregate (was 18.9-54.9 s) | `docs/RFD_CDV_DASHBOARD.md`, `evidence/rfd2b/rfd_cdv_*.json` |
+
 ## Environment (read from the CDP API, not assumed)
 
 | Component | Software | Compute | Role |
