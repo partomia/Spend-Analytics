@@ -1,0 +1,7 @@
+{
+ "at": "2026-12-14T18:51:03Z",
+ "job_run_status": "ENGINE_SUCCEEDED",
+ "diag": {
+  "download_error": "404 Client Error: Not Found for url: https://federal-cml.federal.dp5i-5vkq.cloudera.site/api/v2/projects/p39b-8hyj-qwji-feew/files/federation%2Frfd%2Fapi%2Fd7_diag_out.json:download"
+ }
+}

@@ -28,7 +28,7 @@ Saved queries: Hue folder **RFD PoC** in each warehouse's Hue (import files and 
 | 6 | Warm-up: CDV dashboards (fills the CDV result cache) | `.venv/bin/python dataviz/build_rfd_dashboards.py --verify` | 22 "ok" lines; Executive 1.0-1.2 s |
 | 7 | API endpoint up | `.venv/bin/python federation/rfd/api/deploy_api.py --status` then `d7_call.py '{"zone": "South", "min_spend": 500}'` | a deployment in 'deployed', then HTTP 200 and 316 rows. As of 2026-12-14 it does not deploy: use the local fallback in UC4 |
 | 8 | Oracle and MySQL up (EC2) | Hue on federal-trino: `SELECT count(*) FROM oracle.fed_demo.customer_profile`; `SELECT count(*) FROM mysql.fed_demo.merchant_master` | 2,000,000; 50,000 |
-| 9 | Browser tabs open | CDV workspace "RFD PoC"; Hue on federal-trino; the D7 local fallback in a terminal (D7 parked) | logged in as rsingh; a private window as federal02 |
+| 9 | Browser tabs open | CDV workspace "RFD PoC"; Hue on federal-trino; a terminal for the D7 call (`d7_call.py`; the deployed model is left running) | logged in as rsingh; a private window as federal02 |
 
 At the end: `capture_query_log.py` again, then `d6_per_user.py` (per-user consumption of the session).
 
@@ -71,10 +71,11 @@ push filters down and read from replicas (`BENCHMARK.md`, "Source systems as a c
 
 | Show | How | Expected | Fallback |
 |---|---|---|---|
-| A call | `federation/rfd/api/d7_call.py '{"zone": "South", "min_spend": 500}'` | **Not available: the CAI deployment never reached 'deployed' (6 attempts, 2026-12-14).** Show the function locally instead: `python federation/rfd/api/predict.py '{"zone": "South", "min_spend": 500}'` -> 316 rows, a Trino query id and timings | `evidence/rfd2b/d7_params_local_*.json` |
-| Parameters change the payload | `predict.py '{"zone": "West", "min_spend": 5000}'` | 297 rows (South / 500: 316) | `evidence/rfd2b/d7_params_local_*.json` |
-| Load test | `federation/rfd/api/d7_load.py` (needs a deployed endpoint) | not measured | `federation/rfd/D7_API.md` |
-| Identity | - | The API authenticates the caller with the CAI model access key and a CAI API key; Trino and Ranger see the PoC service user `rsingh` for every call, not the caller | - |
+| A call (deployed model, 1 replica left running) | `.venv/bin/python federation/rfd/api/d7_call.py '{"zone": "South", "min_spend": 500}'` (the model access key is read from the CAI API, the Application key from `FED_API_KEY` in `.env`; neither is printed). Or curl: `curl -s -H "Authorization: Bearer $FED_API_KEY" -H "Content-Type: application/json" -d '{"accessKey": "<model access key from the CAI model page>", "request": {"zone": "South", "min_spend": 500}}' https://modelservice.<CAI host>/model` after `set -a; source .env; set +a` | HTTP 200, 316 rows, 1,516,098 customers, a Trino query id, Trino elapsed about 4.1 s, about 7 s at the client | local fallback: `python federation/rfd/api/predict.py '<json>'`; `evidence/rfd2b/d7_deployed_20261214T190931Z.json` |
+| Parameters change the payload | `d7_call.py '{"zone": "West", "min_spend": 5000}'` | 297 rows, 774,336 customers (South / 500: 316) | the same file |
+| Load test | measured 2026-12-14 19:07 (20 calls each) | concurrency 2: p50 7.76 s, p95 9.21 s, 0 errors; concurrency 4: p50 13.92 s, p95 21.01 s, 1 error (HTTP 500) on 1 replica | `D7_API.md` |
+| Identity | - | Every response carries `trino_user` = `rsingh`: Trino and Ranger see the PoC service user for every call (its policies: manager, clear values), not the caller | `D7_API.md` |
+| If the call hangs | CAI model page of `fed-spend-api` (project `rsingh-fed-api`): status must be Deployed; if not, start it (1 replica, 1 vCPU / 2 GB) | deployed in about 25 s | local fallback above |
 
 ## UC6: governance (RBAC, masking, row filter)
 

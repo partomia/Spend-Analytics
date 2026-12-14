@@ -519,7 +519,13 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
     # ---------- 2. executive summary
     R.h(1, "1. Executive summary")
     D = TS.data()
-    d7_note = ("D7 REST API: parked. The CAI model fed-spend-api was built, but no deployment reached 'deployed'; the "
+    _dep = sorted(EV.glob("d7_deployed_*.json"))
+    _dl = load(_dep[-1]) if _dep else None
+    d7_note = (("D7 REST API: demonstrated. The CAI model fed-spend-api is deployed (1 replica) and answers with the "
+                f"Application key: {_dl['calls'][0]['row_count']} rows in {_dl['calls'][0]['client_s']:.1f} s (Trino "
+                f"{_dl['calls'][0]['server']['elapsed_ms'] / 1000:.1f} s); 20-call load test p50 {_dl['load']['2']['p50_s']:.1f} s at "
+                f"concurrency 2 (section 11).") if _dl else
+               "D7 REST API: parked. The CAI model fed-spend-api was built, but no deployment reached 'deployed'; the "
                "function answers in " f"{d7l['calls'][0]['server']['elapsed_ms'] / 1000:.1f} s (Trino elapsed) when run "
                "locally (section 11).")
     TS.executive(R, D, d7_note)
@@ -737,42 +743,48 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
     R.p(f"Source: {rel(hivemem_f)}", size=7, italic=True)
 
     # ---------- 8. D7
-    R.h(1, "11. D7: REST API (parked)")
+    dep_f = sorted(EV.glob("d7_deployed_*.json"))
+    dep = load(dep_f[-1]) if dep_f else None
+    R.h(1, "11. D7: REST API (demonstrated)" if dep else "11. D7: REST API (parked)")
     R.p("CAI model fed-spend-api (project rsingh-fed-api) runs D3 through Trino with bind parameters zone, category, "
         "min_spend and days, and returns the rows, the Trino query id and Trino's own timings.")
     R.mono(json.dumps({"accessKey": "<model access key>", "request": d7l["calls"][0]["request"]}, indent=1), size=7)
-    pr = [[json.dumps(c["request"]), fi(c["row_count"]), fi(c["customers"]), f1(c["spend_90d_sum"], 0),
-           fi(c["server"]["elapsed_ms"]), fi(c["server"]["cpu_ms"]), c["trino_query_id"]] for c in d7l["calls"]]
-    R.table(["Request", "Rows", "Customers", "Spend 90 d INR", "Trino elapsed ms", "Trino CPU ms", "Trino query id"], pr, rel(d7l_f),
-            "Parameters change the payload (the API function run locally against Trino)", font=8,
-            widths=[3.5, 1.0, 1.7, 2.4, 1.6, 1.5, 5.3])
-    if d7load:
-        L = load(d7load[-1])
-        lv = sorted(L["levels"], key=int)
-        rows = [[lv_, fi(L["levels"][lv_]["summary"]["requests"]), f1(L["levels"][lv_]["summary"]["p50_s"], 2),
-                 f1(L["levels"][lv_]["summary"]["p95_s"], 2), f1(L["levels"][lv_]["summary"]["p99_s"], 2),
-                 f1(L["levels"][lv_]["summary"]["throughput_rps"], 3), f1(L["levels"][lv_]["summary"]["error_rate"] * 100, 1),
-                 f1(L["levels"][lv_]["summary"]["trino_queued_median_s"], 2)] for lv_ in lv]
-        R.table(["Callers", "Requests", "p50 s", "p95 s", "p99 s", "Req/s", "Errors %", "Trino queued median s"], rows,
-                rel(d7load[-1]), "Load test, 60 s per level")
-        png = TMP / "d7_latency.png"
-        latency_chart([int(x) for x in lv], [L["levels"][x]["summary"]["p50_s"] for x in lv],
-                      [L["levels"][x]["summary"]["p95_s"] for x in lv], [L["levels"][x]["summary"]["p99_s"] for x in lv], png)
-        R.image(png, 14, "API latency by concurrency.", rel(d7load[-1]))
+    dlog = [ln for ln in (RFD / "D7_API.md").read_text().splitlines() if re.match(r"^\| \d\d:\d\d-", ln)]
+    if dep:
+        R.p("Deployed on 2026-12-14 at 19:05 UTC: 1 replica, 1 vCPU / 2 GB, default resource group; it reached 'deployed' "
+            "25 s after the request and was left running for the demo. Attempts 1-9 never left 'deploying'. The replica log "
+            "showed why: the CAI model runtime executes the model file in a Jupyter kernel, where __name__ is \"__main__\", so "
+            "predict.py's local-test block ran at every start and failed with JSONDecodeError on the kernel's own arguments. "
+            "The block now also requires that no Jupyter kernel is running. A minimal echo model deployed in the same project "
+            "in 132 s, and the same code ran in a CAI job of the project (316 rows), which ruled out the platform, the quota, "
+            "the packages and the network.", bold_prefix="Deployment. ")
+        R.table(["Time (UTC)", "Attempt", "Result"], [[c.strip().replace("**", "").replace("`", "") for c in ln.strip("|").split("|")[:3]] for ln in dlog],
+                "federation/rfd/D7_API.md", "Deployment log, 2026-12-14", font=7.5, widths=[2.2, 7.6, 7.2])
+        pr = [[json.dumps(c["request"]), str(c["http"]), fi(c["row_count"]), fi(c["customers"]), f1(c["spend_90d_sum"], 0),
+               fi(c["server"]["elapsed_ms"]), fi(c["server"]["cpu_ms"]), f1(c["client_s"], 2), c["trino_query_id"]] for c in dep["calls"]]
+        R.table(["Request", "HTTP", "Rows", "Customers", "Spend 90 d INR", "Trino elapsed ms", "Trino CPU ms", "Client s", "Trino query id"],
+                pr, rel(dep_f[-1]), "Two calls to the deployed API with the Application key: parameters change the payload", font=7.5,
+                widths=[3.0, 1.0, 1.0, 1.6, 2.2, 1.5, 1.5, 1.2, 4.0])
+        lt = [[str(v["concurrency"]), fi(v["calls"]), fi(v["ok"]), fi(v["errors"]) + (f" (HTTP {', '.join(map(str, v['error_codes']))})" if v["errors"] else ""),
+               f1(v["p50_s"], 2), f1(v["p95_s"], 2), f1(v["max_s"], 2), f1(v["wall_s"])] for v in dep["load"].values()]
+        R.table(["Concurrency", "Calls", "OK", "Errors", "p50 s", "p95 s", "Max s", "Wall s"], lt, rel(dep_f[-1]),
+                "Load test on 1 replica (closed loop, zones rotating)")
+        R.p("At concurrency 4 the single 1-vCPU replica queues requests (p50 about doubles); the one HTTP 500 is most likely the "
+            "gateway's 30 s deadline (inferred). More concurrent callers need more replicas.", size=9)
+        idn = dep["identity"]
+        R.p(f"Every response carried trino_user = {', '.join(idn['trino_user_in_responses'])} (the service user), and both calls "
+            "returned the same rows and customers as that user's own run of the function: its Ranger policies (manager: clear "
+            "values, no row filter) apply, not the caller's. The caller is authenticated by CAI (model access key + Application "
+            "key) but does not reach Trino or Ranger; per-caller governance would need Trino impersonation, which this PoC does "
+            "not do.", bold_prefix="Identity (confirmed). ")
     else:
-        dlog = [ln for ln in (RFD / "D7_API.md").read_text().splitlines() if re.match(r"^\| \d\d:\d\d-", ln)]
-        att = [ln for ln in dlog if "replica" in ln]
+        pr = [[json.dumps(c["request"]), fi(c["row_count"]), fi(c["customers"]), f1(c["spend_90d_sum"], 0),
+               fi(c["server"]["elapsed_ms"]), fi(c["server"]["cpu_ms"]), c["trino_query_id"]] for c in d7l["calls"]]
+        R.table(["Request", "Rows", "Customers", "Spend 90 d INR", "Trino elapsed ms", "Trino CPU ms", "Trino query id"], pr, rel(d7l_f),
+                "Parameters change the payload (the API function run locally against Trino)", font=8,
+                widths=[3.5, 1.0, 1.7, 2.4, 1.6, 1.5, 5.3])
         R.table(["Time (UTC)", "Attempt", "Result"], [[c.strip().replace("**", "").replace("`", "") for c in ln.strip("|").split("|")[:3]] for ln in dlog],
                 "federation/rfd/D7_API.md", "Deployment attempts, 2026-12-14", font=8, widths=[2.4, 8.0, 6.6])
-        R.p(f"Not run. None of the {len(att)} deployment attempts above left 'deploying': three resource groups (3, 1 and the "
-            "models' default 0), and once with another project's CAI workloads stopped (about 5 of the ~13 vCPU per-user quota "
-            "in use). In the same workspace a new deployment of another project's model reached 'deployed' in under a minute, so neither "
-            "the quota nor the resource group is the cause; the fed-spend-api replica most likely fails at start-up, and the API "
-            "exposes no replica logs to confirm it. Calls returned HTTP 403 while no replica was running. No load-test numbers "
-            "or CAI monitoring screenshots exist.", bold_prefix="Load test and monitoring: ")
-    R.p("Identity: the caller is authenticated by CAI (model access key + API key). Inside, the model logs in to Trino as one "
-        "service user, so every call is authorised, masked and audited as that user, not as the caller; the caller's own "
-        "Ranger policies do not apply through this API.", bold_prefix="Identity caveat. ")
 
     # ---------- 9. governance
     R.page_break()
@@ -872,8 +884,9 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
         "Trino warehouse: the 32-vCPU Trino numbers (sections 2-3) were measured on federal-trino-1 before the 2026-12-14 "
         "incident (an attempt to disable its data cache through the connector API put it in Error); section 4 was measured "
         "on federal-trino after it. No engine was measured with its data cache off.",
-        "Governance (UC6) passed on both Trino warehouses and on Impala and Hive. D7 REST API: parked; no deployment reached "
-        "'deployed', and section 11 rules out the CAI quota and the resource group as the cause.",
+        "Governance (UC6) passed on both Trino warehouses and on Impala and Hive. D7 REST API: demonstrated on 2026-12-14 "
+        "(section 11): the deployment had failed at every replica start because the model's local-test block ran in the CAI "
+        "model runtime; fixed, it deployed in 25 s and answered both parameter calls; calls run as the service user.",
         f"Original benchmark (2026-12-12, untuned): 10x not reached by the engine alone on equal compute (D3 {sp(d3['hive'], d3['trino']):.1f}x / "
         f"{sp(d3['impala_nocache'], d3['trino']):.1f}x, D4 {sp(d4['hive'], d4['trino']):.1f}x / {sp(d4['impala_nocache'], d4['trino']):.1f}x "
         f"vs Hive / Impala). Reached without the Oracle hop ({sp(d3['hive'], d3['trino_lake']):.1f}x) and with the labelled "

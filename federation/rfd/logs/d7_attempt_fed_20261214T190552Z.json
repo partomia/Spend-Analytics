@@ -1,0 +1,20 @@
+{
+ "at": "2026-12-14T19:05:24Z",
+ "step": "fed-spend-api rebuild + deploy",
+ "model_id": "af0a140f-3bd3-476d-8aa6-bffcc4a86333",
+ "build_id": "7e319b24-12c5-4506-9816-f37a0914f8bf",
+ "build_status": "built",
+ "deployment_id": "85dcce08-448d-49b0-9348-6324fe566435",
+ "deployment_status": "deployed",
+ "status_changes": [
+  [
+   2,
+   "deploying"
+  ],
+  [
+   25,
+   "deployed"
+  ]
+ ],
+ "waited_s": 25
+}

@@ -1,0 +1,30 @@
+{
+ "at": "2026-12-14T18:41:57Z",
+ "step": "echo isolation test",
+ "runtime": "docker.repository.cloudera.com/cloudera/cdsw/ml-runtime-pbj-jupyterlab-python3.11-standard:2026.08.1-b5",
+ "model_id": "db63a340-1878-49b2-9e67-5d55792755fc",
+ "build_id": "adf6cfce-ca26-46e1-b47c-1fa7ccd56e74",
+ "build_status": "built",
+ "deployment_id": "f8e35ef0-9f5f-4f25-86d4-b91773dac07f",
+ "deployment_status": "deployed",
+ "status_changes": [
+  [
+   0,
+   "deploying"
+  ],
+  [
+   132,
+   "deployed"
+  ]
+ ],
+ "waited_s": 132,
+ "call": {
+  "http": 500,
+  "client_s": 30.32,
+  "response": {
+   "errors": {
+    "error while calling model": "context deadline exceeded"
+   }
+  }
+ }
+}

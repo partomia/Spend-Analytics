@@ -139,7 +139,10 @@ def predict(args):
     }
 
 
-if __name__ == "__main__":
+# Local test only. The CAI model runtime executes this file in a Jupyter kernel, where __name__ is also
+# "__main__" and sys.argv holds the kernel's own arguments: without the ipykernel check the replica's start
+# fails with JSONDecodeError and never leaves "deploying" (D7 attempts 1-9).
+if __name__ == "__main__" and "ipykernel" not in sys.modules:
     out = predict(json.loads(sys.argv[1]) if len(sys.argv) > 1 else {})
     print(json.dumps({k: v for k, v in out.items() if k != "rows"} | {"first_rows": out.get("rows", [])[:3]},
                      indent=1, default=str))

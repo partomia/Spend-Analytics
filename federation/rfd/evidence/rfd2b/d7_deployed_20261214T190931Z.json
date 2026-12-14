@@ -1,0 +1,86 @@
+{
+ "at": "2026-12-14T19:06:21Z",
+ "model": "fed-spend-api",
+ "project": "rsingh-fed-api",
+ "calls": [
+  {
+   "request": {
+    "zone": "South",
+    "min_spend": 500
+   },
+   "http": 200,
+   "client_s": 6.89,
+   "row_count": 316,
+   "customers": 1516098,
+   "spend_90d_sum": 139941320832.13,
+   "trino_query_id": "20261214_190625_00165_5xccg",
+   "trino_user": "rsingh",
+   "server": {
+    "cpu_ms": 65478,
+    "elapsed_ms": 4117,
+    "processed_bytes": 3144376772,
+    "processed_rows": 2095923365,
+    "queued_ms": 0
+   },
+   "error": null
+  },
+  {
+   "request": {
+    "zone": "West",
+    "min_spend": 5000
+   },
+   "http": 200,
+   "client_s": 5.39,
+   "row_count": 297,
+   "customers": 774336,
+   "spend_90d_sum": 99606115303.59,
+   "trino_query_id": "20261214_190633_00166_5xccg",
+   "trino_user": "rsingh",
+   "server": {
+    "cpu_ms": 57891,
+    "elapsed_ms": 3911,
+    "processed_bytes": 2874320355,
+    "processed_rows": 2076528918,
+    "queued_ms": 0
+   },
+   "error": null
+  }
+ ],
+ "load": {
+  "2": {
+   "calls": 20,
+   "concurrency": 2,
+   "ok": 20,
+   "errors": 0,
+   "p50_s": 7.76,
+   "p95_s": 9.21,
+   "max_s": 9.79,
+   "wall_s": 89.9,
+   "error_codes": []
+  },
+  "4": {
+   "calls": 20,
+   "concurrency": 4,
+   "ok": 19,
+   "errors": 1,
+   "p50_s": 13.92,
+   "p95_s": 21.01,
+   "max_s": 24.72,
+   "wall_s": 84.1,
+   "error_codes": [
+    500
+   ]
+  }
+ },
+ "identity": {
+  "trino_user_in_responses": [
+   "rsingh"
+  ],
+  "service_user_is_TRINO_USER": true,
+  "same_rows_and_customers_as_the_service_user_run_locally": [
+   true,
+   true
+  ],
+  "note": "every call runs as the service user (TRINO_USER); its Ranger policies (manager: no row filter, clear values) apply, not the caller's"
+ }
+}
