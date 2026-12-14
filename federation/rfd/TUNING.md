@@ -71,3 +71,34 @@ above with the same configuration ("do not measure twice"). Every run's checksum
 | Trino D3 | lever 1, anchored window (read 1.88 -> 0.60 GB; CPU 102 -> 63 s) | 7.5 | 6.6 | 1.14x |
 | Trino D3 | levers 4, 7, 8 | 6.6 | - | none, not kept |
 | Trino D4 | levers 3, 4, 8 | 83.0 | 81.8 (no change kept; same SQL) | 1.01x (noise) |
+
+## Caching session: configuration changes (original values recorded before each change)
+
+| # | Time (UTC) | Warehouse | Setting | Original | Changed to | Why | Restored |
+|---|---|---|---|---|---|---|---|
+| C1 | 2026-12-14 13:41-13:44 | Trino iceberg connector `connector-1786512585-wz5d` (the environment's default Iceberg connector, created by federal12; attached only to federal-trino-1). `update-vw --config` was refused ("edit the Trino connector directly"), so the change goes through `update-connector` | `fs.cache.enabled` | `true` (with `fs.cache.directories=/data/trino/caches/iceberg`, `fs.cache.max-disk-usage-percentages=30`, `fs.cache.ttl=7d`, `fs.cache.preferred-hosts-count=2`) | `false` | cache OFF pass (Trino has no session property for it) | **NOT restored: the warehouse is in Error** (below) |
+
+How to apply / revert: `cdp dw update-connector --cluster-id env-jjwgzn --connector-id connector-1786512585-wz5d --config file://<payload>`
+with the connector's full configuration, only this value changed (original saved before the change).
+Impala and Hive need no configuration change: `SET DISABLE_DATA_CACHE=1` (Impala) and
+`SET hive.llap.io.enabled=false` (Hive) per session, if they take effect (checked in the runs).
+
+### C1 outcome: federal-trino-1 in Error (2026-12-14 14:08:48 UTC)
+
+1. 13:42 `update-connector` set `fs.cache.enabled=false` on the iceberg connector (accepted). The warehouse
+   did not pick it up: its effective config still said `true`, and a cache-OFF pass run at 13:44-13:51
+   (`nocache_trino_cell_20261214T135116Z.json`) shows 98.6-100% `bytesReadFromCache` on every run, the cold
+   one included. That file is therefore NOT a cache-off result; it shows that **Trino's file system cache
+   survives a suspend / start** (cold runs read from cache), unlike Impala's (3-6% hits on cold runs).
+2. 13:52:23 `update-vw --associated-connectors` re-associated the iceberg connector at its latest config
+   (the other three connectors passed with their current config ids). The warehouse went to Updating; its
+   config then showed `fs.cache.enabled=false` (iceberg connector config 9e7891bf...), and the MySQL
+   connector also moved to a newer config (e6797ab2... -> 4b262014...; that connector had been edited by
+   someone else before), although its old id was passed.
+3. 14:08:48 status **Error**, still Error at 14:14. `list-vw-events` returns "unable to get Virtual
+   Warehouse". Stopped here, per the session rule; no revert attempted without Ravi's go.
+
+Revert prepared (not run): restore the iceberg connector config (`fs.cache.enabled=true`, saved original),
+then `update-vw --associated-connectors` with the original ids
+(mysql e6797ab2-1eaa-4f33-a847-dbb100fa5e7c, oracle 754864ef-2572-4870-9fec-89af2ed9dd18,
+iceberg 4701e8f9-cfd9-495f-b138-2940451762ca, hive 97cab941-19d9-46d7-bb17-51e77df52b52).
