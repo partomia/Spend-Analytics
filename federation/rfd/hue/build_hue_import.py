@@ -17,6 +17,7 @@ BEFORE cells at 32 vCPU for Hive), never typed by hand.
 """
 from __future__ import annotations
 
+import copy
 import json
 import sys
 import uuid
@@ -112,17 +113,39 @@ def queries() -> dict[str, list[dict]]:
     return {"trino": T, "impala": I, "hive": H}
 
 
+TEMPLATES = Path(__file__).resolve().parent / "templates"
+NOW = "2026-12-14T18:30:00.000"
+
+
+def template(dialect: str) -> dict | None:
+    """A saved query exported from that warehouse's Hue (Documents > Export), with its result cleared. When
+    present, every saved query for that editor is built from it, so the connector, dialect and compute match
+    what that Hue writes."""
+    p = TEMPLATES / f"{dialect}_export.json"
+    return json.loads(p.read_text())[0] if p.exists() else None
+
+
 def doc(pk: int, name: str, desc: str, sql: str, dialect: str, parent: str) -> dict:
     uid = str(uuid.uuid5(NS, f"{dialect}:{name}"))
-    snippet = {"id": str(uuid.uuid5(NS, f"snip:{dialect}:{name}")), "type": dialect, "status": "ready", "statementType": "text",
-               "statement": sql, "statement_raw": sql, "database": "rsingh_spend_anl_fed", "properties": {"settings": []},
-               "variables": [], "result": {}, "showLogs": True}
-    data = {"name": name, "description": desc, "type": f"query-{dialect}", "uuid": uid, "isSaved": True,
-            "snippets": [snippet], "sessions": [{"type": dialect, "properties": [], "id": None}], "id": pk}
+    sid = str(uuid.uuid5(NS, f"snip:{dialect}:{name}"))
+    t = template(dialect)
+    if t:
+        data = json.loads(t["fields"]["data"])
+        snippet = copy.deepcopy(data["snippets"][0])
+        snippet |= {"id": sid, "statement": sql, "statement_raw": sql, "statementsList": [sql], "database": "iceberg.rsingh_spend_anl_fed"}
+        snippet["result"]["id"] = str(uuid.uuid5(NS, f"res:{dialect}:{name}"))
+        data |= {"name": name, "description": desc, "uuid": uid, "id": pk, "isSaved": True, "directoryUuid": parent,
+                 "snippets": [snippet], "selectedSnippet": dialect}
+    else:
+        snippet = {"id": sid, "type": dialect, "status": "ready", "statementType": "text",
+                   "statement": sql, "statement_raw": sql, "database": "rsingh_spend_anl_fed", "properties": {"settings": []},
+                   "variables": [], "result": {}, "showLogs": True}
+        data = {"name": name, "description": desc, "type": f"query-{dialect}", "uuid": uid, "isSaved": True,
+                "snippets": [snippet], "sessions": [], "id": pk, "directoryUuid": parent}
     return {"model": "desktop.document2", "pk": pk, "fields": {
         "owner": [OWNER], "name": name, "description": desc, "uuid": uid, "type": f"query-{dialect}",
-        "connector": None, "data": json.dumps(data), "extra": "", "search": sql[:500], "is_history": False,
-        "is_managed": False, "is_trashed": False, "version": 1, "parent_directory": [parent], "dependencies": [], "tags": []}}
+        "connector": None, "data": json.dumps(data), "extra": "", "search": sql[:500], "last_modified": NOW, "version": 1,
+        "is_history": False, "is_managed": False, "is_trashed": False, "parent_directory": [parent, 1, False], "dependencies": []}}
 
 
 def main() -> int:
@@ -144,8 +167,9 @@ def main() -> int:
         parent = str(uuid.uuid5(NS, f"dir:{editor}"))
         docs = [{"model": "desktop.document2", "pk": 1, "fields": {
             "owner": [OWNER], "name": "RFD PoC", "description": "RFD PoC demo queries (federation/rfd)", "uuid": parent,
-            "type": "directory", "connector": None, "data": "{}", "extra": "", "search": "", "is_history": False,
-            "is_managed": False, "is_trashed": False, "version": 1, "parent_directory": None, "dependencies": [], "tags": []}}]
+            "type": "directory", "connector": None, "data": "{}", "extra": "", "search": "", "last_modified": NOW, "version": 1,
+            "is_history": False, "is_managed": False, "is_trashed": False,
+            "parent_directory": (template(editor) or {}).get("fields", {}).get("parent_directory"), "dependencies": []}}]
         sqldir = OUT / "sql" / editor
         sqldir.mkdir(parents=True, exist_ok=True)
         steps += [f"## {editor}", "", "| Saved query | Description (RFD item, expected result and runtime, evidence) |", "|---|---|"]
