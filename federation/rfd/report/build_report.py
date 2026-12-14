@@ -393,18 +393,19 @@ def hive_tez_summary(text: str) -> str:
 
 # ------------------------------------------------------------------ the report
 
-CLEANUP_HOW = {   # the clean-up actions in words (the README has the commands)
-    "1": "Resize the Impala warehouse back to 50 executors in CDW",
-    "2": "Delete the CDE job of the Executive pre-aggregate",
-    "3": "Delete the CAI project of the D7 API",
-    "4": "Remove every PoC Ranger policy (the PoC policy script, remove-all)",
-    "5": "Remove the analyst user from the four shared tag policies (PoC script)",
-    "6": "Remove the four reused tags from the PoC columns (PoC script)",
-    "7": "Already removed on 2026-12-14 (the rollback file is with the evidence)",
-    "8": "Delete the analyst connection, the analyst dashboard and its dataset in CDV",
-    "9": "Drop the durable query-log table",
-    "10": "Done: deleted on 2026-12-14",
-}
+def sizing_rows() -> list[tuple[str, list[str]]]:
+    """SIZING.md rows of this PoC (other projects' rows left out), full text: (original number, cells)."""
+    out = []
+    for ln in (RFD / "SIZING.md").read_text().splitlines():
+        mm = re.match(r"^\| (\d+) \| ([^|]+)\| ([^|]+)\| ([^|]+)\| ([^|]+)\|", ln)
+        if mm and not re.search(r"(?i)CDE schedules|subledger|sub-ledger", mm.group(3)):
+            out.append((mm.group(1), [mm.group(2).strip(), words(mm.group(3)), words(mm.group(4)), words(mm.group(5))]))
+    return out
+
+
+def sizing_no(orig: str) -> int:
+    """The row number an original SIZING.md row has in the report's renumbered log."""
+    return next(i for i, (o, _) in enumerate(sizing_rows(), 1) if o == orig)
 
 
 def words(text: str) -> str:
@@ -573,13 +574,13 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
     vrows = []
     for e, f in val_f.items():
         for r in load(f):
-            vrows.append([e, r["query"], "pass" if r["pass"] else "FAIL", r["result"][:110]])
+            vrows.append([e, r["query"], "pass" if r["pass"] else "FAIL", r["result"]])
     R.table(["Engine", "Check", "Result", "Detail"], vrows, [rel(f) for f in val_f.values()],
             "Validation on three engines (counts, category shares, planted stories)", font=7.5)
     srows = []
     for e, f in stats_f.items():
         for r in load(f):
-            srows.append([e, r["table"], r["stmt"][:60], f1(r["seconds"])])
+            srows.append([e, r["table"], r["stmt"], f1(r["seconds"])])
     R.table(["Engine", "Table", "Statement", "Seconds"], srows, [rel(f) for f in stats_f.values()], "Statistics", font=7.5)
     lrows = []
     for f in src_files:
@@ -690,7 +691,8 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
             f"same CPU seconds. D3 gains less ({a32('D3', 'after_warm_median_s'):.1f} -> {p160('D3')['warm_median_s']:.1f} s): its "
             "live Oracle read is one JDBC split and does not spread over the workers (section 3). The two sizes ran on different "
             "warehouses of the same instance type (federal-trino-1 at 32 vCPU before the incident, federal-trino at 160 vCPU after).")
-    R.p("The 3-worker run planned for 2026-12-14 was not done: the CLI resize was accepted but not applied (sizing log row 10).",
+    R.p("The 3-worker run planned for 2026-12-14 was not done: the CLI resize was accepted but not applied "
+        f"(sizing change log, row {sizing_no('10')}).",
         size=9, italic=True)
     rr = []
     for q in ("d3", "d4"):
@@ -772,7 +774,7 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
         d = load(f)
         kind = {0: "access", 1: "mask", 2: "row filter"}[d.get("policyType", 0)]
         res = "; ".join(f"{k}={','.join(v['values'])}" for k, v in d["resources"].items())
-        pol.append([d["name"], d["service"], kind, res[:70]])
+        pol.append([d["name"], d["service"], kind, res])
     R.table(["Policy (new, PoC-scoped)", "Service", "Type", "Resource"], pol, "federation/rfd/ranger/*.json", "Ranger resource policies", font=7)
     R.p("Reused tag policies (existing, not copied): PII_HASH (email, full_name), PII_LAST_4 (mobile), dp_creditcard "
         "(credit_card) on customer_dim; the analyst user was added to them on 2026-12-14 (federation/rfd/GOVERNANCE.md section 3).")
@@ -782,7 +784,7 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
             pr_ = g["profiles"][role]
             o = pr_["trino_oracle"]
             cnt = pr_["trino_oracle_rows"]
-            gr.append([role, lab, fi(len(o.get("rows", []))), (o.get("rows") or [["", "", ""]])[0][2][:24],
+            gr.append([role, lab, fi(len(o.get("rows", []))), (o.get("rows") or [["", "", ""]])[0][2],
                        (o.get("rows") or [["", "", "", ""]])[0][3], fi(len(cnt.get("rows", []))),
                        ", ".join(f"{r[0]} {int(r[1]):,}" for r in cnt.get("rows", [])[:3])])
     R.table(["Profile", "Run", "Oracle rows (6 asked)", "First email", "First card", "Countries", "Rows by country (top 3)"], gr,
@@ -798,7 +800,7 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
             "D3 per profile: the US row filter on Oracle and on the lake copy, on every engine")
     oy = [[k.replace("_", " "), ", ".join(r[1] for r in v.get("rows", []))] for k, v in oby["results"].items()]
     R.table(["Profile and engine", "onboard_date of customers 1, 2, 51"], oy, rel(oby_f), "Year-only mask on onboard_date")
-    rb = [[k, v["sql"], (v.get("error") or f"rows {v.get('rows')}")[:90]] for k, v in rbac["tests"].items()]
+    rb = [[k, v["sql"], (v.get("error") or f"rows {v.get('rows')}")] for k, v in rbac["tests"].items()]
     R.table(["Test", "SQL (analyst)", "Result"], rb, rel(rbac_f), "RBAC: outside the grant vs inside", font=7)
     rq = [[k.replace("_", " "), fi(int(v["value"])) if str(v["value"]).isdigit() else v["value"]] for k, v in rec["queries"].items()]
     R.table(["Count (manager, explicit US filter)", "Value"], rq, rel(rec_f),
@@ -824,9 +826,9 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
           if v in after and ("Executive" in after[v][1] or v.startswith("ATM share"))]
     R.table(["Executive / Operations visual", "Before s (Trino view)", "After s (pre-aggregate)"], ba,
             [rel(f) for f in cdv_b + cdv_a], "First load before and after the labelled pre-aggregate (visuals it backs)")
-    lt = [[r["dashboard"].replace("RFD PoC - ", ""), r["visual"][:60], f1(r["seconds"]), fi(r["rows"])] for r in load(cdv_inv_f)]
+    lt = [[r["dashboard"].replace("RFD PoC - ", ""), r["visual"], f1(r["seconds"]), fi(r["rows"])] for r in load(cdv_inv_f)]
     R.table(["Dashboard", "Visual", "Seconds", "Rows"], lt, rel(cdv_inv_f), "All visuals after the SECURITY INVOKER change", font=7)
-    an = [[r["visual"][:60], f1(r["seconds"]), str(r["first"])[:60]] for r in load(cdv_an_f)]
+    an = [[r["visual"], f1(r["seconds"]), str(r["first"])] for r in load(cdv_an_f)]
     R.table(["Analyst visual", "Seconds", "First row"], an, rel(cdv_an_f), "The analyst view (connection logs in as the analyst)", font=7)
     R.p("Screenshots: not included. The browser session needed to capture CDV pages headlessly was not available.", italic=True)
 
@@ -882,36 +884,10 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
     R.p("File names are shown with this report's neutral names; the evidence directory keeps the original names.", size=8, italic=True)
     R.table(["File (evidence directory)", "KB"], idx, "directory listing at build time", font=6.5)
     R.h(2, "Sizing change log")
-    srows_ = []
-    for ln in (RFD / "SIZING.md").read_text().splitlines():
-        mm = re.match(r"^\| (\d+) \| ([^|]+)\| ([^|]+)\| ([^|]+)\| ([^|]+)\|", ln)
-        if mm and not re.search(r"(?i)CDE schedules|subledger|sub-ledger", mm.group(3)):   # other projects' rows
-            srows_.append([mm.group(1), mm.group(2).strip(), words(mm.group(3))[:40], words(mm.group(4))[:30], words(mm.group(5))[:60]])
+    srows_ = [[str(i), *cells] for i, (_, cells) in enumerate(sizing_rows(), 1)]
     R.table(["#", "Time (UTC)", "Warehouse / object", "From", "To"], srows_, "federation/rfd/SIZING.md", font=6.5)
     R.p("Rows about other projects on the shared environment are left out; commands and configuration ids are omitted "
         "(the sizing log in the repository has them).", size=8, italic=True)
-    R.h(2, "How to rerun")
-    R.mono("\n".join([
-        ".venv/bin/python federation/rfd/run_rfd2b.py bench --engines hive impala trino trino_lake trino_mv",
-        ".venv/bin/python federation/rfd/run_rfd2b.py mv",
-        ".venv/bin/python federation/rfd/rfd2b_checksums.py",
-        ".venv/bin/python federation/rfd/capture_query_log.py && .venv/bin/python federation/rfd/d6_per_user.py",
-        ".venv/bin/python federation/rfd/governance/masking_test.py before|after",
-        ".venv/bin/python federation/rfd/d3_by_user.py",
-        ".venv/bin/python dataviz/build_rfd_dashboards.py --verify",
-        ".venv/bin/python federation/rfd/api/d7_load.py",
-        ".venv/bin/python federation/rfd/report/capture_report_evidence.py samples rbac d7local",
-        ".venv/bin/python federation/rfd/report/build_report.py",
-    ]), size=7)
-    R.h(2, "Clean-up after the PoC")
-    cl = []
-    for ln in (RFD / "README.md").read_text().split("## Clean-up after the PoC", 1)[1].splitlines():
-        mm = re.match(r"^\| (\d+) \| ([^|]+)\| ([^|]+)\|", ln)
-        if mm:
-            what = N(re.sub(r"[`*]", "", mm.group(2)).strip())          # names kept (neutral), only the markup goes
-            cl.append([mm.group(1), what[:110], CLEANUP_HOW.get(mm.group(1), words(mm.group(3)))[:90]])
-    R.table(["#", "What", "How"], cl, "federation/rfd/README.md", font=6.5)
-
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f"{NAME}.docx"
     R.doc.save(path)
