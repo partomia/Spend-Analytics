@@ -21,7 +21,7 @@ Commands run from the repo root with `.venv`; credentials come from `.env` (neve
 | 5 | Warm-up: D3 and D4 once each on Trino | `run_rfd2b.py bench --engines trino --rounds 1 --no-cycle` | D3 about 8 s, D4 about 80 s |
 | 6 | Warm-up: CDV dashboards (fills the CDV result cache) | `.venv/bin/python dataviz/build_rfd_dashboards.py --verify` | 22 "ok" lines; Executive 1.0-1.2 s |
 | 7 | API endpoint up | `.venv/bin/python federation/rfd/api/deploy_api.py --status` then `d7_call.py '{"zone": "South", "min_spend": 500}'` | a deployment in 'deployed', then HTTP 200 and 316 rows. As of 2026-12-14 it does not deploy: use the local fallback in UC4 |
-| 8 | Oracle and MySQL up (EC2) | Hue on federal-trino-1: `SELECT count(*) FROM oracle.fed_demo.customer_profile`; `SELECT count(*) FROM mysql.fed_demo.merchant_master` | 2,000,000; 300,000 |
+| 8 | Oracle and MySQL up (EC2) | Hue on federal-trino-1: `SELECT count(*) FROM oracle.fed_demo.customer_profile`; `SELECT count(*) FROM mysql.fed_demo.merchant_master` | 2,000,000; 50,000 |
 | 9 | Browser tabs open | CDV workspace "RFD PoC"; Hue on federal-trino-1; CAI model fed-spend-api page | logged in as rsingh; a private window as federal02 |
 
 At the end: `capture_query_log.py` again, then `d6_per_user.py` (per-user consumption of the session).
@@ -30,7 +30,7 @@ At the end: `capture_query_log.py` again, then `d6_per_user.py` (per-user consum
 
 | Show | How | Expected | Fallback |
 |---|---|---|---|
-| Three sources in one Trino session | Hue (federal-trino-1): `SHOW CATALOGS`; `SELECT count(*) FROM iceberg.rsingh_spend_anl_fed.txn_fact`; `SELECT count(*) FROM oracle.fed_demo.customer_profile`; `SELECT count(*) FROM mysql.fed_demo.merchant_master` | 2,000,000,002; 2,000,000; 300,000 | `evidence/rfd2b/rfd2b_validate_trino_*.json` (same counts) |
+| Three sources in one Trino session | Hue (federal-trino-1): `SHOW CATALOGS`; `SELECT count(*) FROM iceberg.rsingh_spend_anl_fed.txn_fact`; `SELECT count(*) FROM oracle.fed_demo.customer_profile`; `SELECT count(*) FROM mysql.fed_demo.merchant_master` | 2,000,000,002; 2,000,000; 50,000 | `evidence/rfd2b/rfd2b_validate_trino_*.json` (same counts) |
 | The same lake table from Hive and Impala | Hue (Impala VW): `SELECT count(*) FROM rsingh_spend_anl_fed.txn_fact` | 2,000,000,002 | `evidence/rfd2b/rfd2b_validate_impala_*.json`, `..._hive_*.json` |
 
 ## UC2: D3, the federated query (lake + Oracle)

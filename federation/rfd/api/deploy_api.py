@@ -77,7 +77,7 @@ def main() -> int:
     ap.add_argument("--status", action="store_true")
     ap.add_argument("--rebuild", action="store_true")
     ap.add_argument("--replicas", type=int, default=SIZE["replicas"])
-    ap.add_argument("--rg", type=int, default=SIZE["resource_group_id"], help="resource group id (3 Second, 1 default)")
+    ap.add_argument("--rg", type=int, default=SIZE["resource_group_id"], help="resource group id: 0 = models' default (as spend-scorer), 3 Second, 1 default_settings")
     ap.add_argument("--stop", action="store_true", help="stop every live deployment of the model (one at a time rule)")
     ap.add_argument("--wait", type=int, default=900, help="seconds to wait for 'deployed'")
     a = ap.parse_args()
@@ -128,8 +128,9 @@ def main() -> int:
         env = {k: os.environ[k] for k in ENV_KEYS}
         d = wb("POST", f"/projects/{pid}/models/{m['id']}/builds/{b['id']}/deployments",
                body={"project_id": pid, "model_id": m["id"], "build_id": b["id"], "cpu": SIZE["cpu"],
-                     "memory": SIZE["memory"], "replicas": SIZE["replicas"],
-                     "resource_group_id": SIZE["resource_group_id"], "environment": env})
+                     "memory": SIZE["memory"], "replicas": SIZE["replicas"], "environment": env,
+                     # 0 = the workspace default for models (every working model here has 0); omit the field
+                     **({"resource_group_id": SIZE["resource_group_id"]} if SIZE["resource_group_id"] else {})})
         print(f"deployment {d['id']}: requested {SIZE}")
     t0 = time.time()
     while time.time() - t0 < a.wait:

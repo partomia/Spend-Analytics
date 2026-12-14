@@ -508,7 +508,8 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
                          f1((t1 - t0).total_seconds() / 60), fi(g["months_logged"]), fi(g["rows_logged"])])
     R.table(["CDE run", "Fraction", "Status", "Started (UTC)", "Wall min", "Months in the retrieved log", "Rows in the retrieved log"],
             gen_rows, [rel(gen_f), "federation/rfd/logs/cde_run_<id>.log"],
-            "Generation runs (1% / 10% / full); the retrieved driver logs miss a few months, so totals come from the validation below")
+            "Generation runs (1% / 10% / full); the retrieved driver logs miss a few months, so totals come from the validation below",
+            widths=[1.5, 1.6, 2.2, 3.3, 1.6, 3.2, 3.6])
     vrows = []
     for e, f in val_f.items():
         for r in load(f):
@@ -658,8 +659,8 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
     pr = [[json.dumps(c["request"]), fi(c["row_count"]), fi(c["customers"]), f1(c["spend_90d_sum"], 0),
            fi(c["server"]["elapsed_ms"]), fi(c["server"]["cpu_ms"]), c["trino_query_id"]] for c in d7l["calls"]]
     R.table(["Request", "Rows", "Customers", "Spend 90 d INR", "Trino elapsed ms", "Trino CPU ms", "Trino query id"], pr, rel(d7l_f),
-            "Parameters change the payload (the API function run locally against Trino)", font=7,
-            widths=[3.6, 1.0, 1.8, 2.6, 1.8, 1.6, 4.6])
+            "Parameters change the payload (the API function run locally against Trino)", font=8,
+            widths=[3.5, 1.0, 1.7, 2.4, 1.6, 1.5, 5.3])
     if d7load:
         L = load(d7load[-1])
         lv = sorted(L["levels"], key=int)
@@ -677,11 +678,13 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
         dlog = [ln for ln in (RFD / "D7_API.md").read_text().splitlines() if re.match(r"^\| \d\d:\d\d-", ln)]
         att = [ln for ln in dlog if "replica" in ln]
         R.table(["Time (UTC)", "Attempt", "Result"], [[c.strip().replace("**", "").replace("`", "") for c in ln.strip("|").split("|")[:3]] for ln in dlog],
-                "federation/rfd/D7_API.md", "Deployment attempts, 2026-12-14", font=7)
-        R.p(f"Not run. None of the {len(att)} deployment attempts above left 'deploying', on either resource group, with about "
-            "9 of the ~13 vCPU per-user quota in use. Calls returned HTTP 403, most likely because no replica was running "
-            "(the Spend DAG calls its own model in the same format with a workbench key). No load-test numbers or CAI "
-            "monitoring screenshots exist.", bold_prefix="Load test and monitoring: ")
+                "federation/rfd/D7_API.md", "Deployment attempts, 2026-12-14", font=8, widths=[2.4, 8.0, 6.6])
+        R.p(f"Not run. None of the {len(att)} deployment attempts above left 'deploying': three resource groups (3, 1 and the "
+            "models' default 0), and once with the sub-ledger's CAI workloads stopped (about 5 of the ~13 vCPU per-user quota "
+            "in use). In the same workspace a new subledger-scorer deployment reached 'deployed' in under a minute, so neither "
+            "the quota nor the resource group is the cause; the fed-spend-api replica most likely fails at start-up, and the API "
+            "exposes no replica logs to confirm it. Calls returned HTTP 403 while no replica was running. No load-test numbers "
+            "or CAI monitoring screenshots exist.", bold_prefix="Load test and monitoring: ")
     R.p("Identity: the caller is authenticated by CAI (model access key + API key). Inside, the model logs in to Trino as one "
         "service user, so every call is authorised, masked and audited as that user, not as the caller; the caller's own "
         "Ranger policies do not apply through this API.", bold_prefix="Identity caveat. ")

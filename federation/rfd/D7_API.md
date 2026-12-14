@@ -45,6 +45,8 @@ The same function runs as the model; these two calls ran it locally (`python pre
 | 05:52-06:03 | 1 vCPU / 4 GB x **1 replica**, default resource group | stuck "deploying" for 10 min; stopped at 06:03 |
 | 06:27-06:38 | 1 replica, Second Resource Group (with the new Application key in `.env`) | stuck "deploying" for 10 min; stopped |
 | 06:38-06:49 | 1 replica, default resource group | stuck "deploying" for 10 min; stopped at 06:49 |
+| 07:03-07:19 | 1 replica, Second Resource Group, **sub-ledger CAI workloads stopped** (about 5 of ~13 vCPU in use) | stuck "deploying" for 15 min; stopped at 07:19 |
+| 07:21-07:32 | 1 replica, resource group 0 (the models' default, as `spend-scorer` and `subledger-scorer` use) | stuck "deploying" for 10.5 min; stopped at 07:32 |
 
 **Per-user CAI quota at the time:** about 13 vCPU (inferred; the quota API is closed to this key).
 In use: 9 vCPU of long-running workloads:
@@ -54,9 +56,14 @@ In use: 9 vCPU of long-running workloads:
 - subledger-scorer: 2;
 - Cockpit: 2.
 
-No jobs or sessions were running, so 2 x 1 vCPU should fit. One replica on either resource group did
-not deploy either, which points away from node capacity: the per-user quota or a replica that fails at
-start-up are the open causes. The replica state is not exposed by
+No jobs or sessions were running, so 2 x 1 vCPU should fit.
+
+**Diagnosis (2026-12-14 07:32 UTC).** Seven attempts, three resource groups (3, 1 and 0), with and
+without the sub-ledger's 4 vCPU freed: none left "deploying". In the same workspace, a new
+`subledger-scorer` deployment went to "deployed" in under a minute (07:20). So neither the quota nor
+the resource group is the cause; the `fed-spend-api` replica most likely fails at start-up. CAI API v2
+exposes no replica state or logs and API v1 rejects the key, so the cause could not be read. Next step:
+the model's replica logs on the CAI model page (Ravi), or a rebuild after reading them. The replica state is not exposed by
 API v2, and API v1 rejects this key, so the reason it does not schedule could not be read.
 
 ## Authentication

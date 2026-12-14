@@ -1,11 +1,18 @@
-# RFD demo (Data Federation Platform, use cases v2): Phase 1 and Phase 2
+# RFD PoC: Data Federation Platform on Cloudera (Trino)
 
-Phases 1 (data) and 2 (UC2 federation, UC3 acceleration) are built, validated and measured. Phases 3 to 5
-(UC4 API, UC5 AI, UC6-UC8) are **paused**. The performance results are also in the deck
-`docs/PPT/YesBank_Federation_Compute_Sizing_v2_AWS_Cloudera.pptx`, slides 19-29 (after the
-"Performance metrics - from PoC" divider), built by `deck/add_poc_slides.py`.
+The PoC covers the scope agreed with the bank: UC1 sources (Hive/Iceberg, Oracle, MySQL), UC2 the D3
+federated query, UC3 D4-D6 (heavy query, direct vs federation benchmark, memory / CPU, per user), UC4
+the D7 REST API, UC6 RBAC, masking and row filter, and UC7 BI on Cloudera Data Visualization. UC5 (AI /
+NL-to-SQL), UC8 (BCM, DR, audit, migration, resource limits), Azure and Tableau are out of scope.
+Primary source A is `iceberg.rsingh_spend_anl_fed.txn_fact` (2,000,000,002 rows); the Phase 1 tables
+below (`spend_event_1b`) are kept as earlier evidence. All data is synthetic (an Indian retail bank).
 
-All numbers were measured on 2026-12-12. Data is synthetic (an Indian retail bank).
+- **Report:** [`docs/reports/RFD_Federation_Benchmark_Report.pdf`](../../docs/reports/RFD_Federation_Benchmark_Report.pdf)
+  (and `.docx`), built from the evidence files by `report/build_report.py`.
+- **Demo runbook:** [`DEMO_RUNBOOK.md`](DEMO_RUNBOOK.md). Benchmark: [`BENCHMARK.md`](BENCHMARK.md).
+  Governance: [`GOVERNANCE.md`](GOVERNANCE.md). REST API: [`D7_API.md`](D7_API.md). Sizing log:
+  [`SIZING.md`](SIZING.md).
+- Measurements: 2026-12-12 to 2026-12-14. Clean-up after the PoC: the last section (not executed).
 
 ## RFD PoC status, agreed scope (2026-12-14)
 
@@ -15,7 +22,7 @@ evidence files). Demo: `DEMO_RUNBOOK.md`.
 
 | RFD item | Status | Result (measured) | Evidence |
 |---|---|---|---|
-| UC1 sources: Hive/Iceberg, Oracle, MySQL | Done | `txn_fact` 2,000,000,002 rows; Oracle customer master 2,000,000; MySQL merchants 300,000; validated on Trino, Impala and Hive | `evidence/rfd2b/rfd2b_validate_*.json` |
+| UC1 sources: Hive/Iceberg, Oracle, MySQL | Done | `txn_fact` 2,000,000,002 rows; Oracle customer master 2,000,000; MySQL `merchant_master` 50,000 and `crm_interactions` 300,000; validated on Trino, Impala and Hive | `evidence/rfd2b/rfd2b_validate_*.json` |
 | UC2 D3 federated query | Done | Trino 8.9 s median (Iceberg + Oracle); same result on 3 engines | `evidence/rfd2b/rfd2b_bench_*.json`, `rfd2b_checksums_*.json` |
 | UC3 D4 heavy query | Done | Trino 80.0 s median; 8,640 rows on 3 engines | same |
 | UC3 D5 direct vs federation | Done | D3 8.4x vs Hive, 1.8x vs Impala; D4 2.4x, 2.9x on equal compute. 10x only without the Oracle hop (17.9x) or with the labelled materialized view (328x). 3-worker Trino: extrapolated, not measured | `BENCHMARK.md` |
