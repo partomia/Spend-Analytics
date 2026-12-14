@@ -46,6 +46,7 @@ EV = RFD / "evidence/rfd2b"
 OUT = ROOT / "docs/reports"
 NAME = "RFD_Federation_Benchmark_Report"
 TMP = Path(tempfile.mkdtemp(prefix="rfd_report_"))
+LAST_TABLES: list = []
 
 ENGINES = [  # bench key -> label (order of the tables)
     ("hive", "Hive direct"),
@@ -127,6 +128,20 @@ def repeat_header(row):
     trPr.append(el)
 
 
+def keep_rows(t, first: int = 2):
+    """No row splits across a page; the header and the first data row stay together (keep with next), so a
+    header is never left alone at the bottom of a page."""
+    for i, row in enumerate(t.rows):
+        trPr = row._tr.get_or_add_trPr()
+        cs = OxmlElement("w:cantSplit")
+        cs.set(qn("w:val"), "true")
+        trPr.append(cs)
+        if i < first - 1 or (i < first and len(t.rows) > first):
+            for c in row.cells:
+                for para in c.paragraphs:
+                    para.paragraph_format.keep_with_next = True
+
+
 NUMERIC = re.compile(r"^[-+]?[\d,]+(\.\d+)?x?%?$")
 
 
@@ -137,6 +152,7 @@ class Report:
         self.headings: list[tuple[int, str]] = []
         self.fig = 0
         self.tab = 0
+        self.tables: list[tuple[int, str | None, list[str]]] = []
         s = self.doc.sections[0]
         s.page_height, s.page_width = Cm(29.7), Cm(21.0)
         s.left_margin = s.right_margin = Cm(2.0)
@@ -262,6 +278,8 @@ class Report:
         for row in t.rows:
             for i, w in enumerate(widths):
                 row.cells[i].width = Cm(w)
+        keep_rows(t)
+        self.tables.append((self.tab, caption, [("" if v is None else str(v)) for v in rows[0]] if rows else []))
         srcs = source if isinstance(source, list) else [source]
         fn = self.doc.add_paragraph()
         r = fn.add_run("Source: " + "; ".join(srcs))
@@ -897,6 +915,8 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f"{NAME}.docx"
     R.doc.save(path)
+    global LAST_TABLES
+    LAST_TABLES = [(n, N(c) if c else c, [N(x) for x in first]) for n, c, first in R.tables]
     return path, R.headings
 
 
@@ -923,6 +943,27 @@ def heading_pages(pdf: Path, headings: list[tuple[int, str]]) -> dict[str, int]:
     return pages
 
 
+def orphan_check(pdf: Path, tables) -> list[str]:
+    """Tables whose caption is on a page that does not also hold the table's first data row."""
+    n = int(re.search(r"Pages:\s+(\d+)", subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True).stdout).group(1))
+    pages = [" ".join(subprocess.run(["pdftotext", "-f", str(i), "-l", str(i), str(pdf), "-"], capture_output=True, text=True).stdout.split())
+             for i in range(1, n + 1)]
+    bad = []
+    for num, cap, first in tables:
+        if not cap or not first:
+            continue
+        key = f"Table {num}. "
+        pg = next((i for i, t in enumerate(pages) if key in t), None)
+        if pg is None:
+            bad.append(f"Table {num}: caption not found")
+            continue
+        after = "".join(pages[pg].split(key, 1)[1].split())          # whitespace-free: wrapped cells still match
+        cell = "".join(first[0].split())[:25]
+        if cell and cell not in after:
+            bad.append(f"Table {num} (page {pg + 1}): first row not on the caption's page")
+    return bad
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-pdf", action="store_true")
@@ -934,8 +975,11 @@ def main() -> int:
     # pass 1 with the contents list but no numbers (same length as pass 2), then the page numbers
     docx, heads = build({"__entries__": heads})
     pages = heading_pages(to_pdf(docx), heads)
+    global LAST_TABLES
     docx, heads = build({"__entries__": heads, **pages})
     pdf = to_pdf(docx)
+    bad = orphan_check(pdf, LAST_TABLES)
+    print("table header check:", "ok, every caption is on the page of its first data row" if not bad else bad)
     ex = TS.export(TS.data(), OUT)
     P = TS.prod_data()
     if P:
