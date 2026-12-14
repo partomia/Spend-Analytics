@@ -1,161 +1,152 @@
-# RFD PoC: tuning pass, Hue saved queries, demo readiness
+# RFD PoC: resource parity, caching on all engines, final numbers
 
-For Claude Code, at the repo root, branch demo/trino-federation. Read first: federation/rfd/
-BENCHMARK.md, README.md, DEMO_RUNBOOK.md, SIZING.md, d3_federated.sql, d4_heavy.sql, and the
-EXPLAIN ANALYZE evidence.
+For Claude Code, at the repo root, branch demo/trino-federation. Read first:
+federation/rfd/BENCHMARK.md, TUNING.md, SIZING.md, README.md, DEMO_RUNBOOK.md,
+d3_federated.sql, d4_heavy.sql, evidence/rfd2b/before_*.json, after_*.json, tuning_*.json.
 
-Decisions:
-- D7 (REST API) is PARKED. The report and runbook keep it as "not demonstrated; local
-  function as fallback". No more deployment attempts.
-- Goal: the best results that are legitimately achievable, before the demo. Tuning
-  takes precedence over everything else in this session.
-- Do NOT run any clean-up step (it waits until after the demo).
+## Where we are (do not redo)
 
-## Fairness rules (non-negotiable: the bank will check)
+The tuning pass is done and pushed (tags rfd-before-tuning, rfd-after-tuning). Result,
+equal compute, tuned against tuned:
+- D3: Trino 3.5x faster than Hive; Impala about 2.2x faster than Trino.
+- D4: Trino 2.3x faster than Hive; Impala about 2.3x faster than Trino.
+- Before tuning: Trino led 10.4x / 2.1x (D3) and 2.3x / 2.6x (D4).
+Open question: is the tuned comparison really equal? Caches, memory limits, threads and
+coordinators were not checked, and Impala and Hive may have had a local cache that Trino
+did not. This session settles that and produces the final numbers WITH caching enabled
+on every engine.
 
-1. Equal compute stays: every engine on 32 worker vCPU for the headline comparison. A
-   larger-size run is a separate, labelled "scale" result.
-2. Any SQL change (a rewrite, a bounded window, a pushdown-friendly predicate) is applied
-   to ALL engines, and results must still match (checksums). It is reported as "tuned SQL".
-3. Engine settings are tuned for EVERY engine, not only Trino (Impala MT_DOP, Hive/LLAP
-   settings, Trino session properties). Report each engine as default and tuned.
-4. Report the full grid: {default SQL, tuned SQL} x {default settings, tuned settings} for
-   Hive, Impala and Trino. The headline uses tuned against tuned. Say which change gave
-   which gain.
-5. Caches, materialized views and pre-aggregates stay separate and labelled.
+Standing rules:
+- D7 stays PARKED. No clean-up steps (they wait until after the demo).
+- Never touch Spend or sub-ledger tables, jobs, DAGs or CAI projects.
+- Secrets only from .env, never printed.
+- Any warehouse size or configuration change: record the original value in SIZING.md
+  (or TUNING.md for configuration) BEFORE changing it, with a timestamp, and revert it.
+  Batch all runs on a shared warehouse (Impala, Hive) into one block: change just
+  before, revert immediately after. If a change or a revert fails, stop and report.
+- The STOP points below are hard stops. Do not continue past one without Ravi's go.
+- Commit locally as you go. Do NOT push until Ravi says "go push" (the repo
+  visibility question is open).
 
-## Step 1 - Find the levers (read-only, then STOP)
+## Fairness rules (unchanged, plus caching)
 
-From the existing EXPLAIN ANALYZE, profiles and Tez summaries, list the candidate tunings
-with their expected effect, and why. At least these:
+1. Equal compute: 32 worker vCPU per engine, same node type, for the headline.
+2. Any SQL change applies to all engines; checksums must match.
+3. Every engine is tuned, not only Trino.
+4. Caching is split into two kinds, reported separately:
+   - DATA cache (cached file or block reads on local disk or memory): Impala data
+     cache, Hive LLAP IO cache, Trino file system cache on the Iceberg/Hive catalogs.
+     Plus metadata caching on each engine. These are normal production settings, so
+     the headline is "tuned + data cache ON for all three engines".
+   - RESULT or intermediate caches (Hive query results cache, Impala tuple cache):
+     Trino has no equivalent. These are measured as a separate, labelled "repeat
+     query" result, never in the headline.
+5. The materialized view and pre-aggregates stay separate and labelled.
 
-D3 (federated, 8.9 s, about 4.7 s of it the Oracle hop):
-- Pruning: the rolling window ends at max(txn_date), which is unknown at plan time, so
-  every engine reads all 36 months. Test anchoring the window to a value the planner can
-  prune on (a two-step anchor, or a date parameter as a dashboard or API would pass it).
-  This is the same SQL on every engine.
-- Oracle hop:
-  - push customer-side filters (zone, segment, country) into the Oracle scan, so fewer
-    of the 2M rows travel;
-  - check that dynamic filtering reaches the Oracle JDBC scan (the connector's dynamic
-    filtering properties and wait timeout);
-  - the JDBC fetch size;
-  - Oracle-side indexes or column order for the projected columns;
-  - the 2 vCPU EC2 Oracle as the limit: report its CPU during the hop.
-- Trino: join distribution (broadcast vs partitioned), join reordering with stats,
-  task_concurrency, hash_partition_count.
+## Step 1 - Parity audit and cache plan (read-only, then STOP)
 
-D4 (heavy, 80 s, CPU-bound: 59% in broadcast joins, 31% partial aggregation):
-- aggregate the fact by the join keys BEFORE the dimension joins (fewer join rows; the
-  same result). Apply it to all engines;
-- Trino: join_distribution_type, task_concurrency, writer and hash partitions,
-  enable_dynamic_filtering, the spill settings, and the dimension join order;
-- Impala: MT_DOP (it ran at 0, one thread per fragment per node), RUNTIME_FILTER settings;
-- Hive LLAP: vectorisation, map-join thresholds, the parallelism settings.
+1. For Trino, Hive and Impala as they were during the BEFORE and AFTER runs, list per
+   engine:
+   - worker or executor count, node type, vCPU and RAM per node;
+   - coordinator count, and whether the coordinator executes query work;
+   - per-query memory limit (Trino query.max-memory-per-node and heap, Impala
+     mem_limit, Hive LLAP executor memory);
+   - threads per node (Trino task.concurrency and related, Impala MT_DOP, LLAP
+     executors per node);
+   - local cache: on or off, and size per node (Impala data cache, LLAP IO cache,
+     Trino file system cache);
+   - metadata caching (Trino Iceberg/Hive metadata cache, JDBC metadata cache for the
+     oracle and mysql catalogs);
+   - whether any query spilled to disk;
+   - cold-run time and warm median, separately, for each engine and query, from the
+     existing evidence. Where the evidence lacks it, say so.
+   Flag every asymmetry.
+2. Answer from the evidence: how much of Impala's 2.2-2.3x lead could come from its data
+   cache (cache hit bytes in the Impala profiles; LLAP cache hit ratio for Hive).
+3. Cache plan: for each engine, exactly how to turn the data cache on in CDW (VW
+   configuration, catalog properties, session properties), whether that needs a
+   warehouse restart, and whether it is possible at all in this CDW release. For Trino,
+   check whether CDW allows fs.cache.enabled (and its directories and size) on the
+   iceberg and hive catalogs; if it is not exposed, say so plainly. Give equal cache size
+   per node across engines where the setting allows it.
+4. Also list the Trino-specific tunings tried in the tuning pass (property, value, measured
+   effect), including ones that gave nothing.
+5. Confirm from SIZING.md that Impala and Hive are back at their original sizes, with
+   timestamps.
+6. Confirm that checksums matched in every BEFORE, AFTER and grid cell, or list the
+   mismatches.
 
-Data layout (applies to every engine):
-- Iceberg sort order / clustering on the main join and filter keys, if the current order
-  doesn't serve them;
-- Parquet bloom filters on customer_id and merchant_id;
-- file size (now 394 MB on average) against split parallelism on 2 workers.
-A layout change rewrites txn_fact: give its time and cost first, and treat it as a
-separate go.
+STOP: show the audit table, the asymmetries, the cache plan with any restarts or
+shared-warehouse changes it needs, and the run time estimate. Wait for "go cache".
 
-STOP: show the list ranked by expected gain against effort, and wait for "go tune" (Ravi
-may pick a subset).
+## Step 2 - Measure with caching (after "go cache")
 
-## Step 2 - Tune and measure (after "go tune")
+Use the tuned SQL and tuned settings from TUNING.md on all engines, equal compute.
 
-### 2.0 Freeze the BEFORE baseline (re-measured, same day)
+0. Every run is kept: never overwrite or delete earlier evidence files. Each pass is its
+   own file, and the final report is built from all of them.
+1. CACHE OFF pass first: data cache disabled on all three engines (where CDW allows it;
+   where it doesn't, say so), same measurement as item 2 below. Save to
+   evidence/rfd2b/nocache_<timestamp>.json. Tag "rfd-cache-off".
+   Then turn the data cache on for every engine as agreed in Step 1. Record each change.
+2. CACHE ON pass. For each engine and query (D3, D4), after the same suspend and start
+   method as before:
+   - run 1 = COLD (cache empty);
+   - runs 2-4 = WARM; report the warm median;
+   - capture wall time, CPU, data read, data read from cache (bytes and ratio), peak
+     memory, spill, checksum.
+3. D3 extra variant: tuned Trino running D3 against the lake copy of the Oracle table
+   (Iceberg only, otherwise the same SQL), cold and warm, checksum against Impala.
+   This splits D3 into engine speed (Trino-lake vs Impala) and the cost of reading
+   Oracle live (Trino-live vs Trino-lake). Report Oracle CPU during the live run (Oracle
+   Free is limited to 2 CPU threads).
+4. Separate labelled run: the result or intermediate caches ON (Hive results cache,
+   Impala tuple cache), warm median, for Hive and Impala. Trino: "no equivalent".
+5. Save everything to evidence/rfd2b/cache_<timestamp>.json, with the warehouse sizes,
+   settings, cache settings, SQL hashes and checksums. Tag the commit "rfd-cache-on".
+6. Revert any shared-warehouse change that is not meant to stay, and log it.
 
-The existing BENCHMARK.md numbers (2026-12-12) are the published baseline, but the
-cluster state has changed since. So the BEFORE has to be re-measured under today's
-conditions, immediately before tuning:
-- D3 and D4 on Hive, Impala (tuple cache off, as before) and Trino; default SQL and
-  default settings; equal compute (32 worker vCPU each); the same suspend and start
-  method; 3 rounds; the median.
-- Save to evidence/rfd2b/before_<timestamp>.json, with the warehouse sizes, settings,
-  SQL hashes and checksums.
-- Compare with the 2026-12-12 numbers. If any differs by more than 15%, report it and
-  explain (cache, cluster load, statistics); don't hide drift.
-- Tag the commit "rfd-before-tuning", so the BEFORE state can be reproduced.
+STOP: send the summary table below and wait for "go report".
 
-- One change at a time, so each gain is attributable. Measure 3 rounds (cold, then warm),
-  the median, with the same suspend and start method as BENCHMARK.md.
-- Keep every result in evidence/rfd2b/tuning_*.json: the change, the engine, the
-  settings, the SQL hash, wall time, CPU, data read, peak memory and the checksum.
-- If the result checksum changes, the change is invalid: revert it.
-- Then the full grid (fairness rule 4) for D3 and D4.
-- Write a "Tuning" section in BENCHMARK.md:
-  - every change and its effect, per engine;
-  - the final default-vs-tuned table;
-  - whether 10x is now reached, against which baseline, and under which conditions.
-  Plain statements only.
-- Record all settings in federation/rfd/TUNING.md, as session properties or VW config,
-  with how to apply and revert each.
+Summary table, per query and engine:
+| query | engine | BEFORE | AFTER (tuned, cache as before) | tuned, cache OFF: cold | tuned, cache OFF: warm median | tuned, cache ON: cold | tuned, cache ON: warm median | cache hit % | checksum equal |
+Plus the ratios Trino vs Hive and Trino vs Impala for each column, the D3 Trino-lake
+row, and the result-cache row (labelled).
 
-## Step 3 - Save the demo queries in Hue (Data Explorer)
+## Step 3 - Report, CSV/XLSX, Hue, runbook (after "go report")
 
-The demo is run from Hue, so the outcomes can be shown live:
-1. Find out how to create saved queries in this CDW Hue programmatically (the Hue REST
-   API for documents/saved queries, logged in as the workload user from .env). If that
-   isn't possible, generate a Hue import file (documents JSON) plus step-by-step import
-   instructions for Ravi.
-2. Save them in a Hue folder "RFD PoC", for each editor:
-   - Trino: D3 (federated), D4 (default and tuned, with the session properties as SET
-     SESSION lines), D4 on the materialized view (labelled), the UC2 four-source query,
-     the governance demo (the same SELECT for analyst and manager), D6 consumption from
-     trino_query_log, the planted-story queries, and validation counts;
-   - Impala: D3 and D4 direct (default and tuned, with SET MT_DOP lines), and the
-     governance query;
-   - Hive: D3 and D4 direct.
-   Each saved query gets a description: the RFD item, the expected result and runtime,
-   and the evidence file.
-3. Test: open each saved query as the PoC user and run it. Record the runtimes in
-   DEMO_RUNBOOK.md next to each query name.
-4. DEMO_RUNBOOK.md: point each step to its Hue saved query by name, plus the CDV
-   dashboard it relates to.
-
-### 2.x The AFTER measurement
-
-When tuning is finished: re-run the identical measurement method as 2.0, with the tuned
-SQL and settings applied to every engine. Save to evidence/rfd2b/after_<timestamp>.json.
-Tag the commit "rfd-after-tuning".
-
-## Step 4 - Before and after tuning: the report
-
-Regenerate the DOCX and PDF (the same build script), adding a dedicated section,
-"Before and after tuning", placed right after the executive summary:
-1. A one-page summary table, per query (D3, D4) and per engine (Hive, Impala, Trino):
-   BEFORE median s, AFTER median s, improvement (x and %), BEFORE/AFTER CPU s,
-   BEFORE/AFTER data read GB, BEFORE/AFTER peak memory GB, and checksums equal (yes/no).
-2. Federation ratios BEFORE and AFTER: Trino vs Hive and Trino vs Impala, for D3 and D4,
-   on equal compute. State in one sentence whether the ratio grew or shrank, and why
-   (tuning also helps the direct engines).
-3. Attribution: for each query and engine, a cumulative table and a waterfall chart from
-   BEFORE to AFTER, one bar per tuning change (in the order applied), so each gain is
-   visible. Changes that gave nothing, or were reverted, are listed too.
-4. A grouped bar chart per query: BEFORE vs AFTER wall time for each engine.
-5. The exact change list: each SQL rewrite (a diff of BEFORE and AFTER SQL) and each
-   setting (name, BEFORE value, AFTER value, where it is set, how to revert).
-6. A plain statement: whether 10x is reached AFTER tuning, against which baseline (BEFORE
-   Hive, AFTER Hive, BEFORE Impala, AFTER Impala), and under which conditions. The
-   materialized view stays separate and labelled.
-7. Drift note: the 2026-12-12 published numbers against today's BEFORE re-measurement.
-The executive summary leads with AFTER (tuned vs tuned), and also shows BEFORE.
-Also export the same data as docs/reports/RFD_Before_After_Tuning.csv and
-docs/reports/RFD_Before_After_Tuning.xlsx (one sheet per query, plus the change list), so
-the numbers can be reused in the deck.
-D7 is marked parked. Render every page of the PDF, and check the new tables and charts
-for overflow and legibility. Update the README status table.
-
-Hue: save both versions of D3 and D4 in the "RFD PoC" folder (names ending "- BEFORE" and
-"- AFTER", with the AFTER versions' SET SESSION or SET lines), so the demo can run them
-side by side.
+1. Report (the same build script, DOCX and PDF):
+   - Executive summary: headline = tuned + data cache on all engines, warm median and
+     cold, equal compute. Also show BEFORE and AFTER. Say plainly which engine is
+     faster where, and that the case for Trino is federation without a copy pipeline,
+     one governance layer, and speed against Hive.
+   - "Before and after tuning" section: extend the existing tables with the cache
+     columns.
+   - New section "Caching and resource parity": the audit table from Step 1, what was
+     changed, cache OFF vs cache ON per engine (cold and warm, with a grouped bar
+     chart), cache hit ratios, the result-cache row (labelled),
+     and every remaining asymmetry that could not be removed.
+   - D3 decomposition: engine speed vs the cost of the live Oracle hop, with the Oracle
+     Free limit stated.
+   - 10x statement per baseline, as measured. The tuned-Trino vs untuned-Hive figure
+     appears only as a labelled footnote, never in the headline. The materialized view
+     stays separate and labelled.
+   - Render every page; check tables and charts for overflow and legibility.
+2. Update docs/reports/RFD_Before_After_Tuning.csv and .xlsx with the cache columns and
+   a sheet for the parity audit.
+3. Update BENCHMARK.md, TUNING.md (cache settings, how to apply and revert), SIZING.md and
+   the README status table.
+4. Hue "RFD PoC" folder: update the descriptions of the D3 and D4 saved queries (BEFORE
+   and AFTER) with the cache-on expected runtimes; add "D3 - Trino lake copy". Test each.
+5. DEMO_RUNBOOK.md: add a warm-up step before the demo (run D3 and D4 once on each
+   engine so the caches are warm), with the expected cold and warm times, so the demo
+   shows the same numbers as the report.
 
 ## Done when
 
-- Tuning is measured and attributed, with results equal across engines.
-- The Hue saved queries exist and are tested (or an import file is ready).
-- The runbook and report are updated.
-Commit and push. Stop.
+- The parity audit is in the report, with every asymmetry removed or stated.
+- Cache-on numbers are measured cold and warm on all three engines, with checksums
+  equal.
+- Report, CSV/XLSX, Hue saved queries and runbook are updated.
+- Shared warehouses are back at their recorded sizes.
+Commit. Then STOP and wait for "go push".
