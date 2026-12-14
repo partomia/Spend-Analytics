@@ -102,3 +102,15 @@ Revert prepared (not run): restore the iceberg connector config (`fs.cache.enabl
 then `update-vw --associated-connectors` with the original ids
 (mysql e6797ab2-1eaa-4f33-a847-dbb100fa5e7c, oracle 754864ef-2572-4870-9fec-89af2ed9dd18,
 iceberg 4701e8f9-cfd9-495f-b138-2940451762ca, hive 97cab941-19d9-46d7-bb17-51e77df52b52).
+
+### After the error (Ravi's instructions, 2026-12-14)
+
+- 14:18:45 UTC the warehouse left Error and went to Updating (new warehouse config 14ce8c38...); not
+  triggered by this session. Connectors then: mysql 4b262014..., iceberg 9e7891bf... (cache off), oracle
+  754864ef..., hive 97cab941....
+- 2026-12-14 14:37 UTC Ravi is rebuilding federal-trino-1. This session changes nothing until it is Running.
+- Target state (revert, step 1): iceberg `fs.cache.enabled=true`; connectors on the config ids running before
+  13:42 UTC: mysql e6797ab2-1eaa-4f33-a847-dbb100fa5e7c, oracle 754864ef-2572-4870-9fec-89af2ed9dd18,
+  iceberg 4701e8f9-cfd9-495f-b138-2940451762ca, hive 97cab941-19d9-46d7-bb17-51e77df52b52.
+- **MySQL connector config 4b262014 (Friday edit) is NOT applied; apply it as a separate change after the
+  benchmark, with Ravi present, and verify it alone.**

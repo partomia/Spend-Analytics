@@ -1,0 +1,741 @@
+{
+ "at": "2026-12-14T14:31:14Z",
+ "doc": "  Impala  DataCacheHitBytes / (Hit + Miss) from the run's profile (logs/impala_profile_*.txt, matched by\n          query id). The profile repeats the counters in its averaged and per-instance sections, so the\n          bytes are double counted; the ratio is not.\n  Hive    LLAP IO cache counters (LLAP IO Summary, LLAPCACHE_* file system counters) from the run's\n          HiveServer2 log (logs/hive_log_*.txt, matched by query id); plus S3A_BYTES_READ. Where the LLAP\n          counters are zero for these Iceberg reads, the hit % is derived: 1 - S3 bytes read / S3 bytes\n          read by the cold run of the same cell (labelled \"derived\").\n  Trino   bytesReadFromCache / (bytesReadFromCache + bytesReadExternally) from the query info, recorded by\n          tune_rfd2b.py only since the caching session; earlier runs have no cache metric (the coordinator\n          keeps no history across its restarts).",
+ "runs": [
+  {
+   "set": "before",
+   "engine": "hive",
+   "query": "d3",
+   "run": 1,
+   "cold": true,
+   "wall_s": 103.01,
+   "query_id": "hive_20261214113734_150415fc-a64b-457e-b44c-35bfc6f36a65",
+   "cell_file": "tuning_hive_cell_20261214T115150Z.json",
+   "s3_bytes": 14133512066,
+   "llapcache_bytes_read": 0,
+   "llap_io_summary": [
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ],
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ],
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ]
+   ],
+   "source": "hive_log_20261214_170916.txt",
+   "hit_pct": null,
+   "method": "derived: 1 - S3 bytes / cold-run S3 bytes (LLAP IO cache counters are zero for these reads)"
+  },
+  {
+   "set": "before",
+   "engine": "hive",
+   "query": "d3",
+   "run": 2,
+   "cold": false,
+   "wall_s": 77.73,
+   "query_id": "hive_20261214113919_a2086d86-1d1f-4022-aeb3-3625a63c5bb9",
+   "cell_file": "tuning_hive_cell_20261214T115150Z.json",
+   "s3_bytes": 0,
+   "llapcache_bytes_read": 0,
+   "llap_io_summary": [
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ],
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ],
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ]
+   ],
+   "source": "hive_log_20261214_171036.txt",
+   "hit_pct": 100.0,
+   "method": "derived: 1 - S3 bytes / cold-run S3 bytes (LLAP IO cache counters are zero for these reads)"
+  },
+  {
+   "set": "before",
+   "engine": "hive",
+   "query": "d3",
+   "run": 3,
+   "cold": false,
+   "wall_s": 75.14,
+   "query_id": "hive_20261214114038_de4c9e0b-c23d-4c05-8573-b2cf82d546e3",
+   "cell_file": "tuning_hive_cell_20261214T115150Z.json",
+   "s3_bytes": 0,
+   "llapcache_bytes_read": 0,
+   "llap_io_summary": [
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ],
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ],
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ]
+   ],
+   "source": "hive_log_20261214_171153.txt",
+   "hit_pct": 100.0,
+   "method": "derived: 1 - S3 bytes / cold-run S3 bytes (LLAP IO cache counters are zero for these reads)"
+  },
+  {
+   "set": "before",
+   "engine": "hive",
+   "query": "d4",
+   "run": 1,
+   "cold": true,
+   "wall_s": 200.51,
+   "query_id": "hive_20261214114156_6c861043-cfee-4b4a-b2a0-a18938c37ffb",
+   "cell_file": "tuning_hive_cell_20261214T115150Z.json",
+   "s3_bytes": 6666088826,
+   "llapcache_bytes_read": 0,
+   "llap_io_summary": [
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ],
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ],
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ]
+   ],
+   "source": "hive_log_20261214_171516.txt",
+   "hit_pct": null,
+   "method": "derived: 1 - S3 bytes / cold-run S3 bytes (LLAP IO cache counters are zero for these reads)"
+  },
+  {
+   "set": "before",
+   "engine": "hive",
+   "query": "d4",
+   "run": 2,
+   "cold": false,
+   "wall_s": 192.01,
+   "query_id": "hive_20261214114518_ad01552d-93eb-403f-b526-36d79f6aa47c",
+   "cell_file": "tuning_hive_cell_20261214T115150Z.json",
+   "s3_bytes": 1852268161,
+   "llapcache_bytes_read": 0,
+   "llap_io_summary": [
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ],
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ],
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ]
+   ],
+   "source": "hive_log_20261214_171830.txt",
+   "hit_pct": 72.2,
+   "method": "derived: 1 - S3 bytes / cold-run S3 bytes (LLAP IO cache counters are zero for these reads)"
+  },
+  {
+   "set": "before",
+   "engine": "hive",
+   "query": "d4",
+   "run": 3,
+   "cold": false,
+   "wall_s": 191.27,
+   "query_id": "hive_20261214114832_512c1c69-0ef7-45c9-a055-840a41d4124b",
+   "cell_file": "tuning_hive_cell_20261214T115150Z.json",
+   "s3_bytes": 1060832900,
+   "llapcache_bytes_read": 0,
+   "llap_io_summary": [
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ],
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ],
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ]
+   ],
+   "source": "hive_log_20261214_172143.txt",
+   "hit_pct": 84.1,
+   "method": "derived: 1 - S3 bytes / cold-run S3 bytes (LLAP IO cache counters are zero for these reads)"
+  },
+  {
+   "set": "before",
+   "engine": "impala",
+   "query": "d3",
+   "run": 1,
+   "cold": true,
+   "wall_s": 25.31,
+   "query_id": "7e46afa18f2b1698:ffd2350400000000",
+   "cell_file": "tuning_impala_cell_20261214T123727Z.json",
+   "hit_pct": 2.8,
+   "source": "impala_profile_20261214_175605.txt",
+   "method": "DataCacheHitBytes / (Hit + Miss)"
+  },
+  {
+   "set": "before",
+   "engine": "impala",
+   "query": "d3",
+   "run": 2,
+   "cold": false,
+   "wall_s": 15.68,
+   "query_id": "754ce6b4e69064f7:fa5516d600000000",
+   "cell_file": "tuning_impala_cell_20261214T123727Z.json",
+   "hit_pct": 98.0,
+   "source": "impala_profile_20261214_175622.txt",
+   "method": "DataCacheHitBytes / (Hit + Miss)"
+  },
+  {
+   "set": "before",
+   "engine": "impala",
+   "query": "d3",
+   "run": 3,
+   "cold": false,
+   "wall_s": 15.55,
+   "query_id": "8f4adae1eccc2d4c:f8ed403900000000",
+   "cell_file": "tuning_impala_cell_20261214T123727Z.json",
+   "hit_pct": 100.0,
+   "source": "impala_profile_20261214_175638.txt",
+   "method": "DataCacheHitBytes / (Hit + Miss)"
+  },
+  {
+   "set": "before",
+   "engine": "impala",
+   "query": "d4",
+   "run": 1,
+   "cold": true,
+   "wall_s": 217.26,
+   "query_id": "2d414ab01d254dc0:600001cf00000000",
+   "cell_file": "tuning_impala_cell_20261214T123727Z.json",
+   "hit_pct": 9.6,
+   "source": "impala_profile_20261214_180016.txt",
+   "method": "DataCacheHitBytes / (Hit + Miss)"
+  },
+  {
+   "set": "before",
+   "engine": "impala",
+   "query": "d4",
+   "run": 2,
+   "cold": false,
+   "wall_s": 210.44,
+   "query_id": "964397a31e1b7f34:69ef799d00000000",
+   "cell_file": "tuning_impala_cell_20261214T123727Z.json",
+   "hit_pct": 100.0,
+   "source": "impala_profile_20261214_180348.txt",
+   "method": "DataCacheHitBytes / (Hit + Miss)"
+  },
+  {
+   "set": "before",
+   "engine": "impala",
+   "query": "d4",
+   "run": 3,
+   "cold": false,
+   "wall_s": 212.55,
+   "query_id": "1c430af3b4cf2339:a43b052e00000000",
+   "cell_file": "tuning_impala_cell_20261214T123727Z.json",
+   "hit_pct": 100.0,
+   "source": "impala_profile_20261214_180721.txt",
+   "method": "DataCacheHitBytes / (Hit + Miss)"
+  },
+  {
+   "set": "before",
+   "engine": "trino",
+   "query": "d3",
+   "run": 1,
+   "cold": true,
+   "wall_s": 24.48,
+   "query_id": "20261214_104849_00001_skrv3",
+   "cell_file": "tuning_trino_cell_20261214T105351Z.json",
+   "hit_pct": null,
+   "source": "not recorded (cache metrics captured only since the caching session)"
+  },
+  {
+   "set": "before",
+   "engine": "trino",
+   "query": "d3",
+   "run": 2,
+   "cold": false,
+   "wall_s": 7.5,
+   "query_id": "20261214_104916_00002_skrv3",
+   "cell_file": "tuning_trino_cell_20261214T105351Z.json",
+   "hit_pct": null,
+   "source": "not recorded (cache metrics captured only since the caching session)"
+  },
+  {
+   "set": "before",
+   "engine": "trino",
+   "query": "d3",
+   "run": 3,
+   "cold": false,
+   "wall_s": 6.15,
+   "query_id": "20261214_104925_00003_skrv3",
+   "cell_file": "tuning_trino_cell_20261214T105351Z.json",
+   "hit_pct": null,
+   "source": "not recorded (cache metrics captured only since the caching session)"
+  },
+  {
+   "set": "before",
+   "engine": "trino",
+   "query": "d4",
+   "run": 1,
+   "cold": true,
+   "wall_s": 86.59,
+   "query_id": "20261214_104932_00004_skrv3",
+   "cell_file": "tuning_trino_cell_20261214T105351Z.json",
+   "hit_pct": null,
+   "source": "not recorded (cache metrics captured only since the caching session)"
+  },
+  {
+   "set": "before",
+   "engine": "trino",
+   "query": "d4",
+   "run": 2,
+   "cold": false,
+   "wall_s": 82.96,
+   "query_id": "20261214_105100_00005_skrv3",
+   "cell_file": "tuning_trino_cell_20261214T105351Z.json",
+   "hit_pct": null,
+   "source": "not recorded (cache metrics captured only since the caching session)"
+  },
+  {
+   "set": "before",
+   "engine": "trino",
+   "query": "d4",
+   "run": 3,
+   "cold": false,
+   "wall_s": 81.62,
+   "query_id": "20261214_105223_00006_skrv3",
+   "cell_file": "tuning_trino_cell_20261214T105351Z.json",
+   "hit_pct": null,
+   "source": "not recorded (cache metrics captured only since the caching session)"
+  },
+  {
+   "set": "after",
+   "engine": "hive",
+   "query": "d3",
+   "run": 1,
+   "cold": true,
+   "wall_s": 32.88,
+   "query_id": "hive_20261214115828_9a51afba-d1e5-4838-be63-f82551d4feaf",
+   "cell_file": "tuning_hive_cell_20261214T120935Z.json",
+   "s3_bytes": 1566202682,
+   "llapcache_bytes_read": 0,
+   "llap_io_summary": [
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ],
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ]
+   ],
+   "source": "hive_log_20261214_172901.txt",
+   "hit_pct": null,
+   "method": "derived: 1 - S3 bytes / cold-run S3 bytes (LLAP IO cache counters are zero for these reads)"
+  },
+  {
+   "set": "after",
+   "engine": "hive",
+   "query": "d3",
+   "run": 2,
+   "cold": false,
+   "wall_s": 23.06,
+   "query_id": "hive_20261214115903_86eea578-2c43-4e86-89af-7e2556c37b64",
+   "cell_file": "tuning_hive_cell_20261214T120935Z.json",
+   "s3_bytes": 0,
+   "llapcache_bytes_read": 0,
+   "llap_io_summary": [
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ],
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ]
+   ],
+   "source": "hive_log_20261214_172926.txt",
+   "hit_pct": 100.0,
+   "method": "derived: 1 - S3 bytes / cold-run S3 bytes (LLAP IO cache counters are zero for these reads)"
+  },
+  {
+   "set": "after",
+   "engine": "hive",
+   "query": "d3",
+   "run": 3,
+   "cold": false,
+   "wall_s": 22.73,
+   "query_id": "hive_20261214115928_93ec53e1-e4ac-4024-b468-e3bf9dd63d45",
+   "cell_file": "tuning_hive_cell_20261214T120935Z.json",
+   "s3_bytes": 0,
+   "llapcache_bytes_read": 0,
+   "llap_io_summary": [
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ],
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ]
+   ],
+   "source": "hive_log_20261214_172950.txt",
+   "hit_pct": 100.0,
+   "method": "derived: 1 - S3 bytes / cold-run S3 bytes (LLAP IO cache counters are zero for these reads)"
+  },
+  {
+   "set": "after",
+   "engine": "hive",
+   "query": "d4",
+   "run": 1,
+   "cold": true,
+   "wall_s": 200.96,
+   "query_id": "hive_20261214115953_28b510cd-ec7d-4d5a-aea9-5c7a88215924",
+   "cell_file": "tuning_hive_cell_20261214T120935Z.json",
+   "s3_bytes": 13546025056,
+   "llapcache_bytes_read": 0,
+   "llap_io_summary": [
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ],
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ],
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ]
+   ],
+   "source": "hive_log_20261214_173314.txt",
+   "hit_pct": null,
+   "method": "derived: 1 - S3 bytes / cold-run S3 bytes (LLAP IO cache counters are zero for these reads)"
+  },
+  {
+   "set": "after",
+   "engine": "hive",
+   "query": "d4",
+   "run": 2,
+   "cold": false,
+   "wall_s": 186.89,
+   "query_id": "hive_20261214120316_16e56a35-fee0-49e6-81c6-ab2ac77fff71",
+   "cell_file": "tuning_hive_cell_20261214T120935Z.json",
+   "s3_bytes": 2971569364,
+   "llapcache_bytes_read": 0,
+   "llap_io_summary": [
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ],
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ],
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ]
+   ],
+   "source": "hive_log_20261214_173622.txt",
+   "hit_pct": 78.1,
+   "method": "derived: 1 - S3 bytes / cold-run S3 bytes (LLAP IO cache counters are zero for these reads)"
+  },
+  {
+   "set": "after",
+   "engine": "hive",
+   "query": "d4",
+   "run": 3,
+   "cold": false,
+   "wall_s": 185.21,
+   "query_id": "hive_20261214120625_7405989a-5a2f-4613-8d0f-0ab9d226f4ed",
+   "cell_file": "tuning_hive_cell_20261214T120935Z.json",
+   "s3_bytes": 654355659,
+   "llapcache_bytes_read": 0,
+   "llap_io_summary": [
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ],
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ],
+    [
+     "0",
+     "0",
+     "0",
+     "0B",
+     "0B"
+    ]
+   ],
+   "source": "hive_log_20261214_173930.txt",
+   "hit_pct": 95.2,
+   "method": "derived: 1 - S3 bytes / cold-run S3 bytes (LLAP IO cache counters are zero for these reads)"
+  },
+  {
+   "set": "after",
+   "engine": "impala",
+   "query": "d3",
+   "run": 1,
+   "cold": true,
+   "wall_s": 6.4,
+   "query_id": "214318659eee1c2a:05ea083000000000",
+   "cell_file": "tuning_impala_cell_20261214T130211Z.json",
+   "hit_pct": 0.0,
+   "source": "impala_profile_20261214_182955.txt",
+   "method": "DataCacheHitBytes / (Hit + Miss)"
+  },
+  {
+   "set": "after",
+   "engine": "impala",
+   "query": "d3",
+   "run": 2,
+   "cold": false,
+   "wall_s": 2.96,
+   "query_id": "3a47feb948c80804:1d4f9eea00000000",
+   "cell_file": "tuning_impala_cell_20261214T130211Z.json",
+   "hit_pct": 98.4,
+   "source": "impala_profile_20261214_182959.txt",
+   "method": "DataCacheHitBytes / (Hit + Miss)"
+  },
+  {
+   "set": "after",
+   "engine": "impala",
+   "query": "d3",
+   "run": 3,
+   "cold": false,
+   "wall_s": 2.9,
+   "query_id": "954ab5a4721b0cb0:deef983a00000000",
+   "cell_file": "tuning_impala_cell_20261214T130211Z.json",
+   "hit_pct": 100.0,
+   "source": "impala_profile_20261214_183003.txt",
+   "method": "DataCacheHitBytes / (Hit + Miss)"
+  },
+  {
+   "set": "after",
+   "engine": "impala",
+   "query": "d4",
+   "run": 1,
+   "cold": true,
+   "wall_s": 37.55,
+   "query_id": "3d4bf98de668b8f1:ae0a94bc00000000",
+   "cell_file": "tuning_impala_cell_20261214T130211Z.json",
+   "hit_pct": 0.2,
+   "source": "impala_profile_20261214_183044.txt",
+   "method": "DataCacheHitBytes / (Hit + Miss)"
+  },
+  {
+   "set": "after",
+   "engine": "impala",
+   "query": "d4",
+   "run": 2,
+   "cold": false,
+   "wall_s": 35.27,
+   "query_id": "4147ea7504e583b1:45dd57ef00000000",
+   "cell_file": "tuning_impala_cell_20261214T130211Z.json",
+   "hit_pct": 98.9,
+   "source": "impala_profile_20261214_183121.txt",
+   "method": "DataCacheHitBytes / (Hit + Miss)"
+  },
+  {
+   "set": "after",
+   "engine": "impala",
+   "query": "d4",
+   "run": 3,
+   "cold": false,
+   "wall_s": 32.95,
+   "query_id": "67451d7274ea55b0:d1ade77a00000000",
+   "cell_file": "tuning_impala_cell_20261214T130211Z.json",
+   "hit_pct": 100.0,
+   "source": "impala_profile_20261214_183156.txt",
+   "method": "DataCacheHitBytes / (Hit + Miss)"
+  },
+  {
+   "set": "after",
+   "engine": "trino",
+   "query": "d3",
+   "run": 1,
+   "cold": true,
+   "wall_s": 11.77,
+   "query_id": "20261214_110931_00001_wjzs6",
+   "cell_file": "tuning_trino_cell_20261214T111415Z.json",
+   "hit_pct": null,
+   "source": "not recorded (cache metrics captured only since the caching session)"
+  },
+  {
+   "set": "after",
+   "engine": "trino",
+   "query": "d3",
+   "run": 2,
+   "cold": false,
+   "wall_s": 6.47,
+   "query_id": "20261214_110945_00002_wjzs6",
+   "cell_file": "tuning_trino_cell_20261214T111415Z.json",
+   "hit_pct": null,
+   "source": "not recorded (cache metrics captured only since the caching session)"
+  },
+  {
+   "set": "after",
+   "engine": "trino",
+   "query": "d3",
+   "run": 3,
+   "cold": false,
+   "wall_s": 6.59,
+   "query_id": "20261214_110954_00003_wjzs6",
+   "cell_file": "tuning_trino_cell_20261214T111415Z.json",
+   "hit_pct": null,
+   "source": "not recorded (cache metrics captured only since the caching session)"
+  },
+  {
+   "set": "after",
+   "engine": "trino",
+   "query": "d4",
+   "run": 1,
+   "cold": true,
+   "wall_s": 84.63,
+   "query_id": "20261214_111001_00004_wjzs6",
+   "cell_file": "tuning_trino_cell_20261214T111415Z.json",
+   "hit_pct": null,
+   "source": "not recorded (cache metrics captured only since the caching session)"
+  },
+  {
+   "set": "after",
+   "engine": "trino",
+   "query": "d4",
+   "run": 2,
+   "cold": false,
+   "wall_s": 81.82,
+   "query_id": "20261214_111126_00005_wjzs6",
+   "cell_file": "tuning_trino_cell_20261214T111415Z.json",
+   "hit_pct": null,
+   "source": "not recorded (cache metrics captured only since the caching session)"
+  },
+  {
+   "set": "after",
+   "engine": "trino",
+   "query": "d4",
+   "run": 3,
+   "cold": false,
+   "wall_s": 81.34,
+   "query_id": "20261214_111248_00006_wjzs6",
+   "cell_file": "tuning_trino_cell_20261214T111415Z.json",
+   "hit_pct": null,
+   "source": "not recorded (cache metrics captured only since the caching session)"
+  }
+ ]
+}
