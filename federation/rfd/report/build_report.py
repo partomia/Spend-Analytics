@@ -393,13 +393,21 @@ def hive_tez_summary(text: str) -> str:
 
 # ------------------------------------------------------------------ the report
 
+SIZING_TO = {   # the report's wording of the "To" cell for these SIZING.md rows (the log keeps its full text)
+    "10": "3 workers requested (05:34, again 05:43); the resize was accepted but not applied, so the run stayed at 2 workers",
+    "14": "cache-off attempt (13:42, applied 13:52); the warehouse went to Error at 14:08:48; it was replaced by trino-vw "
+          "and deleted on 2026-12-14",
+}
+
+
 def sizing_rows() -> list[tuple[str, list[str]]]:
     """SIZING.md rows of this PoC (other projects' rows left out), full text: (original number, cells)."""
     out = []
     for ln in (RFD / "SIZING.md").read_text().splitlines():
         mm = re.match(r"^\| (\d+) \| ([^|]+)\| ([^|]+)\| ([^|]+)\| ([^|]+)\|", ln)
         if mm and not re.search(r"(?i)CDE schedules|subledger|sub-ledger", mm.group(3)):
-            out.append((mm.group(1), [mm.group(2).strip(), words(mm.group(3)), words(mm.group(4)), words(mm.group(5))]))
+            out.append((mm.group(1), [mm.group(2).strip(), words(mm.group(3)), words(mm.group(4)),
+                                      SIZING_TO.get(mm.group(1)) or words(mm.group(5))]))
     return out
 
 
