@@ -124,3 +124,41 @@ suspend / start, 3 rounds; `evidence/rfd2b/rfd2b_bench_20261214_110745.json`):
 
 Run to run, the medians moved by -12% (D3) and +6% (D4) on the same size, data and SQL. Speed-ups
 quoted from one run carry about that much noise.
+
+## Tuning (2026-12-14): before and after, equal compute
+
+Method, levers and every run: `TUNING.md`. BEFORE and AFTER were measured the same day with the same
+suspend / start method and 3 rounds (median); all checksums equal across engines and BEFORE/AFTER.
+
+| Query | Engine | 12-12 median s | BEFORE median s | AFTER median s | Gain | What changed |
+|---|---|---:|---:|---:|---:|---|
+| D3 | Hive direct | 74.6 | 77.7 | 23.1 | 3.4x | anchored window (tuned SQL) |
+| D3 | Impala direct (tuple cache off) | 16.3 | 15.7 | 3.0 | 5.3x | anchored window + MT_DOP=16 |
+| D3 | Trino federated | 8.9 | 7.5 | 6.6 | 1.14x | anchored window |
+| D4 | Hive direct | 188.9 | 192.0 | 186.9 | 1.03x | none kept |
+| D4 | Impala direct (tuple cache off) | 229.3 | 212.6 | 35.3 | 6.0x | MT_DOP=16 |
+| D4 | Trino | 80.0 | 83.0 | 81.8 | 1.01x | none kept |
+
+**Drift against 2026-12-12:** every BEFORE is within 15% of the published median except Trino D3
+(7.5 s against 8.9 s, -15.7%), within the run-to-run range already seen for that query (7.8 s on the
+2026-12-14 morning repeat). Same size, data, statistics and SQL.
+
+**Ratios (Trino faster by the factor; below 1 means Trino is slower):**
+
+| Query | Trino vs | BEFORE vs BEFORE | AFTER vs AFTER (headline) |
+|---|---|---:|---:|
+| D3 | Hive direct | 10.4x | 3.5x |
+| D3 | Impala direct | 2.1x | 0.45x (Impala 2.2x faster) |
+| D4 | Hive direct | 2.3x | 2.3x |
+| D4 | Impala direct | 2.6x | 0.43x (Impala 2.3x faster) |
+
+The ratios shrank because the tuning helped the direct engines more: the anchored window gave Hive and
+Impala partition pruning they lacked, and MT_DOP gave Impala the multi-threaded joins and aggregation
+Trino already had. On D3, Hive and Impala read the lake copy of the Oracle table (`customer_dim`) while
+Trino reads Oracle live: the federated comparison is speed plus no copy pipeline to build and keep fresh.
+
+**10x, as measured (Trino AFTER):** D3 against Hive BEFORE 11.8x; against Hive AFTER 3.5x; against
+Impala BEFORE 2.4x; against Impala AFTER 0.45x. D4 against Hive BEFORE 2.3x; against Hive AFTER 2.3x;
+against Impala BEFORE 2.6x; against Impala AFTER 0.43x. So 10x holds only for tuned Trino D3 against
+untuned Hive D3; tuned against tuned, no comparison reaches 10x. The materialized view (D4 in 0.6 s)
+remains a separate, labelled pre-aggregation result.

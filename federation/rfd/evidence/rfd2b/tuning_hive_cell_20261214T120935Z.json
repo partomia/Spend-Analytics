@@ -1,0 +1,254 @@
+{
+ "kind": "cell",
+ "label": "tuned SQL, default settings",
+ "engine": "hive",
+ "sql": "tuned",
+ "settings_variant": "default",
+ "settings": {
+  "hive.query.results.cache.enabled": "false",
+  "hive.tez.exec.print.summary": "true"
+ },
+ "started": "2026-12-14T11:55:50.211080Z",
+ "sizes_before": {
+  "hive": {
+   "status": "Running",
+   "node_count": 2,
+   "min_groups": 1,
+   "max_groups": 1,
+   "executors_ready": 2,
+   "executors_total": 2
+  },
+  "impala": {
+   "status": "Running",
+   "node_count": 10,
+   "min_groups": 5,
+   "max_groups": 10,
+   "executors_ready": 10,
+   "executors_total": 10
+  },
+  "trino": {
+   "status": "Running",
+   "node_count": null,
+   "min_groups": 0,
+   "max_groups": 0,
+   "executors_ready": null,
+   "executors_total": null,
+   "workers_active": 2
+  }
+ },
+ "cycle": {
+  "suspend_s": 35,
+  "start_s": 107,
+  "first_query_s": 3
+ },
+ "runs": [
+  {
+   "engine": "hive",
+   "query": "d3",
+   "sql": "tuned",
+   "sql_sha": "740145497662b14b",
+   "settings": {
+    "hive.query.results.cache.enabled": "false",
+    "hive.tez.exec.print.summary": "true"
+   },
+   "query_id": "hive_20261214115828_9a51afba-d1e5-4838-be63-f82551d4feaf",
+   "wall_s": 32.88,
+   "engine_elapsed_s": null,
+   "cpu_s": 268.03177777,
+   "scanned_bytes": 1566202682.0,
+   "peak_mem_bytes": null,
+   "row_count": 316,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "at": "2026-12-14T11:59:01.250117Z",
+   "run": 1,
+   "cold": true,
+   "single_run": false
+  },
+  {
+   "engine": "hive",
+   "query": "d3",
+   "sql": "tuned",
+   "sql_sha": "740145497662b14b",
+   "settings": {
+    "hive.query.results.cache.enabled": "false",
+    "hive.tez.exec.print.summary": "true"
+   },
+   "query_id": "hive_20261214115903_86eea578-2c43-4e86-89af-7e2556c37b64",
+   "wall_s": 23.06,
+   "engine_elapsed_s": null,
+   "cpu_s": 216.067674212,
+   "scanned_bytes": 0.0,
+   "peak_mem_bytes": null,
+   "row_count": 316,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "at": "2026-12-14T11:59:26.304631Z",
+   "run": 2,
+   "cold": false,
+   "single_run": false
+  },
+  {
+   "engine": "hive",
+   "query": "d3",
+   "sql": "tuned",
+   "sql_sha": "740145497662b14b",
+   "settings": {
+    "hive.query.results.cache.enabled": "false",
+    "hive.tez.exec.print.summary": "true"
+   },
+   "query_id": "hive_20261214115928_93ec53e1-e4ac-4024-b468-e3bf9dd63d45",
+   "wall_s": 22.73,
+   "engine_elapsed_s": null,
+   "cpu_s": 210.967718974,
+   "scanned_bytes": 0.0,
+   "peak_mem_bytes": null,
+   "row_count": 316,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "at": "2026-12-14T11:59:50.949947Z",
+   "run": 3,
+   "cold": false,
+   "single_run": false
+  },
+  {
+   "engine": "hive",
+   "query": "d4",
+   "sql": "tuned",
+   "sql_sha": "4cea80106b9c14d8",
+   "settings": {
+    "hive.query.results.cache.enabled": "false",
+    "hive.tez.exec.print.summary": "true"
+   },
+   "query_id": "hive_20261214115953_28b510cd-ec7d-4d5a-aea9-5c7a88215924",
+   "wall_s": 200.96,
+   "engine_elapsed_s": null,
+   "cpu_s": 3973.03094781,
+   "scanned_bytes": 13546025056.0,
+   "peak_mem_bytes": null,
+   "row_count": 8640,
+   "checksum": {
+    "rows": 8640,
+    "txn_cnt": 1370293929,
+    "total_amt": 4592296344207.0,
+    "cashback_amt": 3845272116.0,
+    "avg_amt": 44904208.0,
+    "avg_risk": 2268.6,
+    "rank_sum": 263520,
+    "zone_month_total": 275537780652000.0
+   },
+   "at": "2026-12-14T12:03:14.129526Z",
+   "run": 1,
+   "cold": true,
+   "single_run": false
+  },
+  {
+   "engine": "hive",
+   "query": "d4",
+   "sql": "tuned",
+   "sql_sha": "4cea80106b9c14d8",
+   "settings": {
+    "hive.query.results.cache.enabled": "false",
+    "hive.tez.exec.print.summary": "true"
+   },
+   "query_id": "hive_20261214120316_16e56a35-fee0-49e6-81c6-ab2ac77fff71",
+   "wall_s": 186.89,
+   "engine_elapsed_s": null,
+   "cpu_s": 3897.044795837,
+   "scanned_bytes": 2971569364.0,
+   "peak_mem_bytes": null,
+   "row_count": 8640,
+   "checksum": {
+    "rows": 8640,
+    "txn_cnt": 1370293929,
+    "total_amt": 4592296344207.0,
+    "cashback_amt": 3845272116.0,
+    "avg_amt": 44904208.0,
+    "avg_risk": 2268.6,
+    "rank_sum": 263520,
+    "zone_month_total": 275537780652000.0
+   },
+   "at": "2026-12-14T12:06:22.887046Z",
+   "run": 2,
+   "cold": false,
+   "single_run": false
+  },
+  {
+   "engine": "hive",
+   "query": "d4",
+   "sql": "tuned",
+   "sql_sha": "4cea80106b9c14d8",
+   "settings": {
+    "hive.query.results.cache.enabled": "false",
+    "hive.tez.exec.print.summary": "true"
+   },
+   "query_id": "hive_20261214120625_7405989a-5a2f-4613-8d0f-0ab9d226f4ed",
+   "wall_s": 185.21,
+   "engine_elapsed_s": null,
+   "cpu_s": 3859.18555273,
+   "scanned_bytes": 654355659.0,
+   "peak_mem_bytes": null,
+   "row_count": 8640,
+   "checksum": {
+    "rows": 8640,
+    "txn_cnt": 1370293929,
+    "total_amt": 4592296344207.0,
+    "cashback_amt": 3845272116.0,
+    "avg_amt": 44904208.0,
+    "avg_risk": 2268.6,
+    "rank_sum": 263520,
+    "zone_month_total": 275537780652000.0
+   },
+   "at": "2026-12-14T12:09:30.097784Z",
+   "run": 3,
+   "cold": false,
+   "single_run": false
+  }
+ ],
+ "sizes_after": {
+  "hive": {
+   "status": "Running",
+   "node_count": 2,
+   "min_groups": 1,
+   "max_groups": 1,
+   "executors_ready": 2,
+   "executors_total": 2
+  },
+  "impala": {
+   "status": "Running",
+   "node_count": 10,
+   "min_groups": 5,
+   "max_groups": 10,
+   "executors_ready": 10,
+   "executors_total": 10
+  },
+  "trino": {
+   "status": "Running",
+   "node_count": null,
+   "min_groups": 0,
+   "max_groups": 0,
+   "executors_ready": null,
+   "executors_total": null,
+   "workers_active": 2
+  }
+ },
+ "median_wall_s": {
+  "d3": 23.06,
+  "d4": 186.89
+ }
+}

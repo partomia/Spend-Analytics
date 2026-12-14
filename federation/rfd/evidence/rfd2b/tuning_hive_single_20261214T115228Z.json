@@ -1,0 +1,100 @@
+{
+ "kind": "single",
+ "label": "lever1_anchor",
+ "engine": "hive",
+ "sql": "tuned",
+ "settings_variant": "default",
+ "settings": {
+  "hive.query.results.cache.enabled": "false",
+  "hive.tez.exec.print.summary": "true"
+ },
+ "started": "2026-12-14T11:51:50.721852Z",
+ "sizes_before": {
+  "hive": {
+   "status": "Running",
+   "node_count": 2,
+   "min_groups": 1,
+   "max_groups": 1,
+   "executors_ready": 2,
+   "executors_total": 2
+  },
+  "impala": {
+   "status": "Running",
+   "node_count": 10,
+   "min_groups": 5,
+   "max_groups": 10,
+   "executors_ready": 10,
+   "executors_total": 10
+  },
+  "trino": {
+   "status": "Running",
+   "node_count": null,
+   "min_groups": 0,
+   "max_groups": 0,
+   "executors_ready": null,
+   "executors_total": null,
+   "workers_active": 2
+  }
+ },
+ "cycle": null,
+ "runs": [
+  {
+   "engine": "hive",
+   "query": "d3",
+   "sql": "tuned",
+   "sql_sha": "740145497662b14b",
+   "settings": {
+    "hive.query.results.cache.enabled": "false",
+    "hive.tez.exec.print.summary": "true"
+   },
+   "query_id": "hive_20261214115158_c2ab0247-ae80-43f8-9d39-fcb916d76387",
+   "wall_s": 24.72,
+   "engine_elapsed_s": null,
+   "cpu_s": 214.023134965,
+   "scanned_bytes": 0.0,
+   "peak_mem_bytes": null,
+   "row_count": 316,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "at": "2026-12-14T11:52:22.881408Z",
+   "run": 1,
+   "cold": false,
+   "single_run": true
+  }
+ ],
+ "sizes_after": {
+  "hive": {
+   "status": "Running",
+   "node_count": 2,
+   "min_groups": 1,
+   "max_groups": 1,
+   "executors_ready": 2,
+   "executors_total": 2
+  },
+  "impala": {
+   "status": "Running",
+   "node_count": 10,
+   "min_groups": 5,
+   "max_groups": 10,
+   "executors_ready": 10,
+   "executors_total": 10
+  },
+  "trino": {
+   "status": "Running",
+   "node_count": null,
+   "min_groups": 0,
+   "max_groups": 0,
+   "executors_ready": null,
+   "executors_total": null,
+   "workers_active": 2
+  }
+ },
+ "median_wall_s": {
+  "d3": 24.72
+ }
+}

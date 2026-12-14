@@ -1,0 +1,105 @@
+{
+ "kind": "single",
+ "label": "lever5_split_grouping",
+ "engine": "hive",
+ "sql": "default",
+ "settings_variant": "default",
+ "settings": {
+  "hive.query.results.cache.enabled": "false",
+  "hive.tez.exec.print.summary": "true",
+  "tez.grouping.min-size": "268435456"
+ },
+ "started": "2026-12-14T11:52:28.448123Z",
+ "sizes_before": {
+  "hive": {
+   "status": "Running",
+   "node_count": 2,
+   "min_groups": 1,
+   "max_groups": 1,
+   "executors_ready": 2,
+   "executors_total": 2
+  },
+  "impala": {
+   "status": "Running",
+   "node_count": 10,
+   "min_groups": 5,
+   "max_groups": 10,
+   "executors_ready": 10,
+   "executors_total": 10
+  },
+  "trino": {
+   "status": "Running",
+   "node_count": null,
+   "min_groups": 0,
+   "max_groups": 0,
+   "executors_ready": null,
+   "executors_total": null,
+   "workers_active": 2
+  }
+ },
+ "cycle": null,
+ "runs": [
+  {
+   "engine": "hive",
+   "query": "d4",
+   "sql": "default",
+   "sql_sha": "4cea80106b9c14d8",
+   "settings": {
+    "hive.query.results.cache.enabled": "false",
+    "hive.tez.exec.print.summary": "true",
+    "tez.grouping.min-size": "268435456"
+   },
+   "query_id": "hive_20261214115237_4b2b08f8-c899-471b-bea8-3ed65be227d9",
+   "wall_s": 187.33,
+   "engine_elapsed_s": null,
+   "cpu_s": 3967.387664689,
+   "scanned_bytes": 421456181.0,
+   "peak_mem_bytes": null,
+   "row_count": 8640,
+   "checksum": {
+    "rows": 8640,
+    "txn_cnt": 1370293929,
+    "total_amt": 4592296344207.0,
+    "cashback_amt": 3845272116.0,
+    "avg_amt": 44904208.0,
+    "avg_risk": 2268.6,
+    "rank_sum": 263520,
+    "zone_month_total": 275537780652000.0
+   },
+   "at": "2026-12-14T11:55:44.349934Z",
+   "run": 1,
+   "cold": false,
+   "single_run": true
+  }
+ ],
+ "sizes_after": {
+  "hive": {
+   "status": "Running",
+   "node_count": 2,
+   "min_groups": 1,
+   "max_groups": 1,
+   "executors_ready": 2,
+   "executors_total": 2
+  },
+  "impala": {
+   "status": "Running",
+   "node_count": 10,
+   "min_groups": 5,
+   "max_groups": 10,
+   "executors_ready": 10,
+   "executors_total": 10
+  },
+  "trino": {
+   "status": "Running",
+   "node_count": null,
+   "min_groups": 0,
+   "max_groups": 0,
+   "executors_ready": null,
+   "executors_total": null,
+   "workers_active": 2
+  }
+ },
+ "median_wall_s": {
+  "d4": 187.33
+ }
+}

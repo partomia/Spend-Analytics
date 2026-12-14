@@ -28,9 +28,22 @@ Session: `docs/sessions/RFD_2B_SESSION.md`. All instance types are r5d.4xlarge (
 | 9 | 2026-12-13 06:14-06:16 | CAI app `Sub-ledger Reconciliation Cockpit` (project rsingh-subledger, Second Resource Group) | 4 vCPU / 8 GB | **2 vCPU / 8 GB** (API v2 PATCH; the app restarted, about 2 min down) | Ravi: free per-user CAI quota. With about 13 vCPU of quota and 11 in long-running apps and models, 4 vCPU sub-ledger jobs could not schedule (training stopped after 20 min on 2026-12-13). Now 9 vCPU long-running, so one 4 vCPU job fits | Back to 4 vCPU when the quota is raised. **Drift:** `ci/cai_profiles.py` on `feature/subledger` still says 4 vCPU, so a `setup_cai --profile subledger` apply would revert this |
 | 10 | 2026-12-14 05:34-05:47 | federal-trino-1 | 1 coordinator + 2 workers | requested **3 workers**: `--node-count 3` (05:34), then `--autoscaling {minClusters:3,maxClusters:3}` (05:43) | POC_CLOSURE A3: the deck's 3-worker sizing | **Not applied**: 2 workers stayed active through a suspend / start (05:35-05:37) and 4 min after the autoscaling request (the API keeps reporting 0-0). The D3 / D4 runs of 05:37-05:41 therefore ran at 2 workers (`evidence/rfd2b/rfd2b_bench_20261214_110745.json`). Both requests set back at 05:47 (`--node-count 2`, autoscaling 0-0). The CLI (0.9.163) has no Trino worker option; the resize needs the CDW UI |
 | 11 | 2026-12-14 07:02-07:21 | CAI project rsingh-subledger: app `Sub-ledger Reconciliation Cockpit` and model `subledger-scorer` | running (2 + 2 vCPU) | **stopped 07:02:18-07:02:27** (`platform_ctl.py stop --project subledger --only cai`, from `feature/subledger`) | Ravi: free CAI quota for one `fed-spend-api` deployment (D7). It still did not deploy in 15 min (07:03-07:18) with about 5 of ~13 vCPU in use, so the quota was not the cause | **Restarted 07:19-07:21**: the scorer's restart returned HTTP 500 `restartModelNotFound` (known CAI issue), so a new deployment of the same build a5a8312e (2 vCPU / 8 GB, 1 replica, same environment) was created: deployed 07:20:59; Cockpit `:restart`, APPLICATION_RUNNING 07:20:59, HTTP 302 to login. Down about 18 min |
+| 12 | 2026-12-14 11:30 | federal-hive-1 | autoscaling 1-10 groups (2 executors) | 1-1 group (2 executors, 32 vCPU) | POC_TUNING: equal compute for the Hive measurement block | **Reverted** 12:10-12:14:31 (autoscaling 1-10, 2 executors, Running; the update restarted the VW, about 2 min) |
+| 13 | 2026-12-14 12:14-12:25 | federal-impala-1 | 10 executors, autoscaling 5-10 groups | **2 executors (32 vCPU)**, autoscaling 1-1 (`--node-count 2`, applied by a suspend / start at 12:23-12:25; Impala unavailable about 10 min in all) | POC_TUNING: equal compute for the Impala measurement block | **Reverted** 13:02-13:08:38 (`--node-count 10`, autoscaling 5-10; Running with 10 executors; applied by the update itself, about 6 min) |
 
 Approved plan ("go", 2026-12-12): reduce the existing Impala warehouse for the fair benchmark instead
 of creating a new one; Hive, Trino, Oracle and MySQL as the analysis fits.
+
+## Before the tuning pass (POC_TUNING, read 2026-12-14 10:46 UTC)
+
+| Warehouse | Status | Executors / workers | Autoscaling groups |
+|---|---|---|---|
+| federal-hive-1 | Running | 2 executors | 1-10 |
+| federal-impala-1 | Running | 10 executors | 5-10 |
+| federal-trino-1 | Running | 2 workers | 0-0 (none) |
+
+The tuning measurements need 2 executors per engine (32 worker vCPU). Impala and Hive are resized just
+before their own measurement block and reverted immediately after (rows below).
 
 ## Revert plan after the PoC
 

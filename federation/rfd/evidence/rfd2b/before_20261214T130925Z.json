@@ -1,0 +1,199 @@
+{
+ "definition": "BEFORE = cell (default SQL, default settings) per engine",
+ "kept_tuned_settings": {
+  "trino": {},
+  "impala": {
+   "MT_DOP": "16"
+  },
+  "hive": {}
+ },
+ "reference_checksums": {
+  "d3": {
+   "rows": 316,
+   "customers": 1591359,
+   "txns": 20805082,
+   "spend_90d": 139966112066.0,
+   "avg_categories_used": 849.0
+  },
+  "d4": {
+   "rows": 8640,
+   "txn_cnt": 1370293929,
+   "total_amt": 4592296344207.0,
+   "cashback_amt": 3845272116.0,
+   "avg_amt": 44904212.0,
+   "avg_risk": 2268.6,
+   "rank_sum": 263520,
+   "zone_month_total": 275537780652000.0
+  }
+ },
+ "cells": {
+  "hive": {
+   "file": "tuning_hive_cell_20261214T115150Z.json",
+   "engine": "hive",
+   "sql": "default",
+   "settings": {
+    "hive.query.results.cache.enabled": "false",
+    "hive.tez.exec.print.summary": "true"
+   },
+   "label": "BEFORE (default SQL, default settings)",
+   "sizes": {
+    "status": "Running",
+    "node_count": 2,
+    "min_groups": 1,
+    "max_groups": 1,
+    "executors_ready": 2,
+    "executors_total": 2
+   },
+   "queries": {
+    "d3": {
+     "runs": 3,
+     "cold_s": 103.01,
+     "median_s": 77.73,
+     "cpu_s": 1445.27,
+     "read_gb": 0.0,
+     "cold_read_gb": 14.13,
+     "peak_gb": null,
+     "sql_sha": "837850d770b9f121",
+     "checksum": {
+      "rows": 316,
+      "customers": 1591359,
+      "txns": 20805082,
+      "spend_90d": 139966112066.0,
+      "avg_categories_used": 849.0
+     }
+    },
+    "d4": {
+     "runs": 3,
+     "cold_s": 200.51,
+     "median_s": 192.01,
+     "cpu_s": 3974.42,
+     "read_gb": 1.85,
+     "cold_read_gb": 6.67,
+     "peak_gb": null,
+     "sql_sha": "4cea80106b9c14d8",
+     "checksum": {
+      "rows": 8640,
+      "txn_cnt": 1370293929,
+      "total_amt": 4592296344207.0,
+      "cashback_amt": 3845272116.0,
+      "avg_amt": 44904208.0,
+      "avg_risk": 2268.6,
+      "rank_sum": 263520,
+      "zone_month_total": 275537780652000.0
+     }
+    }
+   }
+  },
+  "impala": {
+   "file": "tuning_impala_cell_20261214T123727Z.json",
+   "engine": "impala",
+   "sql": "default",
+   "settings": {
+    "ENABLE_TUPLE_CACHE": "0"
+   },
+   "label": "BEFORE (default SQL, default settings; cold after the 12:23-12:25 suspend/start)",
+   "sizes": {
+    "status": "Running",
+    "node_count": 2,
+    "min_groups": 1,
+    "max_groups": 1,
+    "executors_ready": 2,
+    "executors_total": 2
+   },
+   "queries": {
+    "d3": {
+     "runs": 3,
+     "cold_s": 25.31,
+     "median_s": 15.68,
+     "cpu_s": 99.0,
+     "read_gb": 5.57,
+     "cold_read_gb": 5.57,
+     "peak_gb": 1.85,
+     "sql_sha": "4e4095ad6edba59b",
+     "checksum": {
+      "rows": 316,
+      "customers": 1591359,
+      "txns": 20805082,
+      "spend_90d": 139966112066.0,
+      "avg_categories_used": 849.0
+     }
+    },
+    "d4": {
+     "runs": 3,
+     "cold_s": 217.26,
+     "median_s": 212.55,
+     "cpu_s": 567.0,
+     "read_gb": 14.84,
+     "cold_read_gb": 14.84,
+     "peak_gb": 3.27,
+     "sql_sha": "4cea80106b9c14d8",
+     "checksum": {
+      "rows": 8640,
+      "txn_cnt": 1370293929,
+      "total_amt": 4592296344207.0,
+      "cashback_amt": 3845272116.0,
+      "avg_amt": 44904208.0,
+      "avg_risk": 2268.6,
+      "rank_sum": 263520,
+      "zone_month_total": 275537780652000.0
+     }
+    }
+   }
+  },
+  "trino": {
+   "file": "tuning_trino_cell_20261214T105351Z.json",
+   "engine": "trino",
+   "sql": "default",
+   "settings": {},
+   "label": "BEFORE (default SQL, default settings)",
+   "sizes": {
+    "status": "Running",
+    "node_count": null,
+    "min_groups": 0,
+    "max_groups": 0,
+    "executors_ready": null,
+    "executors_total": null,
+    "workers_active": 2
+   },
+   "queries": {
+    "d3": {
+     "runs": 3,
+     "cold_s": 24.48,
+     "median_s": 7.5,
+     "cpu_s": 102.0,
+     "read_gb": 1.88,
+     "cold_read_gb": 1.88,
+     "peak_gb": 0.58,
+     "sql_sha": "b220cccee0a22ed5",
+     "checksum": {
+      "rows": 316,
+      "customers": 1591359,
+      "txns": 20805082,
+      "spend_90d": 139966112066.0,
+      "avg_categories_used": 849.0
+     }
+    },
+    "d4": {
+     "runs": 3,
+     "cold_s": 86.59,
+     "median_s": 82.96,
+     "cpu_s": 2415.0,
+     "read_gb": 14.99,
+     "cold_read_gb": 14.99,
+     "peak_gb": 5.17,
+     "sql_sha": "4cea80106b9c14d8",
+     "checksum": {
+      "rows": 8640,
+      "txn_cnt": 1370293929,
+      "total_amt": 4592296344207.0,
+      "cashback_amt": 3845272116.0,
+      "avg_amt": 44904212.0,
+      "avg_risk": 2268.6,
+      "rank_sum": 263520,
+      "zone_month_total": 275537780652000.0
+     }
+    }
+   }
+  }
+ }
+}

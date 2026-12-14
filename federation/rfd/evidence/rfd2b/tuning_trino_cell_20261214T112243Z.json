@@ -1,0 +1,262 @@
+{
+ "kind": "cell",
+ "label": "default SQL, tuned settings",
+ "engine": "trino",
+ "sql": "default",
+ "settings_variant": "tuned",
+ "settings": {
+  "join_distribution_type": "BROADCAST"
+ },
+ "started": "2026-12-14T11:15:34.044839Z",
+ "sizes_before": {
+  "hive": {
+   "status": "Running",
+   "node_count": 2,
+   "min_groups": 1,
+   "max_groups": 10,
+   "executors_ready": 2,
+   "executors_total": 2
+  },
+  "impala": {
+   "status": "Running",
+   "node_count": 10,
+   "min_groups": 5,
+   "max_groups": 10,
+   "executors_ready": 10,
+   "executors_total": 10
+  },
+  "trino": {
+   "status": "Running",
+   "node_count": null,
+   "min_groups": 0,
+   "max_groups": 0,
+   "executors_ready": null,
+   "executors_total": null,
+   "workers_active": 2
+  }
+ },
+ "cycle": {
+  "suspend_s": 44,
+  "start_s": 77,
+  "first_query_s": 2
+ },
+ "runs": [
+  {
+   "engine": "trino",
+   "query": "d3",
+   "sql": "default",
+   "sql_sha": "b220cccee0a22ed5",
+   "settings": {
+    "join_distribution_type": "BROADCAST"
+   },
+   "query_id": "20261214_111748_00001_znrs9",
+   "wall_s": 13.77,
+   "engine_elapsed_s": 13.48,
+   "cpu_s": 136.79999999999998,
+   "scanned_bytes": 1883357698.0,
+   "peak_mem_bytes": 626964290.0,
+   "row_count": 316,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "at": "2026-12-14T11:18:02.100684Z",
+   "oracle_host_cpu": {
+    "samples": 14,
+    "max_pct": 16,
+    "avg_pct": 7.4
+   },
+   "run": 1,
+   "cold": true,
+   "single_run": false
+  },
+  {
+   "engine": "trino",
+   "query": "d3",
+   "sql": "default",
+   "sql_sha": "b220cccee0a22ed5",
+   "settings": {
+    "join_distribution_type": "BROADCAST"
+   },
+   "query_id": "20261214_111804_00002_znrs9",
+   "wall_s": 8.47,
+   "engine_elapsed_s": 8.23,
+   "cpu_s": 99.6,
+   "scanned_bytes": 1883357698.0,
+   "peak_mem_bytes": 573656545.0,
+   "row_count": 316,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "at": "2026-12-14T11:18:12.870241Z",
+   "oracle_host_cpu": {
+    "samples": 10,
+    "max_pct": 27,
+    "avg_pct": 10.3
+   },
+   "run": 2,
+   "cold": false,
+   "single_run": false
+  },
+  {
+   "engine": "trino",
+   "query": "d3",
+   "sql": "default",
+   "sql_sha": "b220cccee0a22ed5",
+   "settings": {
+    "join_distribution_type": "BROADCAST"
+   },
+   "query_id": "20261214_111815_00003_znrs9",
+   "wall_s": 6.76,
+   "engine_elapsed_s": 6.51,
+   "cpu_s": 81.0,
+   "scanned_bytes": 1883357698.0,
+   "peak_mem_bytes": 620742525.0,
+   "row_count": 316,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "at": "2026-12-14T11:18:21.890605Z",
+   "oracle_host_cpu": {
+    "samples": 8,
+    "max_pct": 18,
+    "avg_pct": 10.6
+   },
+   "run": 3,
+   "cold": false,
+   "single_run": false
+  },
+  {
+   "engine": "trino",
+   "query": "d4",
+   "sql": "default",
+   "sql_sha": "4cea80106b9c14d8",
+   "settings": {
+    "join_distribution_type": "BROADCAST"
+   },
+   "query_id": "20261214_111822_00004_znrs9",
+   "wall_s": 86.44,
+   "engine_elapsed_s": 85.8,
+   "cpu_s": 2475.0,
+   "scanned_bytes": 14992094269.0,
+   "peak_mem_bytes": 5203803596.0,
+   "row_count": 8640,
+   "checksum": {
+    "rows": 8640,
+    "txn_cnt": 1370293929,
+    "total_amt": 4592296344207.0,
+    "cashback_amt": 3845272116.0,
+    "avg_amt": 44904212.0,
+    "avg_risk": 2268.6,
+    "rank_sum": 263520,
+    "zone_month_total": 275537780652000.0
+   },
+   "at": "2026-12-14T11:19:49.944017Z",
+   "run": 1,
+   "cold": true,
+   "single_run": false
+  },
+  {
+   "engine": "trino",
+   "query": "d4",
+   "sql": "default",
+   "sql_sha": "4cea80106b9c14d8",
+   "settings": {
+    "join_distribution_type": "BROADCAST"
+   },
+   "query_id": "20261214_111950_00005_znrs9",
+   "wall_s": 83.32,
+   "engine_elapsed_s": 82.8,
+   "cpu_s": 2429.4,
+   "scanned_bytes": 14992094269.0,
+   "peak_mem_bytes": 5157526400.0,
+   "row_count": 8640,
+   "checksum": {
+    "rows": 8640,
+    "txn_cnt": 1370293929,
+    "total_amt": 4592296344207.0,
+    "cashback_amt": 3845272116.0,
+    "avg_amt": 44904212.0,
+    "avg_risk": 2268.6,
+    "rank_sum": 263520,
+    "zone_month_total": 275537780652000.0
+   },
+   "at": "2026-12-14T11:21:13.839520Z",
+   "run": 2,
+   "cold": false,
+   "single_run": false
+  },
+  {
+   "engine": "trino",
+   "query": "d4",
+   "sql": "default",
+   "sql_sha": "4cea80106b9c14d8",
+   "settings": {
+    "join_distribution_type": "BROADCAST"
+   },
+   "query_id": "20261214_112114_00006_znrs9",
+   "wall_s": 83.05,
+   "engine_elapsed_s": 82.8,
+   "cpu_s": 2431.2000000000003,
+   "scanned_bytes": 14992094269.0,
+   "peak_mem_bytes": 5372712627.0,
+   "row_count": 8640,
+   "checksum": {
+    "rows": 8640,
+    "txn_cnt": 1370293929,
+    "total_amt": 4592296344207.0,
+    "cashback_amt": 3845272116.0,
+    "avg_amt": 44904212.0,
+    "avg_risk": 2268.6,
+    "rank_sum": 263520,
+    "zone_month_total": 275537780652000.0
+   },
+   "at": "2026-12-14T11:22:37.494894Z",
+   "run": 3,
+   "cold": false,
+   "single_run": false
+  }
+ ],
+ "sizes_after": {
+  "hive": {
+   "status": "Running",
+   "node_count": 2,
+   "min_groups": 1,
+   "max_groups": 10,
+   "executors_ready": 2,
+   "executors_total": 2
+  },
+  "impala": {
+   "status": "Running",
+   "node_count": 10,
+   "min_groups": 5,
+   "max_groups": 10,
+   "executors_ready": 10,
+   "executors_total": 10
+  },
+  "trino": {
+   "status": "Running",
+   "node_count": null,
+   "min_groups": 0,
+   "max_groups": 0,
+   "executors_ready": null,
+   "executors_total": null,
+   "workers_active": 2
+  }
+ },
+ "median_wall_s": {
+  "d3": 8.47,
+  "d4": 83.32
+ }
+}

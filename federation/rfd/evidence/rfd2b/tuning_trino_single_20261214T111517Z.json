@@ -1,0 +1,103 @@
+{
+ "kind": "single",
+ "label": "lever1+8+7 (Oracle covering index)",
+ "engine": "trino",
+ "sql": "tuned",
+ "settings_variant": "tuned",
+ "settings": {
+  "join_distribution_type": "BROADCAST"
+ },
+ "started": "2026-12-14T11:14:46.834466Z",
+ "sizes_before": {
+  "hive": {
+   "status": "Running",
+   "node_count": 2,
+   "min_groups": 1,
+   "max_groups": 10,
+   "executors_ready": 2,
+   "executors_total": 2
+  },
+  "impala": {
+   "status": "Running",
+   "node_count": 10,
+   "min_groups": 5,
+   "max_groups": 10,
+   "executors_ready": 10,
+   "executors_total": 10
+  },
+  "trino": {
+   "status": "Running",
+   "node_count": null,
+   "min_groups": 0,
+   "max_groups": 0,
+   "executors_ready": null,
+   "executors_total": null,
+   "workers_active": 2
+  }
+ },
+ "cycle": null,
+ "runs": [
+  {
+   "engine": "trino",
+   "query": "d3",
+   "sql": "tuned",
+   "sql_sha": "182c97add0c35ae9",
+   "settings": {
+    "join_distribution_type": "BROADCAST"
+   },
+   "query_id": "20261214_111454_00009_wjzs6",
+   "wall_s": 5.0,
+   "engine_elapsed_s": 4.78,
+   "cpu_s": 48.9,
+   "scanned_bytes": 604557006.0,
+   "peak_mem_bytes": 555661857.0,
+   "row_count": 316,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "at": "2026-12-14T11:14:59.286208Z",
+   "oracle_host_cpu": {
+    "samples": 6,
+    "max_pct": 17,
+    "avg_pct": 11.0
+   },
+   "run": 1,
+   "cold": false,
+   "single_run": true
+  }
+ ],
+ "sizes_after": {
+  "hive": {
+   "status": "Running",
+   "node_count": 2,
+   "min_groups": 1,
+   "max_groups": 10,
+   "executors_ready": 2,
+   "executors_total": 2
+  },
+  "impala": {
+   "status": "Running",
+   "node_count": 10,
+   "min_groups": 5,
+   "max_groups": 10,
+   "executors_ready": 10,
+   "executors_total": 10
+  },
+  "trino": {
+   "status": "Running",
+   "node_count": null,
+   "min_groups": 0,
+   "max_groups": 0,
+   "executors_ready": null,
+   "executors_total": null,
+   "workers_active": 2
+  }
+ },
+ "median_wall_s": {
+  "d3": 5.0
+ }
+}

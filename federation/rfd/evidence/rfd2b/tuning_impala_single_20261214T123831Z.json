@@ -1,0 +1,103 @@
+{
+ "kind": "single",
+ "label": "lever2_mt_dop",
+ "engine": "impala",
+ "sql": "default",
+ "settings_variant": "default",
+ "settings": {
+  "ENABLE_TUPLE_CACHE": "0",
+  "MT_DOP": "16"
+ },
+ "started": "2026-12-14T12:37:45.888225Z",
+ "sizes_before": {
+  "hive": {
+   "status": "Running",
+   "node_count": 2,
+   "min_groups": 1,
+   "max_groups": 10,
+   "executors_ready": 2,
+   "executors_total": 2
+  },
+  "impala": {
+   "status": "Running",
+   "node_count": 2,
+   "min_groups": 1,
+   "max_groups": 1,
+   "executors_ready": 2,
+   "executors_total": 2
+  },
+  "trino": {
+   "status": "Running",
+   "node_count": null,
+   "min_groups": 0,
+   "max_groups": 0,
+   "executors_ready": null,
+   "executors_total": null,
+   "workers_active": 2
+  }
+ },
+ "cycle": null,
+ "runs": [
+  {
+   "engine": "impala",
+   "query": "d4",
+   "sql": "default",
+   "sql_sha": "4cea80106b9c14d8",
+   "settings": {
+    "ENABLE_TUPLE_CACHE": "0",
+    "MT_DOP": "16"
+   },
+   "query_id": "7f4cafc16813751c:523c96bc00000000",
+   "wall_s": 33.12,
+   "engine_elapsed_s": null,
+   "cpu_s": 870.0,
+   "scanned_bytes": 14837346885.0,
+   "peak_mem_bytes": 7297166213.12,
+   "row_count": 8640,
+   "checksum": {
+    "rows": 8640,
+    "txn_cnt": 1370293929,
+    "total_amt": 4592296344207.0,
+    "cashback_amt": 3845272116.0,
+    "avg_amt": 44904208.0,
+    "avg_risk": 2268.6,
+    "rank_sum": 263520,
+    "zone_month_total": 275537780652000.0
+   },
+   "at": "2026-12-14T12:38:25.686896Z",
+   "run": 1,
+   "cold": false,
+   "single_run": true
+  }
+ ],
+ "sizes_after": {
+  "hive": {
+   "status": "Running",
+   "node_count": 2,
+   "min_groups": 1,
+   "max_groups": 10,
+   "executors_ready": 2,
+   "executors_total": 2
+  },
+  "impala": {
+   "status": "Running",
+   "node_count": 2,
+   "min_groups": 1,
+   "max_groups": 1,
+   "executors_ready": 2,
+   "executors_total": 2
+  },
+  "trino": {
+   "status": "Running",
+   "node_count": null,
+   "min_groups": 0,
+   "max_groups": 0,
+   "executors_ready": null,
+   "executors_total": null,
+   "workers_active": 2
+  }
+ },
+ "median_wall_s": {
+  "d4": 33.12
+ }
+}

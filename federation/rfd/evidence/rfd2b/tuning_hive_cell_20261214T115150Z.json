@@ -1,0 +1,257 @@
+{
+ "kind": "cell",
+ "label": "BEFORE (default SQL, default settings)",
+ "engine": "hive",
+ "sql": "default",
+ "settings_variant": "default",
+ "settings": {
+  "hive.query.results.cache.enabled": "false",
+  "hive.tez.exec.print.summary": "true"
+ },
+ "started": "2026-12-14T11:34:44.161155Z",
+ "sizes_before": {
+  "hive": {
+   "status": "Running",
+   "node_count": 2,
+   "min_groups": 1,
+   "max_groups": 1,
+   "executors_ready": 2,
+   "executors_total": 2
+  },
+  "impala": {
+   "status": "Running",
+   "node_count": 10,
+   "min_groups": 5,
+   "max_groups": 10,
+   "executors_ready": 10,
+   "executors_total": 10
+  },
+  "trino": {
+   "status": "Running",
+   "node_count": null,
+   "min_groups": 0,
+   "max_groups": 0,
+   "executors_ready": null,
+   "executors_total": null,
+   "workers_active": 2
+  }
+ },
+ "cycle": {
+  "suspend_s": 42,
+  "start_s": 107,
+  "first_query_s": 8
+ },
+ "runs": [
+  {
+   "engine": "hive",
+   "query": "d3",
+   "sql": "default",
+   "sql_sha": "837850d770b9f121",
+   "settings": {
+    "hive.query.results.cache.enabled": "false",
+    "hive.tez.exec.print.summary": "true"
+   },
+   "query_id": "hive_20261214113734_150415fc-a64b-457e-b44c-35bfc6f36a65",
+   "wall_s": 103.01,
+   "engine_elapsed_s": null,
+   "cpu_s": 1528.128728063,
+   "scanned_bytes": 14133512066.0,
+   "peak_mem_bytes": null,
+   "row_count": 316,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "at": "2026-12-14T11:39:16.959162Z",
+   "run": 1,
+   "cold": true,
+   "single_run": false
+  },
+  {
+   "engine": "hive",
+   "query": "d3",
+   "sql": "default",
+   "sql_sha": "837850d770b9f121",
+   "settings": {
+    "hive.query.results.cache.enabled": "false",
+    "hive.tez.exec.print.summary": "true"
+   },
+   "query_id": "hive_20261214113919_a2086d86-1d1f-4022-aeb3-3625a63c5bb9",
+   "wall_s": 77.73,
+   "engine_elapsed_s": null,
+   "cpu_s": 1445.266470478,
+   "scanned_bytes": 0.0,
+   "peak_mem_bytes": null,
+   "row_count": 316,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "at": "2026-12-14T11:40:36.666459Z",
+   "run": 2,
+   "cold": false,
+   "single_run": false
+  },
+  {
+   "engine": "hive",
+   "query": "d3",
+   "sql": "default",
+   "sql_sha": "837850d770b9f121",
+   "settings": {
+    "hive.query.results.cache.enabled": "false",
+    "hive.tez.exec.print.summary": "true"
+   },
+   "query_id": "hive_20261214114038_de4c9e0b-c23d-4c05-8573-b2cf82d546e3",
+   "wall_s": 75.14,
+   "engine_elapsed_s": null,
+   "cpu_s": 1420.973137636,
+   "scanned_bytes": 0.0,
+   "peak_mem_bytes": null,
+   "row_count": 316,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "at": "2026-12-14T11:41:53.726753Z",
+   "run": 3,
+   "cold": false,
+   "single_run": false
+  },
+  {
+   "engine": "hive",
+   "query": "d4",
+   "sql": "default",
+   "sql_sha": "4cea80106b9c14d8",
+   "settings": {
+    "hive.query.results.cache.enabled": "false",
+    "hive.tez.exec.print.summary": "true"
+   },
+   "query_id": "hive_20261214114156_6c861043-cfee-4b4a-b2a0-a18938c37ffb",
+   "wall_s": 200.51,
+   "engine_elapsed_s": null,
+   "cpu_s": 4064.475654436,
+   "scanned_bytes": 6666088826.0,
+   "peak_mem_bytes": null,
+   "row_count": 8640,
+   "checksum": {
+    "rows": 8640,
+    "txn_cnt": 1370293929,
+    "total_amt": 4592296344207.0,
+    "cashback_amt": 3845272116.0,
+    "avg_amt": 44904208.0,
+    "avg_risk": 2268.6,
+    "rank_sum": 263520,
+    "zone_month_total": 275537780652000.0
+   },
+   "at": "2026-12-14T11:45:16.521197Z",
+   "run": 1,
+   "cold": true,
+   "single_run": false,
+   "checksum_note": "flagged INVALID at run time by a strict comparison against Trino's D4; re-checked 2026-12-14 12:10 UTC with the per-row rounding tolerance for the averages (tune_rfd2b.same): equal"
+  },
+  {
+   "engine": "hive",
+   "query": "d4",
+   "sql": "default",
+   "sql_sha": "4cea80106b9c14d8",
+   "settings": {
+    "hive.query.results.cache.enabled": "false",
+    "hive.tez.exec.print.summary": "true"
+   },
+   "query_id": "hive_20261214114518_ad01552d-93eb-403f-b526-36d79f6aa47c",
+   "wall_s": 192.01,
+   "engine_elapsed_s": null,
+   "cpu_s": 3974.422874999,
+   "scanned_bytes": 1852268161.0,
+   "peak_mem_bytes": null,
+   "row_count": 8640,
+   "checksum": {
+    "rows": 8640,
+    "txn_cnt": 1370293929,
+    "total_amt": 4592296344207.0,
+    "cashback_amt": 3845272116.0,
+    "avg_amt": 44904208.0,
+    "avg_risk": 2268.6,
+    "rank_sum": 263520,
+    "zone_month_total": 275537780652000.0
+   },
+   "at": "2026-12-14T11:48:30.490228Z",
+   "run": 2,
+   "cold": false,
+   "single_run": false,
+   "checksum_note": "flagged INVALID at run time by a strict comparison against Trino's D4; re-checked 2026-12-14 12:10 UTC with the per-row rounding tolerance for the averages (tune_rfd2b.same): equal"
+  },
+  {
+   "engine": "hive",
+   "query": "d4",
+   "sql": "default",
+   "sql_sha": "4cea80106b9c14d8",
+   "settings": {
+    "hive.query.results.cache.enabled": "false",
+    "hive.tez.exec.print.summary": "true"
+   },
+   "query_id": "hive_20261214114832_512c1c69-0ef7-45c9-a055-840a41d4124b",
+   "wall_s": 191.27,
+   "engine_elapsed_s": null,
+   "cpu_s": 3940.146259035,
+   "scanned_bytes": 1060832900.0,
+   "peak_mem_bytes": null,
+   "row_count": 8640,
+   "checksum": {
+    "rows": 8640,
+    "txn_cnt": 1370293929,
+    "total_amt": 4592296344207.0,
+    "cashback_amt": 3845272116.0,
+    "avg_amt": 44904208.0,
+    "avg_risk": 2268.6,
+    "rank_sum": 263520,
+    "zone_month_total": 275537780652000.0
+   },
+   "at": "2026-12-14T11:51:43.697066Z",
+   "run": 3,
+   "cold": false,
+   "single_run": false,
+   "checksum_note": "flagged INVALID at run time by a strict comparison against Trino's D4; re-checked 2026-12-14 12:10 UTC with the per-row rounding tolerance for the averages (tune_rfd2b.same): equal"
+  }
+ ],
+ "sizes_after": {
+  "hive": {
+   "status": "Running",
+   "node_count": 2,
+   "min_groups": 1,
+   "max_groups": 1,
+   "executors_ready": 2,
+   "executors_total": 2
+  },
+  "impala": {
+   "status": "Running",
+   "node_count": 10,
+   "min_groups": 5,
+   "max_groups": 10,
+   "executors_ready": 10,
+   "executors_total": 10
+  },
+  "trino": {
+   "status": "Running",
+   "node_count": null,
+   "min_groups": 0,
+   "max_groups": 0,
+   "executors_ready": null,
+   "executors_total": null,
+   "workers_active": 2
+  }
+ },
+ "median_wall_s": {
+  "d3": 77.73,
+  "d4": 192.01
+ }
+}
