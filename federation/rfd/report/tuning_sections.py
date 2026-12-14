@@ -20,6 +20,8 @@ from statistics import median
 
 import matplotlib.pyplot as plt
 
+from neutral import N
+
 RFD = Path(__file__).resolve().parents[1]
 ROOT = RFD.parents[1]
 EV = RFD / "evidence" / "rfd2b"
@@ -119,15 +121,15 @@ def grouped_bars(cats, series: dict[str, list], title, path: Path, ylabel="media
     colors = ["#9DB4CF", "#2F5D8A", "#C9772E", "#5E8C5A"]
     for i, (name, vals) in enumerate(series.items()):
         xs = [x + (i - (n - 1) / 2) * w for x in range(len(cats))]
-        b = ax.bar(xs, vals, w, label=name, color=colors[i % len(colors)])
+        b = ax.bar(xs, vals, w, label=N(name), color=colors[i % len(colors)])
         for rect, v in zip(b, vals):
             ax.text(rect.get_x() + rect.get_width() / 2, rect.get_height(), f"{v:,.1f}", ha="center", va="bottom", fontsize=6.5)
     ax.set_xticks(range(len(cats)))
-    ax.set_xticklabels(cats, fontsize=8)
+    ax.set_xticklabels([N(c) for c in cats], fontsize=8)
     ax.set_ylabel(ylabel, fontsize=8)
     if log:
         ax.set_yscale("log")
-    ax.set_title(title, fontsize=9)
+    ax.set_title(N(title), fontsize=9)
     ax.legend(fontsize=7)
     ax.spines[["top", "right"]].set_visible(False)
     ax.tick_params(axis="y", labelsize=7.5)
@@ -149,14 +151,20 @@ def waterfall(steps: list[tuple[str, float]], title, path: Path):
         ax.text(i, v, f"{v:,.1f}", ha="center", va="bottom", fontsize=7)
         prev = v
     ax.set_xticks(range(len(steps)))
-    ax.set_xticklabels([s[0] for s in steps], fontsize=7)
+    ax.set_xticklabels([N(s[0]) for s in steps], fontsize=7)
     ax.set_ylabel("median wall time (s)", fontsize=8)
-    ax.set_title(title, fontsize=9)
+    ax.set_title(N(title), fontsize=9)
     ax.spines[["top", "right"]].set_visible(False)
     ax.tick_params(axis="y", labelsize=7.5)
     fig.tight_layout()
     fig.savefig(path)
     plt.close(fig)
+
+
+def _rng(vals, nd=0) -> str:
+    """'a-b%' or a single value when both ends round to the same number."""
+    lo, hi = f"{min(vals):.{nd}f}", f"{max(vals):.{nd}f}"
+    return f"{lo}%" if lo == hi else f"{lo}-{hi}%"
 
 
 def _fmt(v, nd=1):
@@ -206,6 +214,13 @@ def executive(R, D, d7_note: str):
         f"{D['lake']['warm_median_s']:.1f} s warm, level with Impala ({get('D3', 'impala', 'after_warm_median_s'):.1f} s). "
         "So the case for Trino is federation without a copy pipeline, one governance layer across the lake and the "
         "source systems, and speed against Hive, not raw speed against a tuned Impala.", bold_prefix="What this means. ")
+    P = prod_data()
+    if P:
+        pg = lambda q, e: next(r for r in P["rows"] if r["query"] == q and r["engine_key"] == e)  # noqa: E731
+        R.p(f"D4 ran in {pg('D4', 'trino')['warm_median_s']:.1f} s on Trino with 160 vCPU (10 workers) against "
+            f"{pg('D4', 'impala')['warm_median_s']:.1f} s on Impala, whose query used one 32-vCPU executor group of its 10 "
+            "executors. Not equal compute: Trino spreads one query over all workers, Impala uses the other groups for "
+            "concurrent queries (section 4).", bold_prefix="Production size (2026-12-14, labelled). ")
     S = source_data()
     if S:
         o = S["decomposition"]["oracle_d3"]
@@ -219,8 +234,8 @@ def executive(R, D, d7_note: str):
     hv = next(r for r in rows if r["query"] == "D4" and r["engine_key"] == "hive")
     R.p("Caveats. 10x is not reached tuned against tuned on any comparison (section 2). The data cache was on for every "
         f"engine; no engine could be measured with its cache off (section 3). Hive's warm D4 runs read as little as "
-        f"{hv['after_warm_hit_pct_min']:.0f}% from cache, so that cell is not called cache-equal. Hive per-query memory is not measurable in LLAP mode. The 3-worker "
-        "Trino figures are an extrapolation.", bold_prefix="")
+        f"{hv['after_warm_hit_pct_min']:.0f}% from cache, so that cell is not called cache-equal. Hive per-query memory is not measurable in LLAP mode.",
+        bold_prefix="")
     R.p("The 32 vCPU Trino numbers above were measured on federal-trino-1 before the 2026-12-14 incident (an attempt to "
         "disable Trino's data cache put that warehouse in Error). Its replacement, federal-trino (10 workers), was verified "
         "(catalogs, governance) and measured at production size against Impala in section 4.", bold_prefix="Trino warehouse. ")
@@ -243,6 +258,10 @@ def before_after(R, D, TMP: Path):
     R.table(["Query", "Engine", "BEFORE median s", "AFTER median s", "Gain", "CPU s B / A", "Read GB B / A",
              "Peak GB B / A", "Checksums equal"], t, [rel(D["files"]["before"]), rel(D["files"]["after"])],
             "BEFORE and AFTER, median of 3", font=7, widths=[1.1, 2.4, 1.6, 1.6, 2.0, 2.2, 2.2, 2.2, 1.7])
+    cgb = lambda f: _gb(next(r for r in _j(EV / f)["runs"] if r.get("query") == "d3")["scanned_bytes"])  # noqa: E731
+    R.p("Read GB is the median of the 3 runs. Hive's warm D3 runs read from its cache, so its median shows 0.00 GB; its cold "
+        f"D3 run read {cgb(_j(D['files']['before'])['cells']['hive']['file']):.1f} GB (BEFORE) and "
+        f"{cgb(_j(D['files']['after'])['cells']['hive']['file']):.1f} GB (AFTER).", size=8, italic=True)
     fr = []
     for q in ("D3", "D4"):
         g = {r["engine_key"]: r for r in rows if r["query"] == q}
@@ -295,7 +314,7 @@ def before_after(R, D, TMP: Path):
         ["Trino task_concurrency=16", "Trino", "single run D4 84.4 s against 83.0 s", "no"],
         ["Trino join_distribution_type=BROADCAST", "Trino", "3-round cells: D3 7.3 against 6.6 s, D4 84.8 against 81.8 s", "no"],
         ["Hive tez.grouping.min-size=256 MB", "Hive", "single run D4 187.3 s against 192.0 s", "no"],
-        ["Oracle covering index on the 4 projected columns", "Trino D3", "single run 5.0 s against 5.1 s; Oracle CPU 7-17%", "no (dropped)"],
+        ["Oracle covering index on the 4 projected columns", "Trino D3", "single run 5.0 s against 5.1 s; Oracle host CPU 7-17% of the 2-vCPU host", "no (dropped)"],
     ], "federation/rfd/TUNING.md (tuning_*_single_*.json, tuning_trino_cell_*.json)", "Changes that gave nothing, or were reverted",
         widths=[5.0, 2.4, 7.0, 2.6])
     R.h(2, "The exact change list")
@@ -346,6 +365,7 @@ def caching(R, D, TMP: Path):
     lines = [ln for ln in tbl.splitlines() if ln.startswith("|") and not ln.startswith("|---")]
     hdr = [c.strip() for c in lines[0].strip("|").split("|")]
     body = [[re.sub(r"[*`]", "", c.strip()) for c in ln.strip("|").split("|")] for ln in lines[1:]]
+    body = [[re.sub(r"Measured hits:[^(]*", impala_hits_text(D) + " ", c) for c in r] for r in body]
     R.table(hdr, body, "federation/rfd/PARITY_AUDIT.md (CDW describe-vw-config, engine settings, query profiles)",
             "Resource and cache parity audit (as in BEFORE and AFTER)", font=6.5, widths=[2.6, 4.8, 4.8, 4.8])
     R.p("All three engines ran with their data cache on in BEFORE and AFTER. The result and intermediate caches (Hive "
@@ -370,7 +390,7 @@ def caching(R, D, TMP: Path):
     tc = [r["after_cold_hit_pct"] for r in rows if r["engine_key"] == "trino"] + [D["lake"]["cold_hit_pct"]]
     ic = [r["after_cold_hit_pct"] for r in rows if r["engine_key"] == "impala"]
     R.p("Trino's cold run reads from its cache: its file system cache survives the warehouse suspend and start "
-        f"({min(tc):.1f}-{max(tc):.1f}% hits on the first run), unlike Impala's ({min(ic):.0f}-{max(ic):.0f}% on the first "
+        f"({_rng(tc, 1)} hits on the first run), unlike Impala's ({_rng(ic, 1)} on the first AFTER "
         "run) and Hive's (the first run reads the "
         "whole set from S3). So Trino's cold times are not data-cold. Trino's hit % comes from the caching-session runs of "
         "the same SQL and settings; its BEFORE / AFTER runs did not record the metric. Hive's % is derived from S3 bytes "
@@ -389,9 +409,10 @@ def caching(R, D, TMP: Path):
         ["Impala, lake copy (AFTER)", _fmt(imp["after_cold_s"]), _fmt(imp["after_warm_median_s"]), "Iceberg only"],
     ], [L["file"], rel(D["files"]["after"])], "Engine speed against the cost of reading Oracle live", widths=[5.6, 2.2, 3.0, 6.2])
     R.p(f"Trino on the lake copy is level with tuned Impala; reading Oracle live adds about "
-        f"{L['live_warm_median_s'] - L['warm_median_s']:.1f} s warm. The Oracle host's CPU stayed at or below "
-        f"{L['oracle_cpu_max_pct']}% of its 2 vCPU during the live runs; Oracle Free is limited to 2 CPU threads. The hop is "
-        "bound by Trino's single JDBC split, not by Oracle.")
+        f"{L['live_warm_median_s'] - L['warm_median_s']:.1f} s warm (2026-12-14, 32 vCPU). During these live runs the Oracle "
+        f"host's CPU peaked at {L['oracle_cpu_max_pct']}% of the 2-vCPU host (about {2 * L['oracle_cpu_max_pct']}% of one core; "
+        "vmstat); Oracle Free is limited to 2 CPU threads. Inferred: the hop is bound by Trino's single JDBC split rather than "
+        "by Oracle (see Source systems as a constraint, below).")
     source_constraint(R, D)
     R.h(2, "Remaining asymmetries")
     R.bullets([
@@ -417,10 +438,10 @@ def export(D, outdir: Path) -> list[Path]:
         w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
         w.writeheader()
         for r in D["rows"]:
-            w.writerow(r)
+            w.writerow({k: N(v) for k, v in r.items()})
         L = D["lake"]
         w.writerow({"query": "D3", "engine": "Trino on the lake copy", "after_cold_s": L["cold_s"],
-                    "after_warm_median_s": L["warm_median_s"], "checksum_equal": L["checksum_equal"], "files": L["file"]})
+                    "after_warm_median_s": L["warm_median_s"], "checksum_equal": L["checksum_equal"], "files": N(L["file"])})
     wb = Workbook()
     hfill = PatternFill("solid", fgColor="D9E2F3")
     first = True
@@ -431,11 +452,11 @@ def export(D, outdir: Path) -> list[Path]:
         ws.append(cols)
         for r in D["rows"]:
             if r["query"] == q:
-                ws.append([r.get(c) for c in cols])
+                ws.append([N(r.get(c)) for c in cols])
         if q == "D3":
             L = D["lake"]
             ws.append(["D3", "Trino on the lake copy", None, None, None, None, None, L["cold_s"], L["warm_median_s"],
-                       None, None, None, None, None, None, None, None, None, None, L["checksum_equal"], L["file"]])
+                       None, None, None, None, None, None, None, None, None, None, L["checksum_equal"], N(L["file"])])
     ws = wb.create_sheet("Changes")
     ws.append(["change", "engines", "kind", "before", "after", "where", "revert", "kept", "effect"])
     for row in (["anchored D3 window (d3_federated_tuned.sql)", "all", "SQL", "max(txn_date) at run time", "DATE '2026-12-31'",
@@ -452,7 +473,8 @@ def export(D, outdir: Path) -> list[Path]:
     tbl = audit.split("## The engines as measured in BEFORE and AFTER", 1)[1].split("\n## ", 1)[0]
     for ln in tbl.splitlines():
         if ln.startswith("|") and not ln.startswith("|---"):
-            ws.append([re.sub(r"[*`]", "", c.strip()) for c in ln.strip("|").split("|")])
+            ws.append([N(re.sub(r"Measured hits:[^(]*", impala_hits_text(D) + " ", re.sub(r"[*`]", "", c.strip())))
+                       for c in ln.strip("|").split("|")])
     for s in wb.worksheets:
         for c in s[1]:
             c.font = Font(bold=True)
@@ -533,9 +555,10 @@ def production(R, P, TMP: Path, D: dict | None = None):
     R.p(f"Impala's D4 warm runs ranged {min(ib):.1f}-{max(ib):.1f} s on the shared warehouse (the median is reported). "
         + (f"Warm cache hit below 90% (flagged, not cache-equal): {', '.join(lowhit)}." if lowhit else ""), size=9, italic=True)
     L, Lv = g("D3 lake copy", "trino"), g("D3", "trino")
-    R.p(f"D3 split at production size: Trino reading Oracle live {Lv['warm_median_s']:.1f} s warm, Trino on the lake copy "
+    R.p(f"D3 split at production size (2026-12-14, 160 vCPU): Trino reading Oracle live {Lv['warm_median_s']:.1f} s warm, Trino on the lake copy "
         f"{L['warm_median_s']:.1f} s; the live Oracle read adds about {Lv['warm_median_s'] - L['warm_median_s']:.1f} s. The Oracle "
-        f"host's CPU peaked at {Lv['oracle_cpu_max_pct']}% of its 2 vCPU.", bold_prefix="")
+        f"host's CPU peaked at {Lv['oracle_cpu_max_pct']}% of the 2-vCPU host (about {2 * Lv['oracle_cpu_max_pct']}% of one core; vmstat) "
+        "during these runs.", bold_prefix="")
     cats = [f"{r['query']} {r['engine_key'].title()}" for r in P["rows"]]
     png = TMP / "prodsize.png"
     grouped_bars(cats, {"cold": [r["cold_s"] for r in P["rows"]], "warm median": [r["warm_median_s"] for r in P["rows"]]},
@@ -552,7 +575,7 @@ def export_prod(P, xlsx: Path):
             "oracle_cpu_max_pct", "file"]
     ws.append(cols)
     for r in P["rows"]:
-        ws.append([r.get(c) for c in cols])
+        ws.append([N(r.get(c)) for c in cols])
     ws.append([])
     ws.append(["note", "Impala runs a query on one executor group of 2 executors (32 vCPU); Trino on all 10 workers (160 vCPU)"])
     for c in ws[1]:
@@ -568,7 +591,31 @@ def source_data() -> dict | None:
     if not f:
         return None
     d = _j(f[-1])
-    return d | {"file": f[-1]} if "decomposition" in d else None
+    if "decomposition" not in d:
+        return None
+    hm = [r["source_load"]["host_cpu_pct_max"] for r in d["runs"] if r["source_load"].get("host_cpu_pct_max") is not None]
+    return d | {"file": f[-1], "host_max": max(hm) if hm else None}
+
+
+def src_cpu(S) -> str:
+    """Container and host CPU of the source-diagnosis run, each in % of one core and % of the 2-vCPU host."""
+    def mx(prefix, name):
+        v = [c["cpu_pct_max"] for r in S["runs"] if r["label"].startswith(prefix)
+             for n, c in r["source_load"]["containers"].items() if name in n]
+        return max(v) if v else None
+    o, m, h = mx("D3", "oracle"), mx("UC2", "mysql"), S["host_max"]
+    return (f"Oracle container at most {o:.0f}% of one core (about {o / 2:.0f}% of the 2-vCPU host; docker stats, during D3); "
+            f"MySQL container at most {m:.0f}% of one core (about {m / 2:.0f}% of the host, during UC2); EC2 host at most {h}% of "
+            f"the 2-vCPU host (about {2 * h}% of one core; vmstat).")
+
+
+def impala_hits_text(D) -> str:
+    """Impala's data-cache hits from the cache-hits evidence (replaces the audit table's rounded text)."""
+    hits = _j(D["files"]["hits"])["runs"]
+    imp = lambda st, cold: [r["hit_pct"] for r in hits if r["engine"] == "impala" and r["set"] == st  # noqa: E731
+                            and (r["run"] == 1) == cold and r["hit_pct"] is not None]
+    return (f"Measured hits: cold runs {_rng(imp('before', True), 1)} (BEFORE) and {_rng(imp('after', True), 1)} (AFTER), "
+            f"warm runs {_rng(imp('before', False) + imp('after', False))} hit")
 
 
 def source_constraint(R, D):
@@ -600,7 +647,7 @@ def source_constraint(R, D):
     prod_txt = ""
     if P:
         g = lambda q: next(r for r in P["rows"] if r["query"] == q and r["engine_key"] == "trino")["warm_median_s"]  # noqa: E731
-        prod_txt = f", about {g('D3') - g('D3 lake copy'):.1f} s at production size"
+        prod_txt = f", about {g('D3') - g('D3 lake copy'):.1f} s at production size (2026-12-14, 160 vCPU)"
     lat = S["latency"]
     o = dc["oracle_d3"]
     R.bullets([
@@ -619,10 +666,11 @@ def source_constraint(R, D):
         f"{lat['mysql']['trino_elapsed_median_ms']:.0f} ms through mysql and {lat['iceberg']['trino_elapsed_median_ms']:.0f} ms on "
         "iceberg (Trino elapsed, median of 10). That is Trino's end-to-end query overhead (planning, scheduling, coordinator), "
         "not network latency; the iceberg query being the slowest shows this.",
-        "Measured: source CPU was not the bottleneck: " + S["verdict"]["basis"] + ". The EC2 host is a t3.large (burstable); "
-        "its CPU peaked at 23%, below its 30% baseline, so no CPU-credit throttling applied.",
-        f"Scope: the effect shows in D3 (the live Oracle read adds about {L['live_warm_median_s'] - L['warm_median_s']:.1f} s at 32 vCPU"
-        f"{prod_txt}; on the lake copy Trino matches Impala) and in any query that reads MySQL live. D4 reads only the lake and is not affected.",
+        "Measured, source-diagnosis run (2026-12-14, federal-trino, 160 vCPU): source CPU was not the bottleneck. " + src_cpu(S)
+        + f" Oracle used {o['source_cpu_s_per_run']:.2f} s CPU per D3 execution (V$SQL). The EC2 host is a t3.large "
+        f"(burstable); its CPU peaked at {S['host_max']}%, below its 30% baseline, so no CPU-credit throttling applied.",
+        f"Scope: the effect shows in D3 (the live Oracle read adds about {L['live_warm_median_s'] - L['warm_median_s']:.1f} s on "
+        f"2026-12-14 at 32 vCPU{prod_txt}; on the lake copy Trino matches Impala) and in any query that reads MySQL live. D4 reads only the lake and is not affected.",
         "Production recommendation: for large live reads, materialise hot source tables into Iceberg first (the lake copy removes "
         "the single-split read; on it Trino matches Impala). Also: push filters down to the source; read from replicas; limit "
         "connections per source; keep the engines close to the sources (same region).",

@@ -1,0 +1,171 @@
+{
+ "_doc": "Real -> neutral names for the published report (PDF, DOCX) and its CSV/XLSX exports only. The repository, scripts and evidence files keep the real names. 'literal' is applied in order (longest first), then 'regex'. Applied by neutral.py.",
+ "literal": [
+  [
+   "as spend-scorer and subledger-scorer use",
+   "as the other projects' models use"
+  ],
+  [
+   "spend-scorer",
+   "another project's model"
+  ],
+  [
+   "Sub-ledger Reconciliation Cockpit",
+   "another project's app"
+  ],
+  [
+   "subledger-scorer",
+   "another project's model"
+  ],
+  [
+   "sub-ledger's",
+   "another project's"
+  ],
+  [
+   "sub-ledger",
+   "another project's"
+  ],
+  [
+   "rsingh-subledger",
+   "another project"
+  ],
+  [
+   "rsingh-spend-anl-fed-agg-refresh",
+   "poc-agg-refresh"
+  ],
+  [
+   "rsingh-spend-anl-fed-generate",
+   "poc-generate"
+  ],
+  [
+   "rsingh-spendanl-fed-generate",
+   "poc-generate"
+  ],
+  [
+   "rsingh-rfd-poc-trino-analyst",
+   "poc-rfd-trino-analyst"
+  ],
+  [
+   "rsingh-rfd-poc-trino",
+   "poc-rfd-trino"
+  ],
+  [
+   "rsingh-rfd-",
+   "poc-rfd-"
+  ],
+  [
+   "rsingh-fed-api",
+   "poc-fed-api"
+  ],
+  [
+   "rsingh_spend_anl_fed",
+   "poc_lake"
+  ],
+  [
+   "rsingh-",
+   "poc-"
+  ],
+  [
+   "rsingh",
+   "poc_admin"
+  ],
+  [
+   "federal-trino-1",
+   "trino-vw-old"
+  ],
+  [
+   "federal-trino-2",
+   "trino-vw-old2"
+  ],
+  [
+   "federal_trino",
+   "trino_vw"
+  ],
+  [
+   "federal-trino",
+   "trino-vw"
+  ],
+  [
+   "federal-impala-1",
+   "impala-vw"
+  ],
+  [
+   "federal-hive-1",
+   "hive-vw"
+  ],
+  [
+   "federal-cdp-env",
+   "<env>"
+  ],
+  [
+   "federal-cml-ws",
+   "<cai-workspace>"
+  ],
+  [
+   "federal-cde",
+   "<cde-service>"
+  ],
+  [
+   "federal-aw-dl",
+   "<data-lake>"
+  ],
+  [
+   "federal02",
+   "analyst02"
+  ],
+  [
+   "federal01",
+   "analyst01"
+  ],
+  [
+   "deleted by Ravi",
+   "deleted by the PoC owner"
+  ],
+  [
+   "Ravi: ",
+   ""
+  ],
+  [
+   "Ravi",
+   "the PoC owner"
+  ]
+ ],
+ "regex": [
+  [
+   "(?:[\\w.\\-<>*]+/)+([\\w.\\-<>*]+\\.(?:json|md|txt|sql|py|log|csv|xlsx|zip|png))",
+   "\\1"
+  ],
+  [
+   "federal-buk-[a-z0-9]+",
+   "<bucket>"
+  ],
+  [
+   "\\benv-[a-z0-9]{6}\\b",
+   "<env>"
+  ],
+  [
+   "(?<![A-Za-z0-9])(?:impala|trino|compute|hive)-\\d{10}-[a-z0-9]{4}(?![a-z0-9])",
+   "<vw-id>"
+  ],
+  [
+   "\\bconnector-\\d+-[a-z0-9]+\\b",
+   "<connector-id>"
+  ],
+  [
+   "(\\d{8}_\\d{6}_\\d{5})_[a-z0-9]{5}\\b",
+   "\\1_<qid>"
+  ],
+  [
+   "[a-z0-9.-]+\\.cloudera\\.site",
+   "<host>"
+  ],
+  [
+   "ec2-[\\d-]+\\.[a-z0-9.-]*amazonaws\\.com",
+   "<ec2-host>"
+  ],
+  [
+   "\\b\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\b",
+   "<ip>"
+  ]
+ ]
+}
