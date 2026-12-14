@@ -1,0 +1,49 @@
+{
+ "service": "cm_trino",
+ "isEnabled": true,
+ "isAuditEnabled": true,
+ "name": "rsingh-rfd-rowfilter-lake-customer-trino",
+ "policyType": 2,
+ "description": "RFD PoC: the analyst sees US-resident customers only in customer_dim through Trino's hive and iceberg catalogs, matching the Oracle row filter",
+ "resources": {
+  "catalog": {
+   "values": [
+    "hive",
+    "iceberg"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  },
+  "schema": {
+   "values": [
+    "rsingh_spend_anl_fed"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  },
+  "table": {
+   "values": [
+    "customer_dim"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  }
+ },
+ "rowFilterPolicyItems": [
+  {
+   "users": [
+    "federal01",
+    "federal02"
+   ],
+   "accesses": [
+    {
+     "type": "select",
+     "isAllowed": true
+    }
+   ],
+   "rowFilterInfo": {
+    "filterExpr": "country_of_residence = 'US'"
+   }
+  }
+ ]
+}

@@ -43,6 +43,8 @@ The same function runs as the model; these two calls ran it locally (`python pre
 | 05:21-05:41 | 1 vCPU / 4 GB x **2 replicas**, Second Resource Group | stuck "deploying" for 20 min; stopped |
 | 05:42-05:52 | 1 vCPU / 4 GB x **1 replica**, Second Resource Group | stuck "deploying" for 10 min; stopped |
 | 05:52-06:03 | 1 vCPU / 4 GB x **1 replica**, default resource group | stuck "deploying" for 10 min; stopped at 06:03 |
+| 06:27-06:38 | 1 replica, Second Resource Group (with the new Application key in `.env`) | stuck "deploying" for 10 min; stopped |
+| 06:38-06:49 | 1 replica, default resource group | stuck "deploying" for 10 min; stopped at 06:49 |
 
 **Per-user CAI quota at the time:** about 13 vCPU (inferred; the quota API is closed to this key).
 In use: 9 vCPU of long-running workloads:
@@ -61,8 +63,10 @@ API v2, and API v1 rejects this key, so the reason it does not schedule could no
 
 A call needs the model's access key plus a CAI **Model API key**. The workbench API keys
 (`SPEND_CAI_API_KEY`, `SUBL_CAI_API_KEY`) are refused with HTTP 403 "User API key not authorized to
-access model". Also refused (06:08 UTC): `SUBL_ENDPOINT_API_KEY`, copied into `FED_API_KEY` on Ravi's instruction. A new
-Application key is to be created by Ravi. `d7_call.py` reads `FED_API_KEY` from `.env`.
+access model". Also refused (06:08 UTC): `SUBL_ENDPOINT_API_KEY`, copied into `FED_API_KEY` on Ravi's instruction; and (06:26,
+06:32 UTC) the new Application key Ravi put in `FED_API_KEY`. The Spend DAG calls its own model with a workbench
+key in the same request format, so the 403 is most likely what the gateway returns while no replica of
+`fed-spend-api` is running: the deployment, not the key, is the blocker. `d7_call.py` reads `FED_API_KEY` from `.env`.
 
 ## Identity: the caller does not reach Ranger
 

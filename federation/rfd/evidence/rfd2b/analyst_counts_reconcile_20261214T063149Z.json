@@ -1,0 +1,30 @@
+{
+ "at": "2026-12-14T06:31:40Z",
+ "user": "rsingh (manager, explicit US filter)",
+ "queries": {
+  "dashboard_kpi_us": {
+   "sql": "SELECT count(DISTINCT customer_id) FROM v_customer_spend_360 WHERE txn_date = DATE '2026-12-31' AND country_of_residence = 'US'",
+   "value": "15825"
+  },
+  "d3_window_us": {
+   "sql": "SELECT count(DISTINCT t.customer_id) FROM txn_fact t JOIN oracle.fed_demo.customer_profile p ON p.customer_id = t.customer_id WHERE t.txn_date > DATE '2026-12-31' - INTERVAL '90' DAY AND t.txn_date <= DATE '2026-12-31' AND t.status = 'SUCCESS' AND t.zone = 'South' AND t.category IN ('GROCERY','DINING','TRAVEL','ELECTRONICS','APPAREL') AND p.country_of_residence = 'US'",
+   "value": "21810"
+  },
+  "max_txn_date": {
+   "sql": "SELECT max(txn_date) FROM txn_fact",
+   "value": "2026-12-31"
+  },
+  "one_day_south_5cat_us": {
+   "sql": "SELECT count(DISTINCT t.customer_id) FROM txn_fact t JOIN oracle.fed_demo.customer_profile p ON p.customer_id = t.customer_id WHERE t.txn_date = DATE '2026-12-31' AND t.status = 'SUCCESS' AND t.zone = 'South' AND t.category IN ('GROCERY','DINING','TRAVEL','ELECTRONICS','APPAREL') AND p.country_of_residence = 'US'",
+   "value": "2406"
+  },
+  "90d_all_us": {
+   "sql": "SELECT count(DISTINCT t.customer_id) FROM txn_fact t JOIN oracle.fed_demo.customer_profile p ON p.customer_id = t.customer_id WHERE t.txn_date > DATE '2026-12-31' - INTERVAL '90' DAY AND t.txn_date <= DATE '2026-12-31' AND p.country_of_residence = 'US'",
+   "value": "25579"
+  },
+  "us_customers_total": {
+   "sql": "SELECT count(*) FROM oracle.fed_demo.customer_profile WHERE country_of_residence = 'US'",
+   "value": "25579"
+  }
+ }
+}

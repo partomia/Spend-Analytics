@@ -1,0 +1,271 @@
+-- Trino EXPLAIN ANALYZE, D4 on 2B rows, 2 workers, 2026-12-14T06:41:04Z, 80.4 s
+Trino version: cloudera-0.481.1.2026.0.24.0-37-003aafd
+Queued: 173.42us, Analysis: 181.56ms, Planning: 308.52ms, Execution: 1.32m, Finishing: 0.00ns
+Fragment 1 [SINGLE]
+    CPU: 20.67ms, Scheduled: 20.74ms, Blocked 11.86m (Input: 10.55m, Output: 0.00ns), Input: 8640 rows (1.32MB); per task: avg.: 8640.00 std.dev.: 0.00, Output: 8640 rows (1.32MB)
+    Peak Memory: 1.59MB, Tasks count: 1; per task: max: 1.59MB
+    Output layout: [zone_9, category_group, segment, gid, gid_26, sum, avg, count, sum_27, avg_28, avg_31, sum_32, rank]
+    Output partitioning: SINGLE []
+    Sort[orderBy = [zone_9 ASC NULLS LAST, gid_26 ASC NULLS LAST, rank ASC NULLS LAST, category_group ASC NULLS LAST, segment ASC NULLS LAST, gid ASC NULLS LAST]]
+    │   Layout: [zone_9:varchar, category_group:varchar, segment:varchar, gid:varchar(11), gid_26:bigint, sum:decimal(38,2), avg:decimal(14,2), count:bigint, sum_27:decimal(38,2), avg_28:double, avg_31:decimal(38,2), sum_32:decimal(38,2), rank:bigint]
+    │   CPU: 20.00ms (0.00%), Scheduled: 20.00ms (0.00%), Blocked: 0.00ns (0.00%), Output: 8640 rows (1.32MB)
+    │   Input avg.: 8640.00 rows, Input std.dev.: 0.00%
+    └─ LocalExchange[partitioning = SINGLE]
+       │   Layout: [zone_9:varchar, category_group:varchar, segment:varchar, gid:varchar(11), gid_26:bigint, sum:decimal(38,2), avg:decimal(14,2), count:bigint, sum_27:decimal(38,2), avg_28:double, avg_31:decimal(38,2), sum_32:decimal(38,2), rank:bigint]
+       │   Estimates: {rows: ? (?), cpu: 0, memory: 0B, network: 0B}
+       │   CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 1.32m (0.79%), Output: 8640 rows (1.32MB)
+       │   Input avg.: 1080.00 rows, Input std.dev.: 40.35%
+       └─ RemoteSource[sourceFragmentIds = [2]]
+              Layout: [zone_9:varchar, category_group:varchar, segment:varchar, gid:varchar(11), gid_26:bigint, sum:decimal(38,2), avg:decimal(14,2), count:bigint, sum_27:decimal(38,2), avg_28:double, avg_31:decimal(38,2), sum_32:decimal(38,2), rank:bigint]
+              CPU: 1.00ms (0.00%), Scheduled: 1.00ms (0.00%), Blocked: 10.55m (6.34%), Output: 8640 rows (1.32MB)
+              Input avg.: 1080.00 rows, Input std.dev.: 40.35%
+
+Fragment 2 [HASH]
+    CPU: 60.37ms, Scheduled: 61.07ms, Blocked 42.18m (Input: 21.08m, Output: 0.00ns), Input: 8640 rows (1.11MB); per task: avg.: 4320.00 std.dev.: 60.00, Output: 8640 rows (1.32MB)
+    Peak Memory: 1.46MB, Tasks count: 2; per task: max: 746.50kB
+    Output layout: [zone_9, category_group, segment, gid, gid_26, sum, avg, count, sum_27, avg_28, avg_31, sum_32, rank]
+    Output partitioning: SINGLE []
+    Window[partitionBy = [<zone_9, gid_26>], orderBy = [sum DESC NULLS LAST]]
+    │   Layout: [zone_9:varchar, category_group:varchar, segment:varchar, gid:varchar(11), gid_26:bigint, sum:decimal(38,2), avg:decimal(14,2), count:bigint, sum_27:decimal(38,2), avg_28:double, avg_31:decimal(38,2), sum_32:decimal(38,2), rank:bigint]
+    │   CPU: 21.00ms (0.00%), Scheduled: 20.00ms (0.00%), Blocked: 0.00ns (0.00%), Output: 8640 rows (1.32MB)
+    │   Input avg.: 540.00 rows, Input std.dev.: 27.22%
+    │   rank := rank() RANGE UNBOUNDED_PRECEDING CURRENT_ROW
+    └─ Window[partitionBy = [zone_9, gid_26]]
+       │   Layout: [zone_9:varchar, category_group:varchar, segment:varchar, gid:varchar(11), gid_26:bigint, sum:decimal(38,2), avg:decimal(14,2), count:bigint, sum_27:decimal(38,2), avg_28:double, avg_31:decimal(38,2), sum_32:decimal(38,2)]
+       │   CPU: 28.00ms (0.00%), Scheduled: 28.00ms (0.00%), Blocked: 0.00ns (0.00%), Output: 8640 rows (1.25MB)
+       │   Input avg.: 540.00 rows, Input std.dev.: 27.22%
+       │   sum_32 := sum(sum) RANGE UNBOUNDED_PRECEDING CURRENT_ROW
+       └─ LocalExchange[partitioning = HASH, arguments = [zone_9::varchar, gid_26::bigint]]
+          │   Layout: [zone_9:varchar, category_group:varchar, segment:varchar, gid:varchar(11), gid_26:bigint, sum:decimal(38,2), avg:decimal(14,2), count:bigint, sum_27:decimal(38,2), avg_28:double, avg_31:decimal(38,2)]
+          │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+          │   CPU: 6.00ms (0.00%), Scheduled: 6.00ms (0.00%), Blocked: 21.08m (12.67%), Output: 8640 rows (1.11MB)
+          │   Input avg.: 540.00 rows, Input std.dev.: 19.88%
+          └─ RemoteSource[sourceFragmentIds = [3]]
+                 Layout: [zone_9:varchar, category_group:varchar, segment:varchar, gid:varchar(11), gid_26:bigint, sum:decimal(38,2), avg:decimal(14,2), count:bigint, sum_27:decimal(38,2), avg_28:double, avg_31:decimal(38,2)]
+                 CPU: 2.00ms (0.00%), Scheduled: 2.00ms (0.00%), Blocked: 21.08m (12.67%), Output: 8640 rows (1.11MB)
+                 Input avg.: 540.00 rows, Input std.dev.: 19.88%
+
+Fragment 3 [HASH]
+    CPU: 111.32ms, Scheduled: 112.30ms, Blocked 42.18m (Input: 21.08m, Output: 0.00ns), Input: 8640 rows (1.04MB); per task: avg.: 4320.00 std.dev.: 192.00, Output: 8640 rows (1.11MB)
+    Peak Memory: 1018.49kB, Tasks count: 2; per task: max: 580.21kB
+    Output layout: [zone_9, category_group, segment, gid, gid_26, sum, avg, count, sum_27, avg_28, avg_31]
+    Output partitioning: HASH [zone_9, gid_26]
+    Project[]
+    │   Layout: [zone_9:varchar, category_group:varchar, segment:varchar, gid:varchar(11), gid_26:bigint, sum:decimal(38,2), avg:decimal(14,2), count:bigint, sum_27:decimal(38,2), avg_28:double, avg_31:decimal(38,2)]
+    │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+    │   CPU: 8.00ms (0.00%), Scheduled: 9.00ms (0.00%), Blocked: 0.00ns (0.00%), Output: 8640 rows (1.11MB)
+    │   Input avg.: 540.00 rows, Input std.dev.: 24.29%
+    └─ Window[partitionBy = [zone_9, category_group, segment, gid], orderBy = [gid_26 ASC NULLS LAST]]
+       │   Layout: [expr_30:bigint, zone_9:varchar, category_group:varchar, segment:varchar, gid:varchar(11), gid_26:bigint, sum:decimal(38,2), avg:decimal(14,2), count:bigint, sum_27:decimal(38,2), avg_28:double, avg_31:decimal(38,2)]
+       │   CPU: 95.00ms (0.00%), Scheduled: 95.00ms (0.00%), Blocked: 0.00ns (0.00%), Output: 8640 rows (1.18MB)
+       │   Input avg.: 540.00 rows, Input std.dev.: 24.29%
+       │   avg_31 := avg(sum) ROWS expr_30 PRECEDING CURRENT_ROW
+       └─ LocalExchange[partitioning = HASH, arguments = [zone_9::varchar, category_group::varchar, segment::varchar, gid::varchar(11)]]
+          │   Layout: [expr_30:bigint, zone_9:varchar, category_group:varchar, segment:varchar, gid:varchar(11), gid_26:bigint, sum:decimal(38,2), avg:decimal(14,2), count:bigint, sum_27:decimal(38,2), avg_28:double]
+          │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+          │   CPU: 5.00ms (0.00%), Scheduled: 5.00ms (0.00%), Blocked: 21.08m (12.67%), Output: 8640 rows (1.04MB)
+          │   Input avg.: 540.00 rows, Input std.dev.: 26.21%
+          └─ RemoteSource[sourceFragmentIds = [4]]
+                 Layout: [expr_30:bigint, zone_9:varchar, category_group:varchar, segment:varchar, gid:varchar(11), gid_26:bigint, sum:decimal(38,2), avg:decimal(14,2), count:bigint, sum_27:decimal(38,2), avg_28:double]
+                 CPU: 2.00ms (0.00%), Scheduled: 2.00ms (0.00%), Blocked: 21.08m (12.67%), Output: 8640 rows (1.04MB)
+                 Input avg.: 540.00 rows, Input std.dev.: 26.21%
+
+Fragment 4 [HASH]
+    CPU: 123.34ms, Scheduled: 163.27ms, Blocked 41.99m (Input: 21.07m, Output: 0.00ns), Input: 35454 rows (4.72MB); per task: avg.: 17727.00 std.dev.: 145.00, Output: 8640 rows (1.04MB)
+    Peak Memory: 3.40MB, Tasks count: 2; per task: max: 1.72MB
+    Output layout: [expr_30, zone_9, category_group, segment, gid, gid_26, sum, avg, count, sum_27, avg_28]
+    Output partitioning: HASH [zone_9, category_group, segment, gid]
+    Project[]
+    │   Layout: [expr_30:bigint, zone_9:varchar, category_group:varchar, segment:varchar, gid:varchar(11), gid_26:bigint, sum:decimal(38,2), avg:decimal(14,2), count:bigint, sum_27:decimal(38,2), avg_28:double]
+    │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+    │   CPU: 10.00ms (0.00%), Scheduled: 10.00ms (0.00%), Blocked: 0.00ns (0.00%), Output: 8640 rows (1.04MB)
+    │   Input avg.: 540.00 rows, Input std.dev.: 4.39%
+    │   expr_30 := bigint '2'
+    └─ Aggregate[type = FINAL, keys = [zone_9, category_group, segment, gid, gid_26]]
+       │   Layout: [zone_9:varchar, category_group:varchar, segment:varchar, gid:varchar(11), gid_26:bigint, sum:decimal(38,2), avg:decimal(14,2), count:bigint, sum_27:decimal(38,2), avg_28:double]
+       │   Estimates: {rows: ? (?), cpu: ?, memory: ?, network: 0B}
+       │   CPU: 61.00ms (0.00%), Scheduled: 62.00ms (0.00%), Blocked: 0.00ns (0.00%), Output: 8640 rows (992.81kB)
+       │   Input avg.: 2215.88 rows, Input std.dev.: 4.93%
+       │   sum := sum(sum_33)
+       │   avg := avg(avg_34)
+       │   count := count(count_35)
+       │   sum_27 := sum(sum_36)
+       │   avg_28 := avg(avg_37)
+       └─ LocalExchange[partitioning = HASH, arguments = [zone_9::varchar, category_group::varchar, segment::varchar, gid::varchar(11), gid_26::bigint]]
+          │   Layout: [zone_9:varchar, category_group:varchar, segment:varchar, gid:varchar(11), gid_26:bigint, sum_33:varbinary, avg_34:varbinary, count_35:bigint, sum_36:varbinary, avg_37:row(double, bigint)]
+          │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+          │   CPU: 33.00ms (0.00%), Scheduled: 69.00ms (0.00%), Blocked: 20.92m (12.58%), Output: 35454 rows (4.72MB)
+          │   Input avg.: 2215.88 rows, Input std.dev.: 6.42%
+          └─ RemoteSource[sourceFragmentIds = [5]]
+                 Layout: [zone_9:varchar, category_group:varchar, segment:varchar, gid:varchar(11), gid_26:bigint, sum_33:varbinary, avg_34:varbinary, count_35:bigint, sum_36:varbinary, avg_37:row(double, bigint)]
+                 CPU: 8.00ms (0.00%), Scheduled: 11.00ms (0.00%), Blocked: 21.07m (12.67%), Output: 35454 rows (4.72MB)
+                 Input avg.: 2215.88 rows, Input std.dev.: 6.42%
+
+Fragment 5 [SOURCE]
+    CPU: 39.38m, Scheduled: 1.28h, Blocked 28.15m (Input: 1.27s, Output: 0.00ns), Input: 1410334048 rows (159.60GB); per task: avg.: 705167024.00 std.dev.: 263688.00, Output: 35454 rows (4.85MB)
+    Peak Memory: 2.61GB, Tasks count: 2; per task: max: 1.32GB
+    Output layout: [zone_9, category_group, segment, gid, gid_26, sum_33, avg_34, count_35, sum_36, avg_37]
+    Output partitioning: HASH [zone_9, category_group, segment, gid, gid_26]
+    Aggregate[type = PARTIAL, keys = [zone_9, category_group, segment, gid, gid_26]]
+    │   Layout: [zone_9:varchar, category_group:varchar, segment:varchar, gid:varchar(11), gid_26:bigint, sum_33:varbinary, avg_34:varbinary, count_35:bigint, sum_36:varbinary, avg_37:row(double, bigint)]
+    │   CPU: 7.79m (19.77%), Scheduled: 16.24m (21.09%), Blocked: 0.00ns (0.00%), Output: 35454 rows (4.85MB)
+    │   Input avg.: 4808048.87 rows, Input std.dev.: 33.39%
+    │   sum_33 := sum(amount_inr)
+    │   avg_34 := avg(amount_inr)
+    │   count_35 := count(*)
+    │   sum_36 := sum(cashback_inr)
+    │   avg_37 := avg(risk_score)
+    └─ Project[]
+       │   Layout: [amount_inr:decimal(14,2), cashback_inr:decimal(10,2), risk_score:double, zone_9:varchar, category_group:varchar, segment:varchar, gid:varchar(11), gid_26:bigint]
+       │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+       │   CPU: 1.21m (3.06%), Scheduled: 3.45m (4.48%), Blocked: 0.00ns (0.00%), Output: 1370293929 rows (113.23GB)
+       │   Input avg.: 4808048.87 rows, Input std.dev.: 33.39%
+       │   gid := (CASE WHEN (merchant_id IS NULL) THEN varchar(11) 'NO_MERCHANT' WHEN is_online THEN varchar(11) 'ONLINE' ELSE varchar(11) 'OFFLINE' END)
+       │   gid_26 := $operator$add($operator$multiply(year(txn_date), bigint '100'), month(txn_date))
+       └─ LeftJoin[criteria = (merchant_id = merchant_id_17), distribution = REPLICATED]
+          │   Layout: [txn_date:date, merchant_id:bigint, amount_inr:decimal(14,2), cashback_inr:decimal(10,2), risk_score:double, segment:varchar, zone_9:varchar, category_group:varchar, is_online:boolean]
+          │   Estimates: {rows: ? (?), cpu: ?, memory: 1.05MB, network: 0B}
+          │   CPU: 1.82m (4.62%), Scheduled: 3.05m (3.97%), Blocked: 2.55m (1.53%), Output: 1370293929 rows (105.81GB)
+          │   Left (probe) Input avg.: 4808048.87 rows, Input std.dev.: 33.39%
+          │   Right (build) Input avg.: 50000.00 rows, Input std.dev.: 0.00%
+          │   Distribution: REPLICATED
+          ├─ InnerJoin[criteria = (category = category_13), distribution = REPLICATED]
+          │  │   Layout: [txn_date:date, merchant_id:bigint, amount_inr:decimal(14,2), cashback_inr:decimal(10,2), risk_score:double, segment:varchar, zone_9:varchar, category_group:varchar]
+          │  │   Estimates: {rows: ? (?), cpu: ?, memory: 6.23kB, network: 0B}
+          │  │   CPU: 5.03m (12.77%), Scheduled: 8.85m (11.50%), Blocked: 2.56m (1.54%), Output: 1370293929 rows (103.26GB)
+          │  │   Left (probe) Input avg.: 4808048.87 rows, Input std.dev.: 33.39%
+          │  │   Right (build) Input avg.: 16.00 rows, Input std.dev.: 0.00%
+          │  │   Distribution: REPLICATED
+          │  │   dynamicFilterAssignments = {category_13 -> #df_1560}
+          │  ├─ InnerJoin[criteria = (state = state_6) AND (city = city_7), distribution = REPLICATED]
+          │  │  │   Layout: [txn_date:date, merchant_id:bigint, category:varchar, amount_inr:decimal(14,2), cashback_inr:decimal(10,2), risk_score:double, segment:varchar, zone_9:varchar]
+          │  │  │   Estimates: {rows: ? (?), cpu: ?, memory: 6.79kB, network: 0B}
+          │  │  │   CPU: 8.07m (20.50%), Scheduled: 14.82m (19.25%), Blocked: 2.56m (1.54%), Output: 1370293929 rows (107.01GB)
+          │  │  │   Left (probe) Input avg.: 4808048.87 rows, Input std.dev.: 33.39%
+          │  │  │   Right (build) Input avg.: 42.00 rows, Input std.dev.: 0.00%
+          │  │  │   Distribution: REPLICATED
+          │  │  │   dynamicFilterAssignments = {state_6 -> #df_1561, city_7 -> #df_1562}
+          │  │  ├─ InnerJoin[criteria = (customer_id = customer_id_0), distribution = REPLICATED]
+          │  │  │  │   Layout: [txn_date:date, merchant_id:bigint, category:varchar, amount_inr:decimal(14,2), cashback_inr:decimal(10,2), state:varchar, city:varchar, risk_score:double, segment:varchar]
+          │  │  │  │   Estimates: {rows: ? (?), cpu: ?, memory: 56.75MB, network: 0B}
+          │  │  │  │   CPU: 12.28m (31.18%), Scheduled: 24.55m (31.89%), Blocked: 20.45m (12.29%), Output: 1370293929 rows (137.96GB)
+          │  │  │  │   Left (probe) Input avg.: 4808048.87 rows, Input std.dev.: 33.39%
+          │  │  │  │   Right (build) Input avg.: 250000.00 rows, Input std.dev.: 0.14%
+          │  │  │  │   Distribution: REPLICATED
+          │  │  │  │   dynamicFilterAssignments = {customer_id_0 -> #df_1563}
+          │  │  │  ├─ ScanFilterProject[table = iceberg:rsingh_spend_anl_fed.txn_fact$data@4958297566593958439 constraint on [txn_date], filterPredicate = (status = varchar 'SUCCESS'), dynamicFilters = {category = #df_1560, state = #df_1561, city = #df_1562, customer_id = #df_1563}]
+          │  │  │  │      Layout: [txn_date:date, customer_id:bigint, merchant_id:bigint, category:varchar, amount_inr:decimal(14,2), cashback_inr:decimal(10,2), state:varchar, city:varchar, risk_score:double]
+          │  │  │  │      Estimates: {rows: 1406233932 (82.72GB), cpu: 89.45G, memory: 0B, network: 0B}/{rows: 1265610539 (74.45GB), cpu: 89.45G, memory: 0B, network: 0B}/{rows: 1265610539 (74.45GB), cpu: 74.45G, memory: 0B, network: 0B}
+          │  │  │  │      CPU: 3.18m (8.07%), Scheduled: 6.01m (7.81%), Blocked: 0.00ns (0.00%), Output: 1370293929 rows (135.03GB)
+          │  │  │  │      Input avg.: 4934154.15 rows, Input std.dev.: 33.38%
+          │  │  │  │      category := 10:category:varchar
+          │  │  │  │      cashback_inr := 13:cashback_inr:decimal(10,2)
+          │  │  │  │      city := 19:city:varchar
+          │  │  │  │      risk_score := 25:risk_score:double
+          │  │  │  │      customer_id := 4:customer_id:bigint
+          │  │  │  │      status := 14:status:varchar
+          │  │  │  │      state := 18:state:varchar
+          │  │  │  │      merchant_id := 8:merchant_id:bigint
+          │  │  │  │      amount_inr := 11:amount_inr:decimal(14,2)
+          │  │  │  │      txn_date := 3:txn_date:date
+          │  │  │  │          :: [[2025-01-01, 2027-01-01)]
+          │  │  │  │      Input: 1406233932 rows (159.52GB), Filtered: 2.56%, Physical input: 13.96GB, Physical input time: 59.20s, Splits: 285, Splits generation wait time: 57.47ms
+          │  │  │  │      Dynamic filters: 
+          │  │  │  │          - df_1560, [ SortedRangeSet[type=varchar, ranges=16, {[APPAREL], ..., [UTILITIES]}] ], collection time=52.22ms
+          │  │  │  │          - df_1561, [ SortedRangeSet[type=varchar, ranges=24, {[Andhra Pradesh], ..., [West Bengal]}] ], collection time=52.22ms
+          │  │  │  │          - df_1562, [ SortedRangeSet[type=varchar, ranges=42, {[Agartala], ..., [Visakhapatnam]}] ], collection time=52.21ms
+          │  │  │  │          - df_1563, ALL, collection time=52.14ms
+          │  │  │  └─ LocalExchange[partitioning = HASH, arguments = [customer_id_0::bigint]]
+          │  │  │     │   Layout: [customer_id_0:bigint, segment:varchar]
+          │  │  │     │   Estimates: {rows: 2000000 (28.37MB), cpu: 28.37M, memory: 0B, network: 0B}
+          │  │  │     │   CPU: 197.00ms (0.01%), Scheduled: 200.00ms (0.00%), Blocked: 680.00ms (0.01%), Output: 4000000 rows (77.43MB)
+          │  │  │     │   Input avg.: 250000.00 rows, Input std.dev.: 11.17%
+          │  │  │     └─ RemoteSource[sourceFragmentIds = [6]]
+          │  │  │            Layout: [customer_id_0:bigint, segment:varchar]
+          │  │  │            CPU: 111.00ms (0.00%), Scheduled: 121.00ms (0.00%), Blocked: 690.00ms (0.01%), Output: 4000000 rows (77.43MB)
+          │  │  │            Input avg.: 250000.00 rows, Input std.dev.: 11.17%
+          │  │  └─ LocalExchange[partitioning = SINGLE]
+          │  │     │   Layout: [state_6:varchar, city_7:varchar, zone_9:varchar]
+          │  │     │   Estimates: {rows: 42 (3.40kB), cpu: 0, memory: 0B, network: 0B}
+          │  │     │   CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 30.00ms (0.00%), Output: 84 rows (3.03kB)
+          │  │     │   Input avg.: 5.25 rows, Input std.dev.: 194.77%
+          │  │     └─ RemoteSource[sourceFragmentIds = [7]]
+          │  │            Layout: [state_6:varchar, city_7:varchar, zone_9:varchar]
+          │  │            CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 176.00ms (0.00%), Output: 84 rows (3.03kB)
+          │  │            Input avg.: 5.25 rows, Input std.dev.: 194.77%
+          │  └─ LocalExchange[partitioning = SINGLE]
+          │     │   Layout: [category_13:varchar, category_group:varchar]
+          │     │   Estimates: {rows: 16 (3.12kB), cpu: 0, memory: 0B, network: 0B}
+          │     │   CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 27.00ms (0.00%), Output: 32 rows (930B)
+          │     │   Input avg.: 2.00 rows, Input std.dev.: 134.63%
+          │     └─ RemoteSource[sourceFragmentIds = [8]]
+          │            Layout: [category_13:varchar, category_group:varchar]
+          │            CPU: 0.00ns (0.00%), Scheduled: 1.00ms (0.00%), Blocked: 171.00ms (0.00%), Output: 32 rows (930B)
+          │            Input avg.: 2.00 rows, Input std.dev.: 134.63%
+          └─ LocalExchange[partitioning = SINGLE]
+             │   Layout: [merchant_id_17:bigint, is_online:boolean]
+             │   Estimates: {rows: 50000 (537.11kB), cpu: 0, memory: 0B, network: 0B}
+             │   CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 34.00ms (0.00%), Output: 100000 rows (1.05MB)
+             │   Input avg.: 6250.00 rows, Input std.dev.: 64.58%
+             └─ RemoteSource[sourceFragmentIds = [9]]
+                    Layout: [merchant_id_17:bigint, is_online:boolean]
+                    CPU: 5.00ms (0.00%), Scheduled: 8.00ms (0.00%), Blocked: 236.00ms (0.00%), Output: 100000 rows (1.05MB)
+                    Input avg.: 6250.00 rows, Input std.dev.: 64.58%
+
+Fragment 6 [SOURCE]
+    CPU: 127.10ms, Scheduled: 129.49ms, Blocked 0.00ns (Input: 0.00ns, Output: 0.00ns), Input: 2000000 rows (44.50MB); per task: avg.: 1000000.00 std.dev.: 0.00, Output: 2000000 rows (44.50MB)
+    Peak Memory: 22.96MB, Tasks count: 2; per task: max: 11.48MB
+    Output layout: [customer_id_0, segment]
+    Output partitioning: BROADCAST []
+    TableScan[table = iceberg:rsingh_spend_anl_fed.customer_dim$data@4252835645961538695]
+        Layout: [customer_id_0:bigint, segment:varchar]
+        Estimates: {rows: 2000000 (28.37MB), cpu: 28.37M, memory: 0B, network: 0B}
+        CPU: 127.00ms (0.01%), Scheduled: 130.00ms (0.00%), Blocked: 0.00ns (0.00%), Output: 2000000 rows (44.50MB)
+        Input avg.: 250000.00 rows, Input std.dev.: 0.00%
+        segment := 3:segment:varchar
+        customer_id_0 := 1:customer_id:bigint
+        Input: 2000000 rows (44.50MB), Physical input: 5.38MB, Physical input time: 6.87ms, Splits: 8, Splits generation wait time: 3.60ms
+
+Fragment 7 [SOURCE]
+    CPU: 3.94ms, Scheduled: 3.94ms, Blocked 0.00ns (Input: 0.00ns, Output: 0.00ns), Input: 42 rows (1.85kB); per task: avg.: 21.00 std.dev.: 0.00, Output: 42 rows (1.85kB)
+    Peak Memory: 3.73kB, Tasks count: 2; per task: max: 1.98kB
+    Output layout: [state_6, city_7, zone_9]
+    Output partitioning: BROADCAST []
+    TableScan[table = iceberg:rsingh_spend_anl_fed.geo_dim$data@2328275141644471878]
+        Layout: [state_6:varchar, city_7:varchar, zone_9:varchar]
+        Estimates: {rows: 42 (3.40kB), cpu: 3.40k, memory: 0B, network: 0B}
+        CPU: 4.00ms (0.00%), Scheduled: 4.00ms (0.00%), Blocked: 0.00ns (0.00%), Output: 42 rows (1.85kB)
+        Input avg.: 21.00 rows, Input std.dev.: 0.00%
+        city_7 := 2:city:varchar
+        state_6 := 1:state:varchar
+        zone_9 := 4:zone:varchar
+        Input: 42 rows (1.85kB), Physical input: 5.59kB, Physical input time: 142.06us, Splits: 2, Splits generation wait time: 3.27ms
+
+Fragment 8 [SOURCE]
+    CPU: 6.48ms, Scheduled: 6.51ms, Blocked 0.00ns (Input: 0.00ns, Output: 0.00ns), Input: 16 rows (465B); per task: avg.: 8.00 std.dev.: 0.00, Output: 16 rows (465B)
+    Peak Memory: 3.53kB, Tasks count: 2; per task: max: 1.81kB
+    Output layout: [category_13, category_group]
+    Output partitioning: BROADCAST []
+    TableScan[table = iceberg:rsingh_spend_anl_fed.category_dim$data@5206265395992137482]
+        Layout: [category_13:varchar, category_group:varchar]
+        Estimates: {rows: 16 (3.12kB), cpu: 3.12k, memory: 0B, network: 0B}
+        CPU: 5.00ms (0.00%), Scheduled: 6.00ms (0.00%), Blocked: 0.00ns (0.00%), Output: 16 rows (465B)
+        Input avg.: 2.00 rows, Input std.dev.: 0.00%
+        category_group := 2:category_group:varchar
+        category_13 := 1:category:varchar
+        Input: 16 rows (465B), Physical input: 10.96kB, Physical input time: 424.54us, Splits: 8, Splits generation wait time: 3.58ms
+
+Fragment 9 [SOURCE]
+    CPU: 17.02ms, Scheduled: 18.93ms, Blocked 0.00ns (Input: 0.00ns, Output: 0.00ns), Input: 50000 rows (537.11kB); per task: avg.: 25000.00 std.dev.: 0.00, Output: 50000 rows (537.11kB)
+    Peak Memory: 654.19kB, Tasks count: 2; per task: max: 405.79kB
+    Output layout: [merchant_id_17, is_online]
+    Output partitioning: BROADCAST []
+    TableScan[table = iceberg:rsingh_spend_anl_fed.merchant_dim$data@674082895034352889]
+        Layout: [merchant_id_17:bigint, is_online:boolean]
+        Estimates: {rows: 50000 (537.11kB), cpu: 537.11k, memory: 0B, network: 0B}
+        CPU: 17.00ms (0.00%), Scheduled: 19.00ms (0.00%), Blocked: 0.00ns (0.00%), Output: 50000 rows (537.11kB)
+        Input avg.: 6250.00 rows, Input std.dev.: 0.00%
+        merchant_id_17 := 1:merchant_id:bigint
+        is_online := 7:is_online:boolean
+        Input: 50000 rows (537.11kB), Physical input: 391.13kB, Physical input time: 704.84us, Splits: 8, Splits generation wait time: 3.48ms
+

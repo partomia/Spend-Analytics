@@ -1,0 +1,44 @@
+{
+ "at": "2026-12-14T06:41:47Z",
+ "runs": {
+  "1709": {
+   "fraction": 0.01,
+   "job": "rsingh-spend-anl-fed-generate",
+   "status": "succeeded",
+   "started": "2026-12-12T19:57:56Z",
+   "ended": "2026-12-12T20:09:40Z",
+   "duration_s": null,
+   "executors_max": null,
+   "months_logged": 33,
+   "rows_logged": 17801009,
+   "files_logged": 33,
+   "month_seconds_sum": 449.8
+  },
+  "1711": {
+   "fraction": 0.1,
+   "job": "rsingh-spend-anl-fed-generate",
+   "status": "succeeded",
+   "started": "2026-12-12T20:21:48Z",
+   "ended": "2026-12-12T20:39:10Z",
+   "duration_s": null,
+   "executors_max": null,
+   "months_logged": 35,
+   "rows_logged": 192817668,
+   "files_logged": 35,
+   "month_seconds_sum": 2557.4
+  },
+  "1712": {
+   "fraction": 1.0,
+   "job": "rsingh-spend-anl-fed-generate",
+   "status": "succeeded",
+   "started": "2026-12-12T20:39:40Z",
+   "ended": "2026-12-12T21:43:21Z",
+   "duration_s": null,
+   "executors_max": null,
+   "months_logged": 35,
+   "rows_logged": 1928176701,
+   "files_logged": 113,
+   "month_seconds_sum": 10779.3
+  }
+ }
+}

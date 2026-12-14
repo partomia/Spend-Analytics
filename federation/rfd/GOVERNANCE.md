@@ -59,7 +59,7 @@ recreate it.
 
 ## 2. New: rsingh-rfd-* Ranger policies (source systems and the analyst's access)
 
-Oracle and MySQL tables are not in Atlas, so no tag can reach them. Twelve policies in
+Oracle and MySQL tables are not in Atlas, so no tag can reach them. Fourteen policies in
 `federation/rfd/ranger/*.json` (each file names its service), applied by
 `federation/rfd/ranger/apply_policies.py`:
 - dry run by default; `--apply` creates or updates;
@@ -84,6 +84,8 @@ logged in for the first time.
 | 10 | rsingh-rfd-analyst-use-lake-schema | cm_trino | access | iceberg . rsingh_spend_anl_fed | use, show |
 | 11 | rsingh-rfd-analyst-select-lake-tables | cm_trino | access | iceberg . rsingh_spend_anl_fed . * . * | select, show |
 | 12 | rsingh-rfd-mask-onboard-year | **cm_hive** | mask | rsingh_spend_anl_fed . customer_dim . onboard_date | CUSTOM `CAST(concat(CAST(year({col}) AS varchar(4)), '-01-01') AS date)` (section 6) |
+| 13 | rsingh-rfd-rowfilter-lake-customer | cm_hive | row filter | rsingh_spend_anl_fed . customer_dim | `country_of_residence = 'US'` (Impala, Hive) |
+| 14 | rsingh-rfd-rowfilter-lake-customer-trino | cm_trino | row filter | hive, iceberg . rsingh_spend_anl_fed . customer_dim | `country_of_residence = 'US'` (Trino) |
 
 Why 7-11: a CDP user with a workload password still cannot run a Trino query here. In turn, Trino
 refused `federal02` with "cannot become user", "Cannot execute query", "Cannot access catalog
@@ -221,7 +223,27 @@ Evidence: `evidence/rfd2b/rfd_cdv_governance_analyst_20261214_114844.json`.
 | analyst | Trino (federated) | 51 | 21,810 (US only, NRI) | 5,016,719,993 |
 | analyst | Impala (lake copy of the customer master) | 316 | 1,591,359 | 139,966,112,066 |
 
-**Gap shown by the last row:** the Oracle row filter does not reach the lake copy, `customer_dim`.
-Through Impala (or Trino on `customer_dim`), the analyst sees every customer. The RFD's row filter
-is on the source system (Oracle) and holds there. A matching cm_hive row filter on `customer_dim`
-would close the gap; it is not in the agreed scope.
+**Row-filter gap closed (2026-12-14 06:27 UTC, Ravi: UC6 is in scope).** The Oracle row filter did not
+reach the lake copy, `customer_dim`; through Impala the analyst saw every customer (the last row
+above). Two PoC row filters, `country_of_residence = 'US'` for the analysts, now cover it:
+`rsingh-rfd-rowfilter-lake-customer` (cm_hive: Impala, Hive) and
+`rsingh-rfd-rowfilter-lake-customer-trino` (cm_trino: Trino's hive and iceberg catalogs). D3 at
+06:31 UTC (`evidence/rfd2b/d3_by_user_20261214T063123Z.json`):
+
+| Profile | Trino federated (Oracle) | Trino, lake copy | Impala, lake copy | Hive, lake copy |
+|---|---|---|---|---|
+| analyst | 51 rows, 21,810 customers | 51 rows, 21,810 | 51 rows, 21,810 | 51 rows, 21,810 |
+| manager | 316 rows, 1,591,359 | 316, 1,591,359 | 316, 1,591,359 | 316, 1,591,359 |
+
+Every engine and source gives the analyst the same US-only answer (spend 5,016,719,993 on each), and
+the manager is unchanged (139,966,112,066).
+
+**Why the analyst sees 21,810 customers in D3 but 15,825 on the Governance dashboard.** Both are
+correct US-only counts; they answer different questions. Reproduced as the manager with an explicit
+`country_of_residence = 'US'` (`evidence/rfd2b/analyst_counts_reconcile_*.json`):
+
+| Count | Table | Window | Transactions counted | US customers |
+|---|---|---|---|---:|
+| D3 | `txn_fact` + customer master | 90 days ending `max(txn_date)` = 31-Dec-2026 | `status = 'SUCCESS'`, `zone = 'South'` (where the transaction happened), the 5 D3 categories | 21,810 |
+| Governance KPI | `v_customer_spend_360` | 31-Dec-2026 only | any status, zone and category | 15,825 |
+| For scale | customer master | - | - | 25,579 US customers in all (every one active in the 90 days) |

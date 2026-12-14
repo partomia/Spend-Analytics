@@ -1,0 +1,204 @@
+{
+ "at": "2026-12-14T06:42:51Z",
+ "where": "laptop, predict.predict() against Trino",
+ "calls": [
+  {
+   "request": {
+    "zone": "South",
+    "min_spend": 500
+   },
+   "params": {
+    "zone": "South",
+    "category": [
+     "GROCERY",
+     "DINING",
+     "TRAVEL",
+     "ELECTRONICS",
+     "APPAREL"
+    ],
+    "min_spend": 500.0,
+    "days": 90
+   },
+   "trino_query_id": "20261214_064252_00101_kbbbh",
+   "trino_user": "rsingh",
+   "server": {
+    "elapsed_ms": 5871,
+    "queued_ms": 0,
+    "cpu_ms": 81797,
+    "processed_rows": 2095923357,
+    "processed_bytes": 3135687542
+   },
+   "model_wall_ms": 6724,
+   "columns": [
+    "tier",
+    "segment",
+    "home_state",
+    "residence",
+    "customers",
+    "txns",
+    "spend_90d",
+    "avg_spend_per_customer",
+    "avg_categories_used"
+   ],
+   "row_count": 316,
+   "first_rows": [
+    [
+     "GOLD",
+     "AFFLUENT",
+     "Andhra Pradesh",
+     "RESIDENT",
+     7763,
+     264221,
+     2954194323.8,
+     380548.03,
+     4.97
+    ],
+    [
+     "GOLD",
+     "AFFLUENT",
+     "Assam",
+     "RESIDENT",
+     32,
+     88,
+     9698452.59,
+     303076.64,
+     2.25
+    ],
+    [
+     "GOLD",
+     "AFFLUENT",
+     "Bihar",
+     "RESIDENT",
+     19,
+     62,
+     6038198.94,
+     317799.94,
+     2.68
+    ],
+    [
+     "GOLD",
+     "AFFLUENT",
+     "Chandigarh",
+     "RESIDENT",
+     42,
+     118,
+     11392172.85,
+     271242.21,
+     2.14
+    ],
+    [
+     "GOLD",
+     "AFFLUENT",
+     "Chhattisgarh",
+     "RESIDENT",
+     22,
+     67,
+     6327916.06,
+     287632.55,
+     2.36
+    ]
+   ],
+   "customers": 1516098,
+   "spend_90d_sum": 139941320832.13
+  },
+  {
+   "request": {
+    "zone": "West",
+    "min_spend": 5000
+   },
+   "params": {
+    "zone": "West",
+    "category": [
+     "GROCERY",
+     "DINING",
+     "TRAVEL",
+     "ELECTRONICS",
+     "APPAREL"
+    ],
+    "min_spend": 5000.0,
+    "days": 90
+   },
+   "trino_query_id": "20261214_064259_00102_kbbbh",
+   "trino_user": "rsingh",
+   "server": {
+    "elapsed_ms": 5150,
+    "queued_ms": 0,
+    "cpu_ms": 64348,
+    "processed_rows": 2076528910,
+    "processed_bytes": 2956160567
+   },
+   "model_wall_ms": 5608,
+   "columns": [
+    "tier",
+    "segment",
+    "home_state",
+    "residence",
+    "customers",
+    "txns",
+    "spend_90d",
+    "avg_spend_per_customer",
+    "avg_categories_used"
+   ],
+   "row_count": 297,
+   "first_rows": [
+    [
+     "GOLD",
+     "AFFLUENT",
+     "Andhra Pradesh",
+     "RESIDENT",
+     30,
+     72,
+     8933539.17,
+     297784.64,
+     2.0
+    ],
+    [
+     "GOLD",
+     "AFFLUENT",
+     "Assam",
+     "RESIDENT",
+     21,
+     45,
+     5810753.12,
+     276702.53,
+     1.81
+    ],
+    [
+     "GOLD",
+     "AFFLUENT",
+     "Bihar",
+     "RESIDENT",
+     11,
+     31,
+     2771432.14,
+     251948.38,
+     2.27
+    ],
+    [
+     "GOLD",
+     "AFFLUENT",
+     "Chandigarh",
+     "RESIDENT",
+     28,
+     64,
+     7676481.18,
+     274160.04,
+     1.79
+    ],
+    [
+     "GOLD",
+     "AFFLUENT",
+     "Chhattisgarh",
+     "RESIDENT",
+     11,
+     26,
+     3663300.44,
+     333027.31,
+     2.09
+    ]
+   ],
+   "customers": 774336,
+   "spend_90d_sum": 99606115303.59
+  }
+ ]
+}

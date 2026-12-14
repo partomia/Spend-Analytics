@@ -1,0 +1,383 @@
+{
+ "at": "2026-12-14T06:28:08Z",
+ "profiles": {
+  "manager": {
+   "user": "rsingh",
+   "trino_federated": {
+    "seconds": 6.0,
+    "rows": 316,
+    "query_id": "20261214_062809_00066_kbbbh",
+    "customers": 1591359,
+    "spend_90d_sum": 139966112066.23,
+    "spend_90d_nulls": 0,
+    "residence": [
+     "NRI",
+     "RESIDENT"
+    ],
+    "first_rows": [
+     [
+      "GOLD",
+      "AFFLUENT",
+      "Andhra Pradesh",
+      "RESIDENT",
+      "7763",
+      "264221",
+      "2954194323.80",
+      "380548.03",
+      "4.97"
+     ],
+     [
+      "GOLD",
+      "AFFLUENT",
+      "Assam",
+      "RESIDENT",
+      "32",
+      "88",
+      "9698452.59",
+      "303076.64",
+      "2.25"
+     ],
+     [
+      "GOLD",
+      "AFFLUENT",
+      "Bihar",
+      "RESIDENT",
+      "19",
+      "62",
+      "6038198.94",
+      "317799.94",
+      "2.68"
+     ]
+    ]
+   },
+   "trino_lake_copy": {
+    "seconds": 5.1,
+    "rows": 316,
+    "query_id": "20261214_062815_00067_kbbbh",
+    "customers": 1591359,
+    "spend_90d_sum": 139966112066.23,
+    "spend_90d_nulls": 0,
+    "residence": [
+     "NRI",
+     "RESIDENT"
+    ],
+    "first_rows": [
+     [
+      "GOLD",
+      "AFFLUENT",
+      "Andhra Pradesh",
+      "RESIDENT",
+      "7763",
+      "264221",
+      "2954194323.80",
+      "380548.03",
+      "4.97"
+     ],
+     [
+      "GOLD",
+      "AFFLUENT",
+      "Assam",
+      "RESIDENT",
+      "32",
+      "88",
+      "9698452.59",
+      "303076.64",
+      "2.25"
+     ],
+     [
+      "GOLD",
+      "AFFLUENT",
+      "Bihar",
+      "RESIDENT",
+      "19",
+      "62",
+      "6038198.94",
+      "317799.94",
+      "2.68"
+     ]
+    ]
+   },
+   "impala_lake_copy": {
+    "seconds": 11.2,
+    "rows": 316,
+    "query_id": null,
+    "customers": 1591359,
+    "spend_90d_sum": 139966112066.23,
+    "spend_90d_nulls": 0,
+    "residence": [
+     "NRI",
+     "RESIDENT"
+    ],
+    "first_rows": [
+     [
+      "GOLD",
+      "AFFLUENT",
+      "Andhra Pradesh",
+      "RESIDENT",
+      "7763",
+      "264221",
+      "2954194323.80",
+      "380548.03",
+      "4.97"
+     ],
+     [
+      "GOLD",
+      "AFFLUENT",
+      "Assam",
+      "RESIDENT",
+      "32",
+      "88",
+      "9698452.59",
+      "303076.64",
+      "2.25"
+     ],
+     [
+      "GOLD",
+      "AFFLUENT",
+      "Bihar",
+      "RESIDENT",
+      "19",
+      "62",
+      "6038198.94",
+      "317799.94",
+      "2.68"
+     ]
+    ]
+   },
+   "hive_lake_copy": {
+    "seconds": 80.2,
+    "rows": 316,
+    "query_id": null,
+    "customers": 1591359,
+    "spend_90d_sum": 139966112066.23,
+    "spend_90d_nulls": 0,
+    "residence": [
+     "NRI",
+     "RESIDENT"
+    ],
+    "first_rows": [
+     [
+      "GOLD",
+      "AFFLUENT",
+      "Andhra Pradesh",
+      "RESIDENT",
+      "7763",
+      "264221",
+      "2954194323.80",
+      "380548.03",
+      "4.97"
+     ],
+     [
+      "GOLD",
+      "AFFLUENT",
+      "Assam",
+      "RESIDENT",
+      "32",
+      "88",
+      "9698452.59",
+      "303076.64",
+      "2.25"
+     ],
+     [
+      "GOLD",
+      "AFFLUENT",
+      "Bihar",
+      "RESIDENT",
+      "19",
+      "62",
+      "6038198.94",
+      "317799.94",
+      "2.68"
+     ]
+    ]
+   }
+  },
+  "analyst": {
+   "user": "federal02",
+   "trino_federated": {
+    "seconds": 3.8,
+    "rows": 51,
+    "query_id": "20261214_062958_00068_kbbbh",
+    "customers": 21810,
+    "spend_90d_sum": 5016719993.43,
+    "spend_90d_nulls": 0,
+    "residence": [
+     "NRI"
+    ],
+    "first_rows": [
+     [
+      "GOLD",
+      "NRI",
+      "Andhra Pradesh",
+      "NRI",
+      "382",
+      "14303",
+      "164725015.99",
+      "431217.32",
+      "4.88"
+     ],
+     [
+      "GOLD",
+      "NRI",
+      "Assam",
+      "NRI",
+      "3",
+      "9",
+      "811276.91",
+      "270425.64",
+      "2.33"
+     ],
+     [
+      "GOLD",
+      "NRI",
+      "Bihar",
+      "NRI",
+      "2",
+      "12",
+      "744472.17",
+      "372236.09",
+      "3.5"
+     ]
+    ]
+   },
+   "trino_lake_copy": {
+    "seconds": 2.6,
+    "rows": 51,
+    "query_id": "20261214_063000_00069_kbbbh",
+    "customers": 21810,
+    "spend_90d_sum": 5016719993.43,
+    "spend_90d_nulls": 0,
+    "residence": [
+     "NRI"
+    ],
+    "first_rows": [
+     [
+      "GOLD",
+      "NRI",
+      "Andhra Pradesh",
+      "NRI",
+      "382",
+      "14303",
+      "164725015.99",
+      "431217.32",
+      "4.88"
+     ],
+     [
+      "GOLD",
+      "NRI",
+      "Assam",
+      "NRI",
+      "3",
+      "9",
+      "811276.91",
+      "270425.64",
+      "2.33"
+     ],
+     [
+      "GOLD",
+      "NRI",
+      "Bihar",
+      "NRI",
+      "2",
+      "12",
+      "744472.17",
+      "372236.09",
+      "3.5"
+     ]
+    ]
+   },
+   "impala_lake_copy": {
+    "seconds": 7.8,
+    "rows": 51,
+    "query_id": null,
+    "customers": 21810,
+    "spend_90d_sum": 5016719993.43,
+    "spend_90d_nulls": 0,
+    "residence": [
+     "NRI"
+    ],
+    "first_rows": [
+     [
+      "GOLD",
+      "NRI",
+      "Andhra Pradesh",
+      "NRI",
+      "382",
+      "14303",
+      "164725015.99",
+      "431217.32",
+      "4.88"
+     ],
+     [
+      "GOLD",
+      "NRI",
+      "Assam",
+      "NRI",
+      "3",
+      "9",
+      "811276.91",
+      "270425.64",
+      "2.33"
+     ],
+     [
+      "GOLD",
+      "NRI",
+      "Bihar",
+      "NRI",
+      "2",
+      "12",
+      "744472.17",
+      "372236.09",
+      "3.5"
+     ]
+    ]
+   },
+   "hive_lake_copy": {
+    "seconds": 67.6,
+    "rows": 51,
+    "query_id": null,
+    "customers": 21810,
+    "spend_90d_sum": 5016719993.43,
+    "spend_90d_nulls": 0,
+    "residence": [
+     "NRI"
+    ],
+    "first_rows": [
+     [
+      "GOLD",
+      "NRI",
+      "Andhra Pradesh",
+      "NRI",
+      "382",
+      "14303",
+      "164725015.99",
+      "431217.32",
+      "4.88"
+     ],
+     [
+      "GOLD",
+      "NRI",
+      "Assam",
+      "NRI",
+      "3",
+      "9",
+      "811276.91",
+      "270425.64",
+      "2.33"
+     ],
+     [
+      "GOLD",
+      "NRI",
+      "Bihar",
+      "NRI",
+      "2",
+      "12",
+      "744472.17",
+      "372236.09",
+      "3.5"
+     ]
+    ]
+   }
+  }
+ }
+}

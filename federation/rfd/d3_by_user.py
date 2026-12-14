@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-D6 / A4: D3 once as each test profile, through Trino (federated, Oracle hop) and Impala (lake copy of
-the customer master). Shows what each profile gets back (the analyst: Ranger row filter on Oracle
+D6 / A4: D3 once as each test profile: Trino federated (Oracle hop), and Trino, Impala and Hive on the
+lake copy of the customer master (customer_dim). Shows what each profile gets back (the analyst: Ranger row filter on Oracle
 leaves US customers only; RFD_FINANCIAL nulls amount_inr, so spend sums are NULL) and puts each
 profile's query in the engines' query logs for the per-user summary.
 
@@ -22,10 +22,19 @@ from dotenv import load_dotenv  # noqa: E402
 
 load_dotenv(HERE.parents[1] / ".env")
 import masking_test as m  # noqa: E402
-from run_rfd2b import D3, D3_IMPALA  # noqa: E402
+from run_rfd2b import D3, D3_DIRECT, D3_IMPALA, D3_LAKE  # noqa: E402
+from run_uc2_uc3 import HIVE_HOST  # noqa: E402
 
 PROFILES = {"manager": (os.environ["TRINO_USER"], os.environ["TRINO_PASSWORD"]),
             "analyst": (os.environ["FED_ANALYST_USER"], os.environ["FED_ANALYST_WORKLOAD_PASSWORD"])}
+
+
+def hive_as(user: str, pwd: str):
+    from impala.dbapi import connect
+    c = connect(host=HIVE_HOST, port=443, use_ssl=True, use_http_transport=True, http_path="cliservice",
+                auth_mechanism="LDAP", user=user, password=pwd, timeout=3600)
+    c.cursor().execute("SET hive.query.results.cache.enabled=false")
+    return c
 
 
 def run(conn, sql: str) -> dict:
@@ -51,7 +60,9 @@ def main() -> int:
     out = {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "profiles": {}}
     for role, (u, p) in PROFILES.items():
         out["profiles"][role] = {"user": u, "trino_federated": run(m.trino_as(u, p), D3),
-                                 "impala_lake_copy": run(m.impala_as(u, p), D3_IMPALA)}
+                                 "trino_lake_copy": run(m.trino_as(u, p), D3_LAKE),
+                                 "impala_lake_copy": run(m.impala_as(u, p), D3_IMPALA),
+                                 "hive_lake_copy": run(hive_as(u, p), D3_DIRECT)}
         for k, v in out["profiles"][role].items():
             if k != "user":
                 print(role, k, {x: v.get(x) for x in ("seconds", "rows", "customers", "spend_90d_sum", "spend_90d_nulls", "residence", "error")})

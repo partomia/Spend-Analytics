@@ -20,7 +20,7 @@ Commands run from the repo root with `.venv`; credentials come from `.env` (neve
 | 4 | Logins | `.venv/bin/python federation/rfd/d3_by_user.py` | manager: 316 rows; analyst on Trino: 51 rows, 21,810 US customers, spend 5,016,719,993 (no 401 / permission errors) |
 | 5 | Warm-up: D3 and D4 once each on Trino | `run_rfd2b.py bench --engines trino --rounds 1 --no-cycle` | D3 about 8 s, D4 about 80 s |
 | 6 | Warm-up: CDV dashboards (fills the CDV result cache) | `.venv/bin/python dataviz/build_rfd_dashboards.py --verify` | 22 "ok" lines; Executive 1.0-1.2 s |
-| 7 | API endpoint up | `.venv/bin/python federation/rfd/api/d7_call.py '{"zone": "South", "min_spend": 500}'` | HTTP 200, 316 rows, a Trino query id |
+| 7 | API endpoint up | `.venv/bin/python federation/rfd/api/deploy_api.py --status` then `d7_call.py '{"zone": "South", "min_spend": 500}'` | a deployment in 'deployed', then HTTP 200 and 316 rows. As of 2026-12-14 it does not deploy: use the local fallback in UC4 |
 | 8 | Oracle and MySQL up (EC2) | Hue on federal-trino-1: `SELECT count(*) FROM oracle.fed_demo.customer_profile`; `SELECT count(*) FROM mysql.fed_demo.merchant_master` | 2,000,000; 300,000 |
 | 9 | Browser tabs open | CDV workspace "RFD PoC"; Hue on federal-trino-1; CAI model fed-spend-api page | logged in as rsingh; a private window as federal02 |
 
@@ -58,9 +58,9 @@ Trino does the Oracle hop.
 
 | Show | How | Expected | Fallback |
 |---|---|---|---|
-| A call | `federation/rfd/api/d7_call.py '{"zone": "South", "min_spend": 500}'` | (A1 result) | `evidence/rfd2b/d7_params_*.json` |
-| Parameters change the payload | `'{"zone": "West", "min_spend": 5000}'` | (A1 result) | same file |
-| Load test | `federation/rfd/api/d7_load.py` | (A1 result) | `evidence/rfd2b/d7_load_*.json` |
+| A call | `federation/rfd/api/d7_call.py '{"zone": "South", "min_spend": 500}'` | **Not available: the CAI deployment never reached 'deployed' (6 attempts, 2026-12-14).** Show the function locally instead: `python federation/rfd/api/predict.py '{"zone": "South", "min_spend": 500}'` -> 316 rows, a Trino query id and timings | `evidence/rfd2b/d7_params_local_*.json` |
+| Parameters change the payload | `predict.py '{"zone": "West", "min_spend": 5000}'` | 297 rows (South / 500: 316) | `evidence/rfd2b/d7_params_local_*.json` |
+| Load test | `federation/rfd/api/d7_load.py` (needs a deployed endpoint) | not measured | `federation/rfd/D7_API.md` |
 | Identity | - | The API authenticates the caller with the CAI model access key and a CAI API key; Trino and Ranger see the PoC service user `rsingh` for every call, not the caller | - |
 
 ## UC6: governance (RBAC, masking, row filter)
@@ -70,6 +70,7 @@ Trino does the Oracle hop.
 | Manager vs analyst, same query | `.venv/bin/python federation/rfd/governance/masking_test.py after` (analyst: `onboard_date` year only on Trino and Impala) | manager: clear values, 6 countries; analyst: email hashed, card `XXXXXXXXXXXX8427`, only customer 51 (US), US 25,579 rows | `evidence/rfd2b/governance_{before,after}_20261214_*.json` |
 | Before / after | `ranger/apply_policies.py --remove`, wait 80 s, `masking_test.py before`; `--apply`, wait 80 s, `after` | before: the analyst sees clear Oracle data, all countries | the same files |
 | Policies | Ranger UI: cm_trino and cm_hive `rsingh-rfd-*`; cm_tag tags `PII_HASH`, `PII_LAST_4`, `dp_creditcard` | `GOVERNANCE.md` sections 1-3 | - |
+| Row filter on every engine | `.venv/bin/python federation/rfd/d3_by_user.py` | analyst: 51 rows, 21,810 US customers on Trino (Oracle and lake), Impala and Hive; manager: 316 rows, 1,591,359 | `evidence/rfd2b/d3_by_user_20261214T063123Z.json` |
 | RBAC denial | as federal02 in Hue: `SELECT * FROM mysql.fed_demo.<a table outside the policy>` | Access Denied | - |
 
 ## UC7: BI on Cloudera Data Visualization
@@ -79,6 +80,18 @@ Trino does the Oracle hop.
 | Executive | CDV, workspace "RFD PoC", "RFD PoC - Executive" | Spend 2026 INR 239,298.9 crore; loads in about 1 s | `evidence/rfd2b/rfd_cdv_load_times_invoker_*.json` |
 | Customer tiering, Operations | the two dashboards | PLATINUM 108,985; UPI outage Maharashtra Aug-2025 | the same file |
 | Governance, manager vs analyst | "RFD PoC - Governance" and "RFD PoC - Governance (analyst)" side by side | 1,248,869 vs 15,825 customers; clear vs hashed email and last-4 card; analyst amounts visible (NRI 1,406.5 lakh) | `evidence/rfd2b/rfd_cdv_governance_analyst_*.json` |
+
+**Why the analyst sees 21,810 customers in D3 but 15,825 on the Governance dashboard.** Both are
+correct US-only counts; they answer different questions. Reproduced as the manager with an explicit
+`country_of_residence = 'US'` (`evidence/rfd2b/analyst_counts_reconcile_*.json`):
+
+| Count | Table | Window | Transactions counted | US customers |
+|---|---|---|---|---:|
+| D3 | `txn_fact` + customer master | 90 days ending `max(txn_date)` = 31-Dec-2026 | `status = 'SUCCESS'`, `zone = 'South'` (where the transaction happened), the 5 D3 categories | 21,810 |
+| Governance KPI | `v_customer_spend_360` | 31-Dec-2026 only | any status, zone and category | 15,825 |
+| For scale | customer master | - | - | 25,579 US customers in all (every one active in the 90 days) |
+
+Say it before showing both: the dashboard counts one day, D3 counts 90 days of one zone's purchases.
 
 ## If something fails
 

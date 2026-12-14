@@ -1,0 +1,23 @@
+{
+ "at": "2026-12-14T06:42:50Z",
+ "user": "federal02",
+ "tests": {
+  "outside_grant": {
+   "sql": "SELECT count(*) FROM oracle.fed_demo.customer_profile_p1",
+   "seconds": 0.7,
+   "error": "TrinoUserError: TrinoUserError(type=USER_ERROR, name=PERMISSION_DENIED, message=\"Access Denied: Cannot select from columns [] in table or view customer_profile_p1\", query_id=20261214_064251_00098_kbbbh)"
+  },
+  "granted": {
+   "sql": "SELECT count(*) FROM oracle.fed_demo.customer_profile",
+   "seconds": 0.6,
+   "cols": [
+    "_col0"
+   ],
+   "rows": [
+    [
+     "25579"
+    ]
+   ]
+  }
+ }
+}
