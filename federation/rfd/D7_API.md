@@ -48,7 +48,7 @@ The same function runs as the model; these two calls ran it locally (`python pre
 | 06:38-06:49 | 1 replica, default resource group | stuck "deploying" for 10 min; stopped at 06:49 |
 | 07:03-07:19 | 1 replica, Second Resource Group, **sub-ledger CAI workloads stopped** (about 5 of ~13 vCPU in use) | stuck "deploying" for 15 min; stopped at 07:19 |
 | 07:21-07:32 | 1 replica, resource group 0 (the models' default, as `spend-scorer` and `subledger-scorer` use) | stuck "deploying" for 10.5 min; stopped at 07:32 |
-| 14:38-14:5x | attempt 8: 1 replica, resource group 0 (not logged at the time; found in the deployment list on 2026-12-14 18:4x) | stopped |
+| 14:38 (end not recorded) | attempt 8: 1 replica, resource group 0 (not logged at the time; found later in the deployment list, 2026-12-14 evening) | stopped |
 | 18:41-18:50 | isolation test: model `poc-echo` (2-line echo, no imports), same runtime, 1 vCPU / 2 GB, default resource group | **deployed in 132 s**; one call returned HTTP 500 "context deadline exceeded" about 10 s after "deployed"; stopped; model deleted by Ravi in the UI (API v2 delete returns 501) |
 | 18:51-19:03 | attempt 9: new build, current `TRINO_*` (the earlier deployments still pointed at the deleted federal-trino-1), 1 vCPU / 2 GB, default resource group | stuck "deploying"; replica log (Ravi, CAI UI): `Finish start model: failed, model code execution failed ... JSONDecodeError: Expecting value: line 1 column 1 (char 0)`, repeated every 5 s; stopped |
 | 19:04-19:05 | attempt 10: `predict.py` fixed (below), rebuilt (77 s), 1 vCPU / 2 GB x 1, default resource group | **deployed in 25 s**; left running |

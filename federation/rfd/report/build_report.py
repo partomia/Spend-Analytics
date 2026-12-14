@@ -749,7 +749,7 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
     R.p("CAI model fed-spend-api (project rsingh-fed-api) runs D3 through Trino with bind parameters zone, category, "
         "min_spend and days, and returns the rows, the Trino query id and Trino's own timings.")
     R.mono(json.dumps({"accessKey": "<model access key>", "request": d7l["calls"][0]["request"]}, indent=1), size=7)
-    dlog = [ln for ln in (RFD / "D7_API.md").read_text().splitlines() if re.match(r"^\| \d\d:\d\d-", ln)]
+    dlog = [ln for ln in (RFD / "D7_API.md").read_text().splitlines() if re.match(r"^\| \d\d:\d\d[- ]", ln)]
     if dep:
         R.p("Deployed on 2026-12-14 at 19:05 UTC: 1 replica, 1 vCPU / 2 GB, default resource group; it reached 'deployed' "
             "25 s after the request and was left running for the demo. Attempts 1-9 never left 'deploying'. The replica log "
