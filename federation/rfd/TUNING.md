@@ -131,3 +131,39 @@ iceberg 4701e8f9-cfd9-495f-b138-2940451762ca, hive 97cab941-19d9-46d7-bb17-51e77
   oracle 754864ef, iceberg 4701e8f9, hive 97cab941). Outcome: see below.
 - Lesson: Trino's file system cache cannot be switched off safely through the CDW connector API; Trino is
   reported as "cold only (cache cannot be disabled in CDW)".
+
+### Why the MySQL connector is on 4b262014, not e6797ab2 (2026-12-14 16:0x UTC)
+
+- The revert ran (15:26:28, `update-vw --associated-connectors` with mysql e6797ab2, accepted) and was
+  **overridden**: CDW applied each connector's current (latest) config, whatever config id was passed. The
+  same happened at 13:52 (e6797ab2 passed, 4b262014 applied). Re-association by config id cannot select an
+  older connector version.
+- `describe-config` of both versions: identical URL (`jdbc:mysql://10.10.2.198:3306?sslMode=REQUIRED`), user
+  (`trino`) and `connector.name`; the only possible difference is `connection-password`, which CDW masks in
+  both. So e6797ab2 cannot be restored through the API (its password is not readable), and the Friday edit
+  is likely a password change only. A JDBC catalog does not connect at start-up, so a password change alone
+  would not normally put Trino in Error: the remaining cause of the Error is not established (the iceberg
+  connector is back to its original cache-on config). The coordinator log in the CDW UI is needed.
+- No change made after this; Trino stays in Error until Ravi decides (instruction: stop if it stays in Error).
+
+### Trino D4: the waterfall, and why the pre-aggregation gave nothing
+
+| Step | Change | D4 median s (Trino) | Effect | Evidence |
+|---|---|---:|---|---|
+| BEFORE | default SQL, default settings | 83.0 | - | `tuning_trino_cell_20261214T105351Z.json` |
+| + tuned SQL | none for D4 (the anchored window is a D3 change; D4's window is already literal) | 81.8 | 1.01x, noise | `tuning_trino_cell_20261214T111415Z.json` |
+| tested | `task_concurrency=16` (single run) | 84.4 | none | `tuning_trino_single_20261214T110714Z.json` |
+| tested | `join_distribution_type=BROADCAST` (3-round cell, tuned SQL) | 84.8 | none (joins were already broadcast) | `tuning_trino_cell_20261214T112942Z.json` |
+| tested | fact pre-aggregation before the joins (single run) | 502.0 | 6.1x slower | `tuning_trino_single_20261214T110314Z.json` |
+| AFTER | no change kept | 81.8 | 1.01x | |
+
+**Why the pre-aggregation rewrite gave Trino nothing.** In the original plan
+(`trino_explain_analyze_d4_2b.txt`, fragment 5) the optimizer did **not** push the partial aggregation below
+the joins: `Aggregate[PARTIAL]` (keys zone, category_group, segment, merchant type, month; 19.8% of CPU) sits
+above all four joins, and every join outputs all 1,370,293,929 rows (customer join 31.2% of CPU, geo 20.5%,
+category 12.8%, merchant 4.6%). It cannot do better without the dimensions: those keys come from the joins.
+The rewrite moved an aggregation below the customer, geo and category joins, but its grouping keys include
+customer_id, city and month, which reduce the rows only about 2.1x (56.0M -> 26.8M on Jun-2026). That
+aggregation built a hash table of hundreds of millions of groups: peak memory 101.7 GB against 5.3 GB for the
+original, 5,472 CPU s against about 2,400, so it cost far more than the join work it saved. (Its plan could
+not be read afterwards: the coordinator kept no history across restarts, and Trino is down.)
