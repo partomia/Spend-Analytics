@@ -1,0 +1,486 @@
+{
+ "at": "2026-12-14T18:01:07Z",
+ "warehouse": "federal-trino",
+ "regions": {
+  "ec2": {
+   "placement/region": "ap-south-1",
+   "placement/availability-zone": "ap-south-1c",
+   "instance-type": "t3.large",
+   "local-ipv4": "10.10.2.198",
+   "mem_gb": "7",
+   "nproc": "2"
+  },
+  "cdw_environment_region": "ap-south-1",
+  "cdw_environment": "federal-cdp-env"
+ },
+ "runs": [
+  {
+   "label": "D3 tuned #1",
+   "query_id": "20261214_180118_00079_5xccg",
+   "rows": 316,
+   "wall_s": 4.62,
+   "elapsed_s": 4.36,
+   "t0": 1797271278,
+   "t1": 1797271283,
+   "scans": [
+    {
+     "catalog": "oracle",
+     "table": "fed_demo.customer_profile",
+     "constraint_pushed": "{\"columnDomains\": []}",
+     "columns": [
+      "COUNTRY_OF_RESIDENCE",
+      "CUSTOMER_ID",
+      "HOME_STATE",
+      "SEGMENT"
+     ],
+     "scan_wall_s": 3.91,
+     "blocked_s": 0.0,
+     "rows": 2000000,
+     "bytes": 83519022.0,
+     "drivers_splits": 1,
+     "stage_scheduled_s": 4.1
+    }
+   ],
+   "source_load": {
+    "containers": {
+     "oracle-free": {
+      "samples": 2,
+      "cpu_pct_max": 34.68,
+      "cpu_pct_avg": 34.2,
+      "mem_last": "3.683GiB",
+      "net_out_bytes_during": 30000000.0,
+      "net_in_bytes_during": 0.0
+     },
+     "mysql-demo": {
+      "samples": 2,
+      "cpu_pct_max": 0.96,
+      "cpu_pct_avg": 0.9,
+      "mem_last": "2.189GiB",
+      "net_out_bytes_during": 0.0,
+      "net_in_bytes_during": 0.0
+     }
+    },
+    "host_cpu_pct_max": 22,
+    "host_cpu_pct_avg": 14.8,
+    "host_samples": 6
+   }
+  },
+  {
+   "label": "D3 tuned #2",
+   "query_id": "20261214_180124_00080_5xccg",
+   "rows": 316,
+   "wall_s": 4.18,
+   "elapsed_s": 3.96,
+   "t0": 1797271283,
+   "t1": 1797271288,
+   "scans": [
+    {
+     "catalog": "oracle",
+     "table": "fed_demo.customer_profile",
+     "constraint_pushed": "{\"columnDomains\": []}",
+     "columns": [
+      "COUNTRY_OF_RESIDENCE",
+      "CUSTOMER_ID",
+      "HOME_STATE",
+      "SEGMENT"
+     ],
+     "scan_wall_s": 3.57,
+     "blocked_s": 0.0,
+     "rows": 2000000,
+     "bytes": 83519022.0,
+     "drivers_splits": 1,
+     "stage_scheduled_s": 3.76
+    }
+   ],
+   "source_load": {
+    "containers": {
+     "oracle-free": {
+      "samples": 2,
+      "cpu_pct_max": 33.65,
+      "cpu_pct_avg": 18.2,
+      "mem_last": "3.68GiB",
+      "net_out_bytes_during": 40000000.0,
+      "net_in_bytes_during": 0.0
+     },
+     "mysql-demo": {
+      "samples": 2,
+      "cpu_pct_max": 1.02,
+      "cpu_pct_avg": 1.0,
+      "mem_last": "2.189GiB",
+      "net_out_bytes_during": 0.0,
+      "net_in_bytes_during": 0.0
+     }
+    },
+    "host_cpu_pct_max": 21,
+    "host_cpu_pct_avg": 16.8,
+    "host_samples": 6
+   }
+  },
+  {
+   "label": "D3 tuned #3",
+   "query_id": "20261214_180129_00081_5xccg",
+   "rows": 316,
+   "wall_s": 4.28,
+   "elapsed_s": 4.05,
+   "t0": 1797271288,
+   "t1": 1797271293,
+   "scans": [
+    {
+     "catalog": "oracle",
+     "table": "fed_demo.customer_profile",
+     "constraint_pushed": "{\"columnDomains\": []}",
+     "columns": [
+      "COUNTRY_OF_RESIDENCE",
+      "CUSTOMER_ID",
+      "HOME_STATE",
+      "SEGMENT"
+     ],
+     "scan_wall_s": 3.66,
+     "blocked_s": 0.0,
+     "rows": 2000000,
+     "bytes": 83519022.0,
+     "drivers_splits": 1,
+     "stage_scheduled_s": 3.85
+    }
+   ],
+   "source_load": {
+    "containers": {
+     "oracle-free": {
+      "samples": 2,
+      "cpu_pct_max": 35.04,
+      "cpu_pct_avg": 25.8,
+      "mem_last": "3.699GiB",
+      "net_out_bytes_during": 10000000.0,
+      "net_in_bytes_during": 0.0
+     },
+     "mysql-demo": {
+      "samples": 2,
+      "cpu_pct_max": 1.02,
+      "cpu_pct_avg": 1.0,
+      "mem_last": "2.19GiB",
+      "net_out_bytes_during": 0.0,
+      "net_in_bytes_during": 0.0
+     }
+    },
+    "host_cpu_pct_max": 23,
+    "host_cpu_pct_avg": 16.5,
+    "host_samples": 6
+   }
+  },
+  {
+   "label": "UC2 four-source #1",
+   "query_id": "20261214_180133_00082_5xccg",
+   "rows": 84,
+   "wall_s": 2.49,
+   "elapsed_s": 2.24,
+   "t0": 1797271293,
+   "t1": 1797271296,
+   "scans": [
+    {
+     "catalog": "oracle",
+     "table": "fed_demo.customer_profile_p1",
+     "constraint_pushed": "{\"columnDomains\": []}",
+     "columns": [
+      "CIF",
+      "SEGMENT"
+     ],
+     "scan_wall_s": 0.434,
+     "blocked_s": 0.0,
+     "rows": 196932,
+     "bytes": 4754793.0,
+     "drivers_splits": 1,
+     "stage_scheduled_s": 0.45524000000000003
+    },
+    {
+     "catalog": "mysql",
+     "table": "fed_demo.crm_interactions",
+     "constraint_pushed": null,
+     "columns": [
+      "cif",
+      "resolved",
+      "ts"
+     ],
+     "scan_wall_s": 0.271,
+     "blocked_s": 0.0029100000000000003,
+     "rows": 89319,
+     "bytes": 2054337.0,
+     "drivers_splits": 1,
+     "stage_scheduled_s": 0.30344
+    }
+   ],
+   "source_load": {
+    "containers": {
+     "oracle-free": {
+      "samples": 2,
+      "cpu_pct_max": 16.51,
+      "cpu_pct_avg": 9.9,
+      "mem_last": "3.7GiB",
+      "net_out_bytes_during": 10000000.0,
+      "net_in_bytes_during": 0.0
+     },
+     "mysql-demo": {
+      "samples": 2,
+      "cpu_pct_max": 12.83,
+      "cpu_pct_avg": 6.9,
+      "mem_last": "2.19GiB",
+      "net_out_bytes_during": 0.0,
+      "net_in_bytes_during": 0.0
+     }
+    },
+    "host_cpu_pct_max": 19,
+    "host_cpu_pct_avg": 11.8,
+    "host_samples": 4
+   }
+  },
+  {
+   "label": "UC2 four-source #2",
+   "query_id": "20261214_180137_00083_5xccg",
+   "rows": 84,
+   "wall_s": 2.4,
+   "elapsed_s": 2.1,
+   "t0": 1797271296,
+   "t1": 1797271299,
+   "scans": [
+    {
+     "catalog": "oracle",
+     "table": "fed_demo.customer_profile_p1",
+     "constraint_pushed": "{\"columnDomains\": []}",
+     "columns": [
+      "CIF",
+      "SEGMENT"
+     ],
+     "scan_wall_s": 0.532,
+     "blocked_s": 0.0,
+     "rows": 196932,
+     "bytes": 4754793.0,
+     "drivers_splits": 1,
+     "stage_scheduled_s": 0.54806
+    },
+    {
+     "catalog": "mysql",
+     "table": "fed_demo.crm_interactions",
+     "constraint_pushed": null,
+     "columns": [
+      "cif",
+      "resolved",
+      "ts"
+     ],
+     "scan_wall_s": 0.193,
+     "blocked_s": 0.0027400000000000002,
+     "rows": 89319,
+     "bytes": 2054337.0,
+     "drivers_splits": 1,
+     "stage_scheduled_s": 0.22343000000000002
+    }
+   ],
+   "source_load": {
+    "containers": {
+     "oracle-free": {
+      "samples": 1,
+      "cpu_pct_max": 3.35,
+      "cpu_pct_avg": 3.4,
+      "mem_last": "3.7GiB",
+      "net_out_bytes_during": 0.0,
+      "net_in_bytes_during": 0.0
+     },
+     "mysql-demo": {
+      "samples": 1,
+      "cpu_pct_max": 12.83,
+      "cpu_pct_avg": 12.8,
+      "mem_last": "2.19GiB",
+      "net_out_bytes_during": 0.0,
+      "net_in_bytes_during": 0.0
+     }
+    },
+    "host_cpu_pct_max": 13,
+    "host_cpu_pct_avg": 8.5,
+    "host_samples": 4
+   }
+  },
+  {
+   "label": "UC2 four-source #3",
+   "query_id": "20261214_180140_00084_5xccg",
+   "rows": 84,
+   "wall_s": 2.15,
+   "elapsed_s": 1.75,
+   "t0": 1797271300,
+   "t1": 1797271302,
+   "scans": [
+    {
+     "catalog": "oracle",
+     "table": "fed_demo.customer_profile_p1",
+     "constraint_pushed": "{\"columnDomains\": []}",
+     "columns": [
+      "CIF",
+      "SEGMENT"
+     ],
+     "scan_wall_s": 0.493,
+     "blocked_s": 0.0,
+     "rows": 196932,
+     "bytes": 4754793.0,
+     "drivers_splits": 1,
+     "stage_scheduled_s": 0.5167999999999999
+    },
+    {
+     "catalog": "mysql",
+     "table": "fed_demo.crm_interactions",
+     "constraint_pushed": null,
+     "columns": [
+      "cif",
+      "resolved",
+      "ts"
+     ],
+     "scan_wall_s": 0.18,
+     "blocked_s": 0.00248,
+     "rows": 89319,
+     "bytes": 2054337.0,
+     "drivers_splits": 1,
+     "stage_scheduled_s": 0.18932
+    }
+   ],
+   "source_load": {
+    "containers": {
+     "oracle-free": {
+      "samples": 1,
+      "cpu_pct_max": 9.93,
+      "cpu_pct_avg": 9.9,
+      "mem_last": "3.699GiB",
+      "net_out_bytes_during": 0.0,
+      "net_in_bytes_during": 0.0
+     },
+     "mysql-demo": {
+      "samples": 1,
+      "cpu_pct_max": 5.34,
+      "cpu_pct_avg": 5.3,
+      "mem_last": "2.189GiB",
+      "net_out_bytes_during": 0.0,
+      "net_in_bytes_during": 0.0
+     }
+    },
+    "host_cpu_pct_max": 21,
+    "host_cpu_pct_avg": 9.0,
+    "host_samples": 3
+   }
+  }
+ ],
+ "oracle_vsql_delta": [
+  {
+   "sql_id": "746d57tqg121m",
+   "sql": "SELECT \"CUSTOMER_ID\", \"SEGMENT\", \"HOME_STATE\", \"COUNTRY_OF_RESIDENCE\" FROM \"FED_DEMO\".\"CUSTOMER_PROFILE\"",
+   "executions": 3,
+   "elapsed_us": 3859702,
+   "cpu_us": 2336089,
+   "rows": 6000000,
+   "fetches": 243
+  },
+  {
+   "sql_id": "73ackwynjg974",
+   "sql": "SELECT \"CIF\", \"SEGMENT\" FROM \"FED_DEMO\".\"CUSTOMER_PROFILE_P1\"",
+   "executions": 3,
+   "elapsed_us": 346537,
+   "cpu_us": 272758,
+   "rows": 590796,
+   "fetches": 12
+  }
+ ],
+ "mysql_digest_delta": [
+  {
+   "digest": "c6dbae2378d6900ae021824257f66ab488007d85cb107f2e9c333d506c2ca3e5",
+   "sql": "SELECT * FROM `fed_demo` . `crm_interactions`",
+   "count": 3,
+   "timer_wait_ps": 703254000,
+   "rows_sent": 3,
+   "rows_examined": 3,
+   "cpu_ps": 0
+  },
+  {
+   "digest": "84c454e2a3cadfae45d70192a1d30b4789c492b0b25dfcb42e6aea649b9d1cf9",
+   "sql": "SELECT `cif` , `ts` FROM `fed_demo` . `crm_interactions` WHERE `resolved` = ?",
+   "count": 3,
+   "timer_wait_ps": 432702427000,
+   "rows_sent": 267957,
+   "rows_examined": 900000,
+   "cpu_ps": 0
+  }
+ ],
+ "latency": {
+  "oracle": {
+   "sql": "SELECT * FROM TABLE(oracle.system.query(query => 'SELECT 1 FROM dual'))",
+   "runs": 10,
+   "client_wall_median_ms": 301.9,
+   "trino_elapsed_median_ms": 79.0
+  },
+  "mysql": {
+   "sql": "SELECT * FROM TABLE(mysql.system.query(query => 'SELECT 1'))",
+   "runs": 10,
+   "client_wall_median_ms": 316.7,
+   "trino_elapsed_median_ms": 74.2
+  },
+  "iceberg": {
+   "sql": "SELECT category FROM iceberg.rsingh_spend_anl_fed.category_dim LIMIT 1",
+   "runs": 10,
+   "client_wall_median_ms": 396.6,
+   "trino_elapsed_median_ms": 101.3
+  }
+ },
+ "notes": {
+  "docker_cpu_pct": "docker stats CPU %: 100% = one full core; the EC2 host has the vCPU count in regions.ec2.nproc",
+  "sampling": "docker stats --no-stream every ~1 s (each sample takes about 1-2 s); vmstat 1 for the host"
+ },
+ "decomposition": {
+  "oracle_d3": {
+   "trino_scan_wall_s_mean": 3.713,
+   "trino_rows": 2000000,
+   "trino_bytes": 83519022.0,
+   "splits": 1,
+   "pushed_sql": "SELECT \"CUSTOMER_ID\", \"SEGMENT\", \"HOME_STATE\", \"COUNTRY_OF_RESIDENCE\" FROM \"FED_DEMO\".\"CUSTOMER_PROFILE\"",
+   "constraint_pushed_by_trino": "{\"columnDomains\": []}",
+   "source_exec_s_per_run": 1.287,
+   "source_cpu_s_per_run": 0.779,
+   "source_rows_per_run": 2000000,
+   "fetch_round_trips_per_run": 81.0,
+   "rows_per_fetch": 24691,
+   "remainder_s": 2.427,
+   "source_share_of_scan_pct": 34.6,
+   "remainder_note": "inferred: transfer of the rows plus JDBC decoding and row conversion in Trino on one split (one driver); network round trips are few (see fetch_round_trips) and both sides are in ap-south-1, same VPC"
+  },
+  "oracle_uc2": {
+   "trino_scan_wall_s_mean": 0.486,
+   "trino_rows": 196932,
+   "trino_bytes": 4754793.0,
+   "splits": 1,
+   "pushed_sql": "SELECT \"CIF\", \"SEGMENT\" FROM \"FED_DEMO\".\"CUSTOMER_PROFILE_P1\"",
+   "constraint_pushed_by_trino": "{\"columnDomains\": []}",
+   "source_exec_s_per_run": 0.116,
+   "source_cpu_s_per_run": 0.091,
+   "source_rows_per_run": 196932,
+   "fetch_round_trips_per_run": 4.0,
+   "rows_per_fetch": 49233,
+   "remainder_s": 0.371,
+   "source_share_of_scan_pct": 23.8,
+   "remainder_note": "inferred: transfer of the rows plus JDBC decoding and row conversion in Trino on one split (one driver); network round trips are few (see fetch_round_trips) and both sides are in ap-south-1, same VPC"
+  },
+  "mysql_uc2": {
+   "trino_scan_wall_s_mean": 0.215,
+   "trino_rows": 89319,
+   "trino_bytes": 2054337.0,
+   "splits": 1,
+   "pushed_sql": "SELECT `cif` , `ts` FROM `fed_demo` . `crm_interactions` WHERE `resolved` = ?",
+   "constraint_pushed_by_trino": null,
+   "source_exec_s_per_run": 0.144,
+   "source_cpu_s_per_run": null,
+   "source_rows_per_run": 89319,
+   "fetch_round_trips_per_run": null,
+   "rows_per_fetch": null,
+   "remainder_s": 0.07,
+   "source_share_of_scan_pct": 67.2,
+   "remainder_note": "inferred: transfer of the rows plus JDBC decoding and row conversion in Trino on one split (one driver); network round trips are few (see fetch_round_trips) and both sides are in ap-south-1, same VPC",
+   "source_rows_examined_per_run": 300000,
+   "source_cpu_note": "performance_schema SUM_CPU_TIME is 0 (CPU timing not enabled); container CPU from docker stats instead"
+  }
+ },
+ "verdict": {
+  "source_cpu_bottleneck": false,
+  "basis": "Oracle container CPU at most 35% of one core during D3 (docker stats), Oracle CPU 0.78 s per D3 execution (V$SQL); MySQL container at most 13% of one core; EC2 host (t3.large, 2 vCPU) at most 23%"
+ }
+}

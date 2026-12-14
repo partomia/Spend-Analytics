@@ -206,6 +206,13 @@ def executive(R, D, d7_note: str):
         f"{D['lake']['warm_median_s']:.1f} s warm, level with Impala ({get('D3', 'impala', 'after_warm_median_s'):.1f} s). "
         "So the case for Trino is federation without a copy pipeline, one governance layer across the lake and the "
         "source systems, and speed against Hive, not raw speed against a tuned Impala.", bold_prefix="What this means. ")
+    S = source_data()
+    if S:
+        o = S["decomposition"]["oracle_d3"]
+        R.p("The Oracle and MySQL sources were deliberately kept small (Oracle Free, 2 CPU threads; one "
+            f"{S['regions']['ec2']['instance-type']} host), as production sources sized for transactions are; for D3, Oracle's own "
+            f"execution explained {o['source_share_of_scan_pct']:.0f}% of the live read and its CPU was not the limit (section 3).",
+            bold_prefix="Sources. ")
     R.p("Governance (UC6): passed. The analyst sees hashed email, the last 4 card digits, a year-only onboard date and "
         "US-resident customers only, on Oracle and on the lake copy, through Trino, Impala and Hive; the manager's results "
         "are unchanged. " + d7_note)
@@ -385,6 +392,7 @@ def caching(R, D, TMP: Path):
         f"{L['live_warm_median_s'] - L['warm_median_s']:.1f} s warm. The Oracle host's CPU stayed at or below "
         f"{L['oracle_cpu_max_pct']}% of its 2 vCPU during the live runs; Oracle Free is limited to 2 CPU threads. The hop is "
         "bound by Trino's single JDBC split, not by Oracle.")
+    source_constraint(R, D)
     R.h(2, "Remaining asymmetries")
     R.bullets([
         "Cache hit ratios: Impala and Trino measured; Hive derived from S3 bytes read.",
@@ -551,3 +559,63 @@ def export_prod(P, xlsx: Path):
         c.font = Font(bold=True)
         c.fill = PatternFill("solid", fgColor="D9E2F3")
     wb.save(xlsx)
+
+
+# ------------------------------------------------------------------ source systems as a constraint
+
+def source_data() -> dict | None:
+    f = sorted(EV.glob("source_diag_*.json"))
+    if not f:
+        return None
+    d = _j(f[-1])
+    return d | {"file": f[-1]} if "decomposition" in d else None
+
+
+def source_constraint(R, D):
+    S = source_data()
+    if not S:
+        return
+    R.h(2, "Source systems as a constraint")
+    ec = S["regions"]["ec2"]
+    R.p(f"The Oracle and MySQL sources were deliberately kept on low resources: Oracle 26ai Free (limited to 2 CPU threads, "
+        f"2 GB RAM and 12 GB of user data) and MySQL 8.4, both in containers on one EC2 {ec['instance-type']} instance "
+        f"({ec['nproc']} vCPU, {ec['mem_gb']} GB visible), to reflect production source systems that are sized and protected for "
+        "transactions, not analytics. Any federation engine is bounded by what the source can serve.")
+    dc = S["decomposition"]
+    rows = []
+    for key, label in (("oracle_d3", "Oracle, D3 (customer_profile)"), ("oracle_uc2", "Oracle, UC2 (customer_profile_p1)"),
+                       ("mysql_uc2", "MySQL, UC2 (crm_interactions)")):
+        x = dc[key]
+        rows.append([label, f"{x['source_rows_per_run']:,}", f"{x['trino_bytes'] / 1e6:,.1f}", str(x["splits"]),
+                     f"{x['trino_scan_wall_s_mean']:.2f}", f"{x['source_exec_s_per_run']:.2f}",
+                     "n/a" if x["source_cpu_s_per_run"] is None else f"{x['source_cpu_s_per_run']:.2f}",
+                     "n/a" if x["fetch_round_trips_per_run"] is None else f"{x['fetch_round_trips_per_run']:.0f}",
+                     f"{x['remainder_s']:.2f}", f"{x['source_share_of_scan_pct']:.0f}%"])
+    R.table(["Live read (federal-trino)", "Rows", "MB", "Splits", "Trino scan s", "Source exec s", "Source CPU s", "Fetches",
+             "Remainder s", "Source share"], rows, [rel(S["file"])],
+            "Per live read, mean of 3 warm runs: Trino scan time against the source's own execution time", font=7,
+            widths=[3.8, 1.5, 1.1, 1.0, 1.5, 1.5, 1.5, 1.2, 1.6, 1.4])
+    L = D["lake"]
+    P = prod_data()
+    prod_txt = ""
+    if P:
+        g = lambda q: next(r for r in P["rows"] if r["query"] == q and r["engine_key"] == "trino")["warm_median_s"]  # noqa: E731
+        prod_txt = f", about {g('D3') - g('D3 lake copy'):.1f} s at production size"
+    lat = S["latency"]
+    o = dc["oracle_d3"]
+    R.bullets([
+        f"Measured: for D3, Oracle executed the pushed query (only the 4 projected columns; D3 has no customer filter to push) in "
+        f"{o['source_exec_s_per_run']:.2f} s per run ({o['source_cpu_s_per_run']:.2f} s CPU), {o['fetch_round_trips_per_run']:.0f} "
+        f"fetches of about {o['rows_per_fetch']:,} rows; Trino's scan took {o['trino_scan_wall_s_mean']:.2f} s on one split, so the "
+        f"source explains {o['source_share_of_scan_pct']:.0f}% of it.",
+        f"Inferred: the remaining {o['remainder_s']:.1f} s is the transfer of {o['trino_bytes'] / 1e6:.0f} MB and JDBC decoding on a "
+        f"single split; network round trips are few ({o['fetch_round_trips_per_run']:.0f} per run) and both sides are in "
+        f"{S['regions']['cdw_environment_region']} in one VPC (EC2 in {ec['placement/availability-zone']}). A trivial query took "
+        f"{lat['oracle']['trino_elapsed_median_ms']:.0f} ms through the oracle catalog, {lat['mysql']['trino_elapsed_median_ms']:.0f} ms "
+        f"through mysql and {lat['iceberg']['trino_elapsed_median_ms']:.0f} ms on iceberg (Trino elapsed, median of 10).",
+        "Measured: source CPU was not the bottleneck: " + S["verdict"]["basis"] + ".",
+        f"Scope: the effect shows in D3 (the live Oracle read adds about {L['live_warm_median_s'] - L['warm_median_s']:.1f} s at 32 vCPU"
+        f"{prod_txt}; on the lake copy Trino matches Impala) and in any query that reads MySQL live. D4 reads only the lake and is not affected.",
+        "Production recommendation: push filters down to the source; read from replicas; limit connections per source; keep the "
+        "engines close to the sources (same region); materialise hot source tables into Iceberg where live reads are too slow.",
+    ])

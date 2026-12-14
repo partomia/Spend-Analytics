@@ -50,6 +50,12 @@ At the end: `capture_query_log.py` again, then `d6_per_user.py` (per-user consum
 Say: Hive and Impala read the lake copy of the customer master (they cannot reach Oracle); only
 Trino does the Oracle hop.
 
+Talk point (sources): the Oracle and MySQL sources are deliberately small (Oracle Free, 2 CPU threads; one
+t3.large host), like production sources sized for transactions. In D3, Oracle's own execution is about
+1.3 s of the 3.7 s live read, and its CPU stays under 40% of one core; the rest is moving
+2 million rows. On the lake copy Trino matches Impala. In production: push filters down, read from replicas, or
+materialise hot source tables into Iceberg (`BENCHMARK.md`, "Source systems as a constraint").
+
 ## UC3: D4-D6, heavy query, benchmark, consumption
 
 | Show | How | Expected | Fallback |
