@@ -1,0 +1,129 @@
+# federal-trino-1 coordinator, 2026-12-14 13:50-14:35 UTC: startup configuration errors (excerpt; diagnostic bundle trino-1795671924-kqnz-1213161930-1214161930-87114.zip collected by Ravi)
+2026-12-14T13:53:26.660Z	ERROR	main	io.trino.server.Server	Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+io.airlift.bootstrap.ApplicationConfigurationException: Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+2026-12-14T13:53:54.193Z	ERROR	main	io.trino.server.Server	Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+io.airlift.bootstrap.ApplicationConfigurationException: Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+2026-12-14T13:54:43.914Z	ERROR	main	io.trino.server.Server	Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+io.airlift.bootstrap.ApplicationConfigurationException: Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+2026-12-14T13:55:44.226Z	ERROR	main	io.trino.server.Server	Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+io.airlift.bootstrap.ApplicationConfigurationException: Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+2026-12-14T13:57:28.718Z	ERROR	main	io.trino.server.Server	Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+io.airlift.bootstrap.ApplicationConfigurationException: Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+2026-12-14T14:00:37.938Z	ERROR	main	io.trino.server.Server	Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+io.airlift.bootstrap.ApplicationConfigurationException: Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+2026-12-14T14:06:02.606Z	ERROR	main	io.trino.server.Server	Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+io.airlift.bootstrap.ApplicationConfigurationException: Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+2026-12-14T14:11:25.826Z	ERROR	main	io.trino.server.Server	Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+io.airlift.bootstrap.ApplicationConfigurationException: Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+2026-12-14T14:16:49.931Z	ERROR	main	io.trino.server.Server	Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+io.airlift.bootstrap.ApplicationConfigurationException: Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+2026-12-14T14:19:31.809Z	ERROR	main	io.trino.server.Server	Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+io.airlift.bootstrap.ApplicationConfigurationException: Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+2026-12-14T14:20:22.159Z	ERROR	main	io.trino.server.Server	Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+io.airlift.bootstrap.ApplicationConfigurationException: Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+2026-12-14T14:20:59.094Z	ERROR	main	io.trino.server.Server	Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+io.airlift.bootstrap.ApplicationConfigurationException: Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+2026-12-14T14:21:58.218Z	ERROR	main	io.trino.server.Server	Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+io.airlift.bootstrap.ApplicationConfigurationException: Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+2026-12-14T14:23:46.119Z	ERROR	main	io.trino.server.Server	Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+io.airlift.bootstrap.ApplicationConfigurationException: Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+2026-12-14T14:26:52.979Z	ERROR	main	io.trino.server.Server	Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+io.airlift.bootstrap.ApplicationConfigurationException: Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+2026-12-14T14:32:10.115Z	ERROR	main	io.trino.server.Server	Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+io.airlift.bootstrap.ApplicationConfigurationException: Configuration errors:
+1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?

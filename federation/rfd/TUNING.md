@@ -113,7 +113,7 @@ iceberg 4701e8f9-cfd9-495f-b138-2940451762ca, hive 97cab941-19d9-46d7-bb17-51e77
   13:42 UTC: mysql e6797ab2-1eaa-4f33-a847-dbb100fa5e7c, oracle 754864ef-2572-4870-9fec-89af2ed9dd18,
   iceberg 4701e8f9-cfd9-495f-b138-2940451762ca, hive 97cab941-19d9-46d7-bb17-51e77df52b52.
 - **MySQL connector config 4b262014 (Friday edit) is NOT applied; apply it as a separate change after the
-  benchmark, with Ravi present, and verify it alone.**
+  benchmark, with Ravi present, and verify it alone.** (Later: CDW applied it anyway at 13:52 and 15:26; it is not the cause of the Error, see below.)
 
 ### Root cause and revert (2026-12-14 15:2x UTC, on Ravi's go)
 
@@ -167,3 +167,27 @@ customer_id, city and month, which reduce the rows only about 2.1x (56.0M -> 26.
 aggregation built a hash table of hundreds of millions of groups: peak memory 101.7 GB against 5.3 GB for the
 original, 5,472 CPU s against about 2,400, so it cost far more than the join work it saved. (Its plan could
 not be read afterwards: the coordinator kept no history across restarts, and Trino is down.)
+
+### Root cause CONFIRMED from the diagnostic bundle (2026-12-14 16:45 UTC)
+
+Ravi collected the warehouse diagnostic bundle (trino-1795671924-kqnz-1213161930-1214161930-87114.zip).
+The coordinator failed at every start from 13:53:26 UTC to the end of the bundle (14:35) with:
+
+    ERROR main io.trino.server.Server Configuration errors:
+    1) Error: Configuration property 'fs.cache.directories' was not used. Did you mean to use 'fs.cache.enabled'?
+    2) Error: Configuration property 'fs.cache.max-disk-usage-percentages' was not used
+    3) Error: Configuration property 'fs.cache.ttl' was not used. Did you mean to use 'fs.cache.enabled'?
+
+(`evidence/rfd2b/trino_incident_coordinator_errors_20261214.txt`.) The warehouse's own iceberg catalog
+template kept rendering the three cache keys, while the connector set `fs.cache.enabled=false`; Trino rejects
+catalog properties that nothing uses, so the coordinator crash-looped and the warehouse went to Error.
+**Cause: this session's cache-off change.** The MySQL connector edit (4b262014) is not involved (no MySQL error
+in the log); the earlier "likely MySQL" assessment is withdrawn.
+
+State at 16:45 UTC: the iceberg connector and the warehouse's iceberg catalog block are back to the original
+(`fs.cache.enabled=true` with directories, 30%, 7d), but the coordinator does not answer (HTTP 404) and the
+warehouse status is still Error since 15:26:30: it needs a restart (suspend / start or rebuild) to start with
+the corrected config. Not done by this session (instruction: stop if it stays in Error).
+
+Lesson: in CDW, Trino's file system cache cannot be switched off on a connector alone; the warehouse's catalog
+template still renders the cache keys. Do not repeat.
