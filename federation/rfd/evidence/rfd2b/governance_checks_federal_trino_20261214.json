@@ -1,0 +1,67 @@
+{
+ "at": "2026-12-14T17:48:22Z",
+ "source": "governance_after_federal_trino_20261214_230312.json",
+ "warehouse": "federal-trino",
+ "checks": [
+  {
+   "check": "Trino: analyst lake customer_dim, US row filter (only customer 51)",
+   "pass": true
+  },
+  {
+   "check": "Impala: analyst lake customer_dim, US row filter (only customer 51)",
+   "pass": true
+  },
+  {
+   "check": "Trino: analyst lake name and email hashed",
+   "pass": true
+  },
+  {
+   "check": "Impala: analyst lake name and email hashed",
+   "pass": true
+  },
+  {
+   "check": "Trino + Impala: analyst mobile shows last 4 only",
+   "pass": true
+  },
+  {
+   "check": "Trino + Impala: analyst card shows first 4 only (lake tag dp_creditcard)",
+   "pass": true
+  },
+  {
+   "check": "Trino + Impala: analyst onboard_date year only",
+   "pass": true
+  },
+  {
+   "check": "Trino + Impala: analyst amounts visible (RFD_FINANCIAL removed)",
+   "pass": true
+  },
+  {
+   "check": "Trino: analyst Oracle customer_profile, US row filter (only customer 51)",
+   "pass": true
+  },
+  {
+   "check": "Trino: analyst Oracle email hashed",
+   "pass": true
+  },
+  {
+   "check": "Trino: analyst Oracle card last 4",
+   "pass": true
+  },
+  {
+   "check": "Trino: analyst Oracle rows by country = US 25,579 only",
+   "pass": true
+  },
+  {
+   "check": "Trino: manager lake clear, 6 customers",
+   "pass": true
+  },
+  {
+   "check": "Trino: manager Oracle clear, 6 customers",
+   "pass": true
+  },
+  {
+   "check": "Trino: manager Oracle 6 countries",
+   "pass": true
+  }
+ ]
+}

@@ -462,7 +462,7 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
     TS.caching(R, D, TMP)
     P = TS.prod_data()
     if P:
-        TS.production(R, P, TMP)
+        TS.production(R, P, TMP, D)
     R.page_break()
 
     # ---------- 3. environment and method

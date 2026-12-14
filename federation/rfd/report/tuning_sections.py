@@ -481,7 +481,7 @@ def prod_data() -> dict | None:
             "sizes": {"trino": t["sizes_before"].get("trino"), "impala": i["sizes_before"].get("impala")}}
 
 
-def production(R, P, TMP: Path):
+def production(R, P, TMP: Path, D: dict | None = None):
     R.page_break()
     R.h(1, "4. Production size: Trino vs Impala at 10 executors")
     R.p("A separate, labelled result: not equal compute per query. Trino ran on federal-trino (10 workers, r5d.4xlarge, "
@@ -493,18 +493,37 @@ def production(R, P, TMP: Path):
         "here ran on 2 hosts (32 vCPU). Trino spreads one query over all 10 workers (160 vCPU). So this compares each "
         "engine as deployed at production size, not equal compute per query; Impala's other groups serve concurrent queries.",
         bold_prefix="Compute per query. ")
-    t = [[r["query"], r["engine"], f"{r['warm_median_s']:.1f}", f"{r['cold_s']:.1f} ({r['cold_hit_pct']:.0f}% hit)",
-          f"{r['warm_hit_pct_min']:.0f}%", f"{r['cpu_s_median']:,.0f}", "yes" if r["checksum_equal"] else "NO"] for r in P["rows"]]
-    R.table(["Query", "Engine", "Warm median s", "Cold s (cache hit)", "Warm hit (lowest)", "CPU s (median)", "Checksums equal"],
-            t, [rel(f) for f in P["files"]], "Production size, tuned, cache on", font=7.5, widths=[2.0, 5.0, 2.0, 2.8, 2.2, 1.8, 1.2])
+    vcpu = {"trino": 160, "impala": 32}
+    t = [[r["query"], r["engine"], str(vcpu[r["engine_key"]]), f"{r['warm_median_s']:.1f}", f"{r['cold_s']:.1f} ({r['cold_hit_pct']:.0f}% hit)",
+          f"{r['warm_hit_pct_min']:.0f}%" + (" (below 90%)" if r["warm_hit_pct_min"] < 90 else ""),
+          f"{r['cpu_s_median']:,.0f}", "yes" if r["checksum_equal"] else "NO"] for r in P["rows"]]
+    R.table(["Query", "Engine", "vCPU per query", "Warm median s", "Cold s (cache hit)", "Warm hit (lowest)", "CPU s (median)",
+             "Checksums equal"], t, [rel(f) for f in P["files"]], "Production size, tuned, cache on", font=7.5,
+            widths=[1.8, 4.2, 1.5, 1.7, 2.6, 2.4, 1.6, 1.2])
     g = lambda q, e: next((r for r in P["rows"] if r["query"] == q and r["engine_key"] == e), None)  # noqa: E731
     rr = []
     for q in ("D3", "D4"):
         a, b = g(q, "trino"), g(q, "impala")
         v = b["warm_median_s"] / a["warm_median_s"]
-        rr.append([q, f"{v:.2f}x", "Trino faster" if v > 1 else "Impala faster"])
-    R.table(["Query", "Trino vs Impala (warm)", "Reading"], rr, [rel(f) for f in P["files"]], "Ratios at production size",
-            widths=[2.0, 6.0, 9.0])
+        rr.append([q, f"{a['warm_median_s']:.1f} s on 160 vCPU, {a['cpu_s_median']:,.0f} CPU s",
+                   f"{b['warm_median_s']:.1f} s on 32 vCPU (one group), {b['cpu_s_median']:,.0f} CPU s", f"{v:.2f}"])
+    R.table(["Query", "Trino (one query, all 10 workers)", "Impala (one query, one 2-executor group)",
+             "Impala / Trino wall time"], rr, [rel(f) for f in P["files"]],
+            "Wall time with the compute each query used", widths=[1.4, 5.6, 6.6, 3.4])
+    a4, b4 = g("D4", "trino"), g("D4", "impala")
+    msg = ("The two engines scale differently. Trino spreads one query over every worker: ")
+    if D:
+        t32 = next(r for r in D["rows"] if r["query"] == "D4" and r["engine_key"] == "trino")["after_warm_median_s"]
+        msg += (f"its D4 went from {t32:.1f} s warm at 32 vCPU (AFTER) to {a4['warm_median_s']:.1f} s at 160 vCPU, "
+                f"{t32 / a4['warm_median_s']:.1f}x faster for 5x the compute, using about the same CPU seconds. ")
+    msg += ("Impala scales concurrency: its extra executors form more groups for more simultaneous queries, while one query "
+            f"keeps one group (32 vCPU) and used {b4['cpu_s_median']:,.0f} CPU s for D4. So the D4 times above compare "
+            "160 vCPU against 32 vCPU for a single query; they are not an equal-compute result (that is section 2).")
+    R.p(msg, bold_prefix="Scaling behaviour. ")
+    ib = [r["wall_s"] for r in _j(EV / b4["file"])["runs"] if r.get("query") == "d4" and "wall_s" in r][1:]
+    lowhit = [f"{r['query']} {r['engine_key'].title()} ({r['warm_hit_pct_min']:.0f}%)" for r in P["rows"] if r["warm_hit_pct_min"] < 90]
+    R.p(f"Impala's D4 warm runs ranged {min(ib):.1f}-{max(ib):.1f} s on the shared warehouse (the median is reported). "
+        + (f"Warm cache hit below 90% (flagged, not cache-equal): {', '.join(lowhit)}." if lowhit else ""), size=9, italic=True)
     L, Lv = g("D3 lake copy", "trino"), g("D3", "trino")
     R.p(f"D3 split at production size: Trino reading Oracle live {Lv['warm_median_s']:.1f} s warm, Trino on the lake copy "
         f"{L['warm_median_s']:.1f} s; the live Oracle read adds about {Lv['warm_median_s'] - L['warm_median_s']:.1f} s. The Oracle "
