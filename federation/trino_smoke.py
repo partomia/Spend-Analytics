@@ -1,4 +1,4 @@
-"""Trino federation smoke test: Iceberg (this project) + MySQL + Oracle through federal-trino-1.
+"""Trino federation smoke test: Iceberg (this project) + MySQL + Oracle through federal-trino (federal-trino-1 until 2026-12-14).
 
     .venv/bin/python federation/trino_smoke.py            # visibility, reads, the 3-catalog join
     .venv/bin/python federation/trino_smoke.py --write    # also the 100,000-row CTAS write test

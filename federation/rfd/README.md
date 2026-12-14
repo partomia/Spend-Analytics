@@ -14,7 +14,7 @@ below (`spend_event_1b`) are kept as earlier evidence. All data is synthetic (an
   [`SIZING.md`](SIZING.md).
 - Measurements: 2026-12-12 to 2026-12-14. Clean-up after the PoC: the last section (not executed).
 - **Trino warehouse (2026-12-14):** federal-trino-1 went to Error after this session's cache-off attempt (root
-  cause in `TUNING.md`); Ravi deleted it on 2026-12-14 (gone from `list-vws` at 17:50 UTC). **federal-trino** (10 workers, created by Ravi) is the
+  cause in `TUNING.md`); It was deleted by Ravi on 2026-12-14: damaged by this session's iceberg connector change (cache off), replaced by federal-trino. **federal-trino** (10 workers, created by Ravi) is the
   Trino warehouse for testing and the demo; `.env`, the CDV connections and the scripts point at it. The before/after CSV and XLSX are in `docs/reports/`.
 
 ## RFD PoC status, agreed scope (2026-12-14)
@@ -201,3 +201,4 @@ Trino workers).
 | 7 | `RFD_FINANCIAL` tag, policy and classification | already removed 2026-12-14 (rollback: `evidence/rfd2b/tags_removed_rollback_20261214T061010Z.json`) |
 | 8 | CDV analyst connection and the analyst dashboard | delete `rsingh-rfd-poc-trino-analyst`, "RFD PoC - Governance (analyst)" and its dataset in CDV |
 | 9 | Durable query log (keep if useful) | `DROP TABLE iceberg.rsingh_spend_anl_fed.trino_query_log` |
+| 10 | Trino warehouse federal-trino-1 (damaged by the connector change, replaced by federal-trino) | **Done**: deleted by Ravi on 2026-12-14 |

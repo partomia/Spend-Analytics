@@ -216,7 +216,7 @@ template still renders the cache keys. Do not repeat.
    in Error. federal-trino-2 (Ravi) failed and was deleted.
 4. ~17:27: Ravi created **federal-trino** (trino-1797268153-ztlh; 10 workers, r5d.4xlarge; iceberg cache on;
    connectors iceberg eaf9757a, hive 97cab941, oracle 754864ef, mysql 4b262014). It replaces federal-trino-1
-   for testing and the demo. federal-trino-1 was left as is by this session, then **deleted by Ravi** (2026-12-14; absent from `list-vws` at 17:50 UTC).
+   for testing and the demo. federal-trino-1 was left as is by this session, then **deleted by Ravi on 2026-12-14: damaged by this session's iceberg connector change (cache off), replaced by federal-trino** (absent from `list-vws` at 17:50 UTC).
 5. On federal-trino: no warehouse, connector or catalog configuration change by this session (session
    properties only). Verified 17:32: catalogs and 1-row selects on iceberg, hive, mysql and oracle; the
    governance test as analyst and manager (`evidence/rfd2b/governance_after_federal_trino_20261214_230312.json`).

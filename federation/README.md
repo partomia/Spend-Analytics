@@ -1,6 +1,6 @@
 # Trino federation demo: Iceberg + MySQL + Oracle
 
-One Trino query (federal-trino-1, Trino 481) joins three systems:
+One Trino query (federal-trino, Trino 481; federal-trino-1 until 2026-12-14) joins three systems:
 
 | System | Plays | Table(s) |
 |---|---|---|
