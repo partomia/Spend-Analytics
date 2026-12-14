@@ -13,6 +13,9 @@ below (`spend_event_1b`) are kept as earlier evidence. All data is synthetic (an
   Governance: [`GOVERNANCE.md`](GOVERNANCE.md). REST API: [`D7_API.md`](D7_API.md). Sizing log:
   [`SIZING.md`](SIZING.md).
 - Measurements: 2026-12-12 to 2026-12-14. Clean-up after the PoC: the last section (not executed).
+- **Open (2026-12-14):** the Trino warehouse federal-trino-1 is in Error since the cache-off attempt; the MySQL
+  connector's Friday edit (4b262014) is now applied and is the likely remaining cause (`TUNING.md`). The demo needs
+  Trino back first. The before/after CSV and XLSX are in `docs/reports/`.
 
 ## RFD PoC status, agreed scope (2026-12-14)
 
@@ -25,9 +28,9 @@ evidence files). Demo: `DEMO_RUNBOOK.md`.
 | UC1 sources: Hive/Iceberg, Oracle, MySQL | Done | `txn_fact` 2,000,000,002 rows; Oracle customer master 2,000,000; MySQL `merchant_master` 50,000 and `crm_interactions` 300,000; validated on Trino, Impala and Hive | `evidence/rfd2b/rfd2b_validate_*.json` |
 | UC2 D3 federated query | Done | Trino 8.9 s median (Iceberg + Oracle); same result on 3 engines | `evidence/rfd2b/rfd2b_bench_*.json`, `rfd2b_checksums_*.json` |
 | UC3 D4 heavy query | Done | Trino 80.0 s median; 8,640 rows on 3 engines | same |
-| UC3 D5 direct vs federation | Done | D3 8.4x vs Hive, 1.8x vs Impala; D4 2.4x, 2.9x on equal compute. 10x only without the Oracle hop (17.9x) or with the labelled materialized view (328x). 3-worker Trino: extrapolated, not measured | `BENCHMARK.md` |
+| UC3 D5 direct vs federation | Done | Tuned, data cache on, equal compute (warm median): D3 Trino 3.5x faster than Hive, Impala 2.3x faster than Trino; D4 Trino 2.3x faster than Hive, Impala 2.4x faster than Trino. Trino on the lake copy runs D3 level with Impala; the live Oracle read adds about 4 s. Untuned 2026-12-12: D3 8.4x / 1.8x, D4 2.4x / 2.9x. 10x tuned vs tuned: not reached; only the labelled materialized view (328x). 3-worker Trino: extrapolated | `BENCHMARK.md`, `TUNING.md`, `PARITY_AUDIT.md`, `evidence/rfd2b/before_*`, `after_*`, `cache_hits_*` |
 | UC3 D6 memory / CPU, per user | Done | Per query: CPU, peak memory, data read (Hive memory not measurable in LLAP). Per user from the durable Trino log and Impala's query log | `evidence/rfd2b/d6_per_user_*.json`, `d6_hive_memory_*.json` |
-| UC4 D7 REST API | **Partly** | Model `fed-spend-api` built; bind parameters change the payload (316 vs 297 rows, locally). Not deployed: 5 attempts on both resource groups stuck in "deploying"; load test not run | `D7_API.md`, `evidence/rfd2b/d7_params_local_*.json` |
+| UC4 D7 REST API | **Parked** | Model `fed-spend-api` built; bind parameters change the payload (316 vs 297 rows, locally). Not deployed (7 attempts); the demo uses the local function | `D7_API.md`, `evidence/rfd2b/d7_params_local_*.json` |
 | UC6 RBAC, masking, row filter | Done | Analyst: hashed email, last-4 card, year-only onboard date, US rows only on Oracle and the lake copy, on Trino, Impala and Hive; RBAC denial outside the grants; manager unchanged | `GOVERNANCE.md`, `evidence/rfd2b/governance_*_20261214_*.json`, `d3_by_user_*.json` |
 | UC7 BI on Cloudera Data Visualization | Done | 4 dashboards (22 visuals) plus the analyst view; Executive first load 1.0-4.3 s on the labelled pre-aggregate (was 18.9-54.9 s) | `docs/RFD_CDV_DASHBOARD.md`, `evidence/rfd2b/rfd_cdv_*.json` |
 

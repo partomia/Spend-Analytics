@@ -114,3 +114,20 @@ iceberg 4701e8f9-cfd9-495f-b138-2940451762ca, hive 97cab941-19d9-46d7-bb17-51e77
   iceberg 4701e8f9-cfd9-495f-b138-2940451762ca, hive 97cab941-19d9-46d7-bb17-51e77df52b52.
 - **MySQL connector config 4b262014 (Friday edit) is NOT applied; apply it as a separate change after the
   benchmark, with Ravi present, and verify it alone.**
+
+### Root cause and revert (2026-12-14 15:2x UTC, on Ravi's go)
+
+- **Likely root cause (this session's change):** after `update-connector` at 13:42 the stored iceberg
+  connector config was `fs.cache.enabled=false` plus `fs.cache.preferred-hosts-count=2`, without
+  `fs.cache.directories`, `fs.cache.max-disk-usage-percentages` and `fs.cache.ttl` (CDW dropped those three
+  although the full config was sent). Trino refuses to start a catalog with a property nothing uses, and
+  `preferred-hosts-count` is unused when the cache is off; every Trino warehouse built from that connector
+  then fails, which matches federal-trino-1 (Error 14:08:48, again 14:42:56 during the rebuild) and
+  federal-trino-2 (created by Ravi, failed, deleted). Not confirmed from the coordinator log (not readable
+  from the API); Hive and Impala were unaffected.
+- 15:26:13 UTC: iceberg connector restored to its saved original config (all five `fs.cache.*` keys,
+  `fs.cache.enabled=true`).
+- 15:26:28 UTC: federal-trino-1 re-associated with the pre-13:42 connector config ids (mysql e6797ab2,
+  oracle 754864ef, iceberg 4701e8f9, hive 97cab941). Outcome: see below.
+- Lesson: Trino's file system cache cannot be switched off safely through the CDW connector API; Trino is
+  reported as "cold only (cache cannot be disabled in CDW)".

@@ -37,6 +37,9 @@ from docx.oxml.ns import qn  # noqa: E402
 from docx.shared import Cm, Pt, RGBColor  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
+import sys  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import tuning_sections as TS  # noqa: E402
 RFD = ROOT / "federation/rfd"
 EV = RFD / "evidence/rfd2b"
 OUT = ROOT / "docs/reports"
@@ -232,8 +235,10 @@ class Report:
                 if i > 0 and NUMERIC.match(s.replace(" ", "")):
                     para.alignment = WD_ALIGN_PARAGRAPH.RIGHT
         if not widths:   # proportional to the longest text in each column, 17 cm in all
-            texts = [header] + [["" if v is None else str(v) for v in r] for r in rows]
-            weight = [min(max(max(len(r[i]) for r in texts), 7), 42) for i in range(len(header))]
+            vals = [["" if v is None else str(v) for v in r] for r in rows]
+            # a long header wraps; the data decides the width (a header counts up to 12 characters)
+            weight = [min(max(max([len(r[i]) for r in vals] or [0]), min(len(header[i]), 12), 7), 42)
+                      for i in range(len(header))]
             widths = [17.0 * w / sum(weight) for w in weight]
         t.autofit = False
         tblPr = t._tbl.tblPr
@@ -447,36 +452,18 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
 
     # ---------- 2. executive summary
     R.h(1, "1. Executive summary")
-    R.p("In scope (agreed with the bank): UC1 sources (Hive/Iceberg, Oracle, MySQL); UC2 D3 federated query; "
-        "UC3 D4-D6 (heavy query, direct vs federation benchmark, memory/CPU, per user); UC4 D7 REST API; "
-        "UC6 RBAC, masking, row filter; UC7 BI on Cloudera Data Visualization. Out of scope: UC5, UC8, Azure, Tableau.",
-        bold_prefix="Scope. ")
-    R.table(["Result", "Value", "Basis"], [
-        ["D3 (federated) Trino vs Hive direct", f"{sp(d3['hive'], d3['trino']):.1f}x", f"median {f1(d3['trino'])} s vs {f1(d3['hive'])} s"],
-        ["D3 Trino vs Impala direct (tuple cache off)", f"{sp(d3['impala_nocache'], d3['trino']):.1f}x", f"median {f1(d3['trino'])} s vs {f1(d3['impala_nocache'])} s"],
-        ["D4 (heavy) Trino vs Hive direct", f"{sp(d4['hive'], d4['trino']):.1f}x", f"median {f1(d4['trino'])} s vs {f1(d4['hive'])} s"],
-        ["D4 Trino vs Impala direct (tuple cache off)", f"{sp(d4['impala_nocache'], d4['trino']):.1f}x", f"median {f1(d4['trino'])} s vs {f1(d4['impala_nocache'])} s"],
-        ["10x: D3 without the Oracle hop vs Hive", f"{sp(d3['hive'], d3['trino_lake']):.1f}x", "not federated (lake copy of the customer master)"],
-        ["10x: D4 with the materialized view vs Hive", f"{sp(d4['hive'], d4['trino_mv']):.1f}x", "pre-aggregation, labelled; refreshed in " + f1(mv['refresh_s']) + " s"],
-    ], [rel(f) for f in sorted(set(bfiles.values()))] + [rel(mv_f)], "Headline results (equal compute: 32 worker vCPU per engine)",
-       widths=[7.0, 2.2, 7.8])
-    gp = [c for c in gov_a["profiles"]["analyst"].values() if isinstance(c, dict)]
-    R.p("D7 REST API: " + (
-        "see section 8." if d7load else
-        "the model fed-spend-api was built, but no deployment reached 'deployed' on either resource group, so the load test "
-        "was not run. The function itself answers in "
-        f"{d7l['calls'][0]['server']['elapsed_ms'] / 1000:.1f} s (Trino elapsed) when run locally."), bold_prefix="")
-    R.p("Governance (UC6): passed. The analyst sees hashed email, the last 4 card digits, US-resident customers only "
-        "on Oracle and on the lake copy, on Trino, Impala and Hive; the manager's results are unchanged before and after.")
-    R.p("Caveats. 10x is not reached by the engine alone on equal compute: D3 is partly bound by the Oracle hop and D4 is "
-        "CPU-bound on 32 vCPU. Hive's warm runs read from its cache; Impala's tuple cache serves repeats (reported separately). "
-        "Hive and Impala read the lake copy of the customer master in D3; only Trino does the Oracle hop. Hive per-query "
-        "memory is not measurable in LLAP mode. The 3-worker Trino figures are an extrapolation, not a measurement. "
-        "The REST API load test is missing (deployment and authentication blocked).", bold_prefix="")
+    D = TS.data()
+    d7_note = ("D7 REST API: parked. The CAI model fed-spend-api was built, but no deployment reached 'deployed'; the "
+               "function answers in " f"{d7l['calls'][0]['server']['elapsed_ms'] / 1000:.1f} s (Trino elapsed) when run "
+               "locally (section 10).")
+    TS.executive(R, D, d7_note)
+    R.page_break()
+    TS.before_after(R, D, TMP)
+    TS.caching(R, D, TMP)
     R.page_break()
 
     # ---------- 3. environment and method
-    R.h(1, "2. Environment and method")
+    R.h(1, "4. Environment and method")
     vw = {e: load(ev(f"vw_baseline_{p}*.json")) for e, p in (("hive", "compute"), ("impala", "impala"), ("trino", "trino"))}
     env_rows = []
     for eng, label in (("hive", "Hive (LLAP)"), ("impala", "Impala"), ("trino", "Trino")):
@@ -491,12 +478,12 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
         "Equal compute: every engine ran on 2 r5d.4xlarge workers (32 vCPU); size changes and their reverts are in the appendix.",
         "Each warehouse was suspended and started first (empties its data caches); then D3 x3 and D4 x3. Run 1 is cold, runs 2-3 warm; tables give the median of 3.",
         "Caches: Hive query results cache off; Impala tuple cache on as configured, and a separate run set with it off (ENABLE_TUPLE_CACHE=0); Trino has no result cache.",
-        "Statistics: ANALYZE / COMPUTE STATS on all five tables on all three engines before the runs (section 3).",
-        "Result equivalence: row counts and column sums compared across engines (section 4).",
+        "Statistics: ANALYZE / COMPUTE STATS on all five tables on all three engines before the runs (section 5).",
+        "Result equivalence: row counts and column sums compared across engines (section 6).",
     ])
 
     # ---------- 4. data
-    R.h(1, "3. Data")
+    R.h(1, "5. Data")
     R.p("txn_fact (Iceberg, partitioned by month of txn_date) with four dimensions, generated by the CDE job "
         "rsingh-spend-anl-fed-generate from aggregate Spend parameters; Oracle FED_DEMO.CUSTOMER_PROFILE and MySQL "
         "fed_demo.merchant_master are the systems of record for customers and merchants.")
@@ -551,8 +538,8 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
             rows.append([label, f1(v), f"{meds['hive'] / v:.2f}x", f"{meds['impala_nocache'] / v:.2f}x"])
         return rows
 
-    for q, title, sqlfile in (("d3", "4. D3: federated join (lake + Oracle), rolling 90 days, tiering", "d3_federated.sql"),
-                              ("d4", "5. D4: 5-way join, SUM / AVG, RANK and 3-month moving average", "d4_heavy.sql")):
+    for q, title, sqlfile in (("d3", "6. D3: federated join (lake + Oracle), rolling 90 days, tiering", "d3_federated.sql"),
+                              ("d4", "7. D4: 5-way join, SUM / AVG, RANK and 3-month moving average", "d4_heavy.sql")):
         R.page_break()
         R.h(1, title)
         meds = d3 if q == "d3" else d4
@@ -607,7 +594,7 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
 
     # ---------- 6. scaling
     R.page_break()
-    R.h(1, "6. Scaling: 2 against 3 Trino workers")
+    R.h(1, "8. Scaling: 2 against 3 Trino workers")
     R.p("The 3-worker run was not measured: the CLI resize was accepted but not applied, and the run was skipped by decision "
         "(SIZING.md row 10). The 3-worker figures below are an extrapolation from the 2-worker measurement, not a measurement.",
         bold_prefix="Not measured. ")
@@ -626,7 +613,7 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
             [rel(bfiles["trino"]), rel(rep_f)], "Run-to-run repeat on 2 workers")
 
     # ---------- 7. D6
-    R.h(1, "7. D6: consumption")
+    R.h(1, "9. D6: consumption")
     R.h(2, "Per query (benchmark medians)")
     pq = []
     for eng, label in ENGINES:
@@ -652,7 +639,7 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
 
     # ---------- 8. D7
     R.page_break()
-    R.h(1, "8. D7: REST API")
+    R.h(1, "10. D7: REST API (parked)")
     R.p("CAI model fed-spend-api (project rsingh-fed-api) runs D3 through Trino with bind parameters zone, category, "
         "min_spend and days, and returns the rows, the Trino query id and Trino's own timings.")
     R.mono(json.dumps({"accessKey": "<model access key>", "request": d7l["calls"][0]["request"]}, indent=1), size=7)
@@ -691,7 +678,7 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
 
     # ---------- 9. governance
     R.page_break()
-    R.h(1, "9. Governance (UC6)")
+    R.h(1, "11. Governance (UC6)")
     pol = []
     for f in sorted((RFD / "ranger").glob("*.json")):
         d = load(f)
@@ -737,7 +724,7 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
 
     # ---------- 10. BI
     R.page_break()
-    R.h(1, "10. BI on Cloudera Data Visualization (UC7)")
+    R.h(1, "12. BI on Cloudera Data Visualization (UC7)")
     dash = sorted({r["dashboard"] for r in load(cdv_inv_f)}) + sorted({r["dashboard"] for r in load(cdv_an_f)})
     R.table(["Dashboard", "Visuals"], [[dname, fi(sum(1 for r in load(cdv_inv_f) + load(cdv_an_f) if r["dashboard"] == dname))] for dname in dash],
             [rel(cdv_inv_f), rel(cdv_an_f)], "Dashboards (workspace RFD PoC)")
@@ -757,9 +744,19 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
 
     # ---------- 11. findings
     R.page_break()
-    R.h(1, "11. Findings and caveats")
+    R.h(1, "13. Findings and caveats")
+    fr = D["rows"]
+    fw = lambda q, e: next(r["after_warm_median_s"] for r in fr if r["query"] == q and r["engine_key"] == e)  # noqa: E731
     R.bullets([
-        f"10x: not reached by the engine alone on equal compute (D3 {sp(d3['hive'], d3['trino']):.1f}x / {sp(d3['impala_nocache'], d3['trino']):.1f}x, "
+        f"Tuned against tuned, cache on (section 2-3): Trino vs Hive {fw('D3', 'hive') / fw('D3', 'trino'):.1f}x (D3) and "
+        f"{fw('D4', 'hive') / fw('D4', 'trino'):.1f}x (D4); Trino vs Impala {fw('D3', 'impala') / fw('D3', 'trino'):.2f}x and "
+        f"{fw('D4', 'impala') / fw('D4', 'trino'):.2f}x (Impala faster). The untuned 2026-12-12 comparison below is the "
+        "original benchmark.",
+        f"Trino on the lake copy runs D3 in {D['lake']['warm_median_s']:.1f} s warm, level with tuned Impala; reading Oracle "
+        f"live adds about {D['lake']['live_warm_median_s'] - D['lake']['warm_median_s']:.1f} s.",
+        "The Trino warehouse went to Error on 2026-12-14 after an attempt to disable its data cache through the connector "
+        "API; all Trino numbers here were measured before that (federation/rfd/TUNING.md).",
+        f"Original benchmark (2026-12-12, untuned): 10x not reached by the engine alone on equal compute (D3 {sp(d3['hive'], d3['trino']):.1f}x / {sp(d3['impala_nocache'], d3['trino']):.1f}x, "
         f"D4 {sp(d4['hive'], d4['trino']):.1f}x / {sp(d4['impala_nocache'], d4['trino']):.1f}x vs Hive / Impala). Reached without the Oracle hop "
         f"({sp(d3['hive'], d3['trino_lake']):.1f}x) and with the labelled materialized view ({sp(d4['hive'], d4['trino_mv']):.0f}x).",
         f"The Oracle hop costs {f1(hop)} s of D3's {f1(d3['trino'])} s median (federated minus lake-only).",
@@ -773,7 +770,7 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
 
     # ---------- 12. appendix
     R.page_break()
-    R.h(1, "12. Appendix")
+    R.h(1, "14. Appendix")
     R.h(2, "Evidence file index")
     idx = [[p.name, f"{p.stat().st_size / 1024:,.1f}"] for p in sorted(EV.iterdir()) if p.is_file()]
     R.table(["File (federation/rfd/evidence/rfd2b/)", "KB"], idx, "directory listing at build time", font=6.5)
@@ -847,7 +844,9 @@ def main() -> int:
     pages = heading_pages(to_pdf(docx), heads)
     docx, heads = build({"__entries__": heads, **pages})
     pdf = to_pdf(docx)
-    print(f"wrote {rel(docx)} and {rel(pdf)}; headings with page numbers: {len(pages)} of {len(heads)}")
+    ex = TS.export(TS.data(), OUT)
+    print(f"wrote {rel(docx)} and {rel(pdf)}; headings with page numbers: {len(pages)} of {len(heads)}; "
+          f"exports: {', '.join(rel(p) for p in ex)}")
     return 0
 
 

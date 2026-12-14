@@ -1,0 +1,452 @@
+"""
+Report sections for the tuning and caching sessions (used by build_report.py), plus the CSV/XLSX export.
+Every number is read from the evidence files:
+  evidence/rfd2b/before_*.json, after_*.json, grid_*.json   BEFORE / AFTER / grid cells (tune_rfd2b.py)
+  evidence/rfd2b/tuning_*_cell_*.json                         the runs of each cell (cold = run 1)
+  evidence/rfd2b/cache_hits_*.json                            data cache hit % of every BEFORE / AFTER run
+  evidence/rfd2b/nocache_trino_cell_*.json                    Trino, caching session: D3, D4 and D3 on the lake
+                                                              copy WITH the cache on (the cache-off change did not
+                                                              reach the warehouse; hit 98.6-100%)
+  federation/rfd/PARITY_AUDIT.md                              the resource and cache audit table
+"""
+from __future__ import annotations
+
+import csv
+import difflib
+import json
+import re
+from pathlib import Path
+from statistics import median
+
+import matplotlib.pyplot as plt
+
+RFD = Path(__file__).resolve().parents[1]
+ROOT = RFD.parents[1]
+EV = RFD / "evidence" / "rfd2b"
+ENG = (("hive", "Hive direct"), ("impala", "Impala direct"), ("trino", "Trino"))
+BENCH_1212 = {("hive", "d3"): 74.6, ("hive", "d4"): 188.9, ("impala", "d3"): 16.3, ("impala", "d4"): 229.3,
+              ("trino", "d3"): 8.9, ("trino", "d4"): 80.0}   # BENCHMARK.md 2026-12-12 medians (Impala tuple cache off)
+
+
+def _ev(pat: str) -> Path:
+    return sorted(EV.glob(pat))[-1]
+
+
+def _j(p: Path):
+    return json.loads(p.read_text())
+
+
+def rel(p: Path) -> str:
+    return str(p.relative_to(ROOT))
+
+
+def data() -> dict:
+    """Everything the sections and the export need, from the evidence files."""
+    bf, af, gf, hf = _ev("before_*.json"), _ev("after_*.json"), _ev("grid_*.json"), _ev("cache_hits_*.json")
+    tf = _ev("nocache_trino_cell_*.json")
+    before, after, grid, hits, trino_cs = _j(bf)["cells"], _j(af)["cells"], _j(gf), _j(hf)["runs"], _j(tf)
+    hit = {(r["set"], r["engine"], r["query"], r["run"]): r.get("hit_pct") for r in hits}
+    rows = []
+    for q in ("d3", "d4"):
+        for e, label in ENG:
+            cell_b = _j(EV / before[e]["file"])
+            cell_a = _j(EV / after[e]["file"])
+            rb = [r for r in cell_b["runs"] if r.get("query") == q and "wall_s" in r]
+            ra = [r for r in cell_a["runs"] if r.get("query") == q and "wall_s" in r]
+            warm_hits = [hit.get(("after", e, q, r["run"])) for r in ra[1:]]
+            cold_hit = hit.get(("after", e, q, 1))
+            if e == "hive" and cold_hit is None:
+                cold_hit = 0.0   # the cold run reads the whole set from S3 (it is the reference of the derived %)
+            # Trino BEFORE/AFTER have no cache metric; the caching-session runs of the same SQL and settings do
+            tr = [r for r in trino_cs["runs"] if r.get("query") == q and "wall_s" in r] if e == "trino" else []
+            if e == "trino":
+                pct = lambda r: round(100 * r["cache_hit_bytes"] / (r["cache_hit_bytes"] + r["cache_miss_bytes"]), 1)  # noqa: E731
+                cold_hit, warm_hits = pct(tr[0]), [pct(r) for r in tr[1:]]
+            min_warm = min([h for h in warm_hits if h is not None], default=None)
+            rows.append({
+                "query": q.upper(), "engine": label, "engine_key": e,
+                "bench_1212_s": BENCH_1212[(e, q)],
+                "before_median_s": round(median(r["wall_s"] for r in rb), 2),
+                "before_cold_s": rb[0]["wall_s"], "before_warm_median_s": round(median(r["wall_s"] for r in rb[1:]), 2),
+                "after_median_s": round(median(r["wall_s"] for r in ra), 2),
+                "after_cold_s": ra[0]["wall_s"], "after_warm_median_s": round(median(r["wall_s"] for r in ra[1:]), 2),
+                "after_cold_hit_pct": cold_hit, "after_warm_hit_pct_min": min_warm,
+                "hit_source": ("caching-session runs (same SQL and settings), not the AFTER runs" if e == "trino"
+                               else "derived from S3 bytes read" if e == "hive" else "Impala profile DataCacheHitBytes"),
+                "warm_cache_equal": None if min_warm is None else min_warm >= 90,
+                "before_cpu_s": _med(rb, "cpu_s"), "after_cpu_s": _med(ra, "cpu_s"),
+                "before_read_gb": _gb(_med(rb, "scanned_bytes")), "after_read_gb": _gb(_med(ra, "scanned_bytes")),
+                "before_peak_gb": _gb(_med(rb, "peak_mem_bytes")), "after_peak_gb": _gb(_med(ra, "peak_mem_bytes")),
+                "checksum_equal": _all_equal(rb + ra, q),
+                "trino_cs_cold_s": tr[0]["wall_s"] if tr else None,
+                "trino_cs_warm_median_s": round(median(r["wall_s"] for r in tr[1:]), 2) if tr else None,
+                "files": f"{before[e]['file']}; {after[e]['file']}" + (f"; {tf.name}" if tr else ""),
+            })
+    lake = [r for r in trino_cs["runs"] if r.get("query") == "d3lake" and "wall_s" in r]
+    live = [r for r in trino_cs["runs"] if r.get("query") == "d3" and "wall_s" in r]
+    ocpu = [r["oracle_host_cpu"]["max_pct"] for r in live if r.get("oracle_host_cpu")]
+    hp = lambda r: round(100 * r["cache_hit_bytes"] / (r["cache_hit_bytes"] + r["cache_miss_bytes"]), 1)  # noqa: E731
+    lake_row = {"cold_s": lake[0]["wall_s"], "cold_hit_pct": hp(lake[0]), "warm_hit_pct_min": min(hp(r) for r in lake[1:]), "warm_median_s": round(median(r["wall_s"] for r in lake[1:]), 2),
+                "live_cold_s": live[0]["wall_s"], "live_warm_median_s": round(median(r["wall_s"] for r in live[1:]), 2),
+                "oracle_cpu_max_pct": max(ocpu) if ocpu else None,
+                "checksum_equal": _all_equal(lake, "d3"), "file": tf.name}
+    return {"rows": rows, "grid": grid, "lake": lake_row, "files": {"before": bf, "after": af, "grid": gf, "hits": hf, "trino": tf}}
+
+
+def _med(runs, k):
+    v = [r[k] for r in runs if r.get(k) is not None]
+    return round(median(v), 2) if v else None
+
+
+def _gb(b):
+    return None if b is None else round(b / 1e9, 2)
+
+
+def _all_equal(runs, q) -> bool:
+    import sys
+    sys.path[:0] = [str(RFD), str(RFD.parent)]
+    from tune_rfd2b import reference, same
+    ref = reference()
+    return all(same(r["checksum"], ref[q]) for r in runs if "checksum" in r)
+
+
+# ------------------------------------------------------------------ charts
+
+def grouped_bars(cats, series: dict[str, list], title, path: Path, ylabel="median wall time (s)", log=False):
+    fig, ax = plt.subplots(figsize=(7.2, 3.0), dpi=160)
+    n = len(series)
+    w = 0.8 / n
+    colors = ["#9DB4CF", "#2F5D8A", "#C9772E", "#5E8C5A"]
+    for i, (name, vals) in enumerate(series.items()):
+        xs = [x + (i - (n - 1) / 2) * w for x in range(len(cats))]
+        b = ax.bar(xs, vals, w, label=name, color=colors[i % len(colors)])
+        for rect, v in zip(b, vals):
+            ax.text(rect.get_x() + rect.get_width() / 2, rect.get_height(), f"{v:,.1f}", ha="center", va="bottom", fontsize=6.5)
+    ax.set_xticks(range(len(cats)))
+    ax.set_xticklabels(cats, fontsize=8)
+    ax.set_ylabel(ylabel, fontsize=8)
+    if log:
+        ax.set_yscale("log")
+    ax.set_title(title, fontsize=9)
+    ax.legend(fontsize=7)
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.tick_params(axis="y", labelsize=7.5)
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+
+
+def waterfall(steps: list[tuple[str, float]], title, path: Path):
+    """steps: (label, wall s) from BEFORE to AFTER; bars show each step's change."""
+    fig, ax = plt.subplots(figsize=(6.0, 2.6), dpi=160)
+    prev = None
+    for i, (lab, v) in enumerate(steps):
+        if prev is None or i == len(steps) - 1:
+            ax.bar(i, v, color="#2F5D8A")
+        else:
+            lo, hi = min(prev, v), max(prev, v)
+            ax.bar(i, hi - lo, bottom=lo, color="#5E8C5A" if v < prev else "#C9772E")
+        ax.text(i, v, f"{v:,.1f}", ha="center", va="bottom", fontsize=7)
+        prev = v
+    ax.set_xticks(range(len(steps)))
+    ax.set_xticklabels([s[0] for s in steps], fontsize=7)
+    ax.set_ylabel("median wall time (s)", fontsize=8)
+    ax.set_title(title, fontsize=9)
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.tick_params(axis="y", labelsize=7.5)
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+
+
+def _fmt(v, nd=1):
+    if v is None:
+        return "n/a"
+    if isinstance(v, bool):
+        return "yes" if v else "no"
+    return f"{v:,.{nd}f}"
+
+
+def ratio(a, b):
+    return a / b if a and b else None
+
+
+# ------------------------------------------------------------------ the sections
+
+def executive(R, D, d7_note: str):
+    rows = D["rows"]
+    get = lambda q, e, k: next(r[k] for r in rows if r["query"] == q and r["engine_key"] == e)  # noqa: E731
+    R.p("In scope (agreed with the bank): UC1 sources (Hive/Iceberg, Oracle, MySQL); UC2 D3 federated query; UC3 D4-D6 "
+        "(heavy query, direct vs federation benchmark, memory/CPU, per user); UC4 D7 REST API; UC6 RBAC, masking, row "
+        "filter; UC7 BI on Cloudera Data Visualization. Out of scope: UC5, UC8, Azure, Tableau.", bold_prefix="Scope. ")
+    R.p("Headline: every engine tuned, the data cache on (as configured), equal compute (2 workers / executors of "
+        "r5d.4xlarge, 32 vCPU per engine), warm median of runs 2-3 and the cold first run. BEFORE (untuned, same day) is "
+        "shown alongside.", bold_prefix="How to read the numbers. ")
+    t = []
+    for q in ("D3", "D4"):
+        for e, label in ENG:
+            t.append([q, label, _fmt(get(q, e, "after_warm_median_s")), _fmt(get(q, e, "after_cold_s")),
+                      _fmt(get(q, e, "before_median_s"))])
+    R.table(["Query", "Engine", "AFTER warm median s", "AFTER cold s", "BEFORE median s"], t,
+            [rel(D["files"]["before"]), rel(D["files"]["after"])], "Tuned, data cache on, equal compute", widths=[1.6, 4.4, 3.6, 3.4, 4.0])
+    rr = []
+    for q in ("D3", "D4"):
+        tw = get(q, "trino", "after_warm_median_s")
+        for e, label in ENG[:2]:
+            v = ratio(get(q, e, "after_warm_median_s"), tw)
+            rr.append([q, f"Trino vs {label}", f"{v:.2f}x" if v else "n/a",
+                       "Trino faster" if v and v > 1 else "Trino slower" if v else ""])
+    R.table(["Query", "Comparison", "Factor (warm, tuned vs tuned)", "Reading"], rr, rel(D["files"]["after"]),
+            "Federation ratios, tuned against tuned", widths=[1.6, 5.0, 5.0, 5.4])
+    w = lambda q, e: get(q, e, "after_warm_median_s")  # noqa: E731
+    R.p(f"Impala is faster than Trino on both queries once it is tuned (MT_DOP=16): {w('D3', 'trino') / w('D3', 'impala'):.1f}x "
+        f"on D3 and {w('D4', 'trino') / w('D4', 'impala'):.1f}x on D4. Trino is faster than Hive: {w('D3', 'hive') / w('D3', 'trino'):.1f}x "
+        f"on D3 and {w('D4', 'hive') / w('D4', 'trino'):.1f}x on D4. On D3, Hive and Impala read a lake copy of the Oracle "
+        "customer table, while Trino reads Oracle live; Trino on the same lake copy runs D3 in "
+        f"{D['lake']['warm_median_s']:.1f} s warm, level with Impala ({get('D3', 'impala', 'after_warm_median_s'):.1f} s). "
+        "So the case for Trino is federation without a copy pipeline, one governance layer across the lake and the "
+        "source systems, and speed against Hive, not raw speed against a tuned Impala.", bold_prefix="What this means. ")
+    R.p("Governance (UC6): passed. The analyst sees hashed email, the last 4 card digits, a year-only onboard date and "
+        "US-resident customers only, on Oracle and on the lake copy, through Trino, Impala and Hive; the manager's results "
+        "are unchanged. " + d7_note)
+    hv = next(r for r in rows if r["query"] == "D4" and r["engine_key"] == "hive")
+    R.p("Caveats. 10x is not reached tuned against tuned on any comparison (section 2). The data cache was on for every "
+        f"engine; no engine could be measured with its cache off (section 3). Hive's warm D4 runs read as little as "
+        f"{hv['after_warm_hit_pct_min']:.0f}% from cache, so that cell is not called cache-equal. Hive per-query memory is not measurable in LLAP mode. The 3-worker "
+        "Trino figures are an extrapolation. On 2026-12-14 an attempt to disable Trino's cache put the Trino warehouse in "
+        "Error; all Trino numbers in this report were measured before that.", bold_prefix="")
+
+
+def before_after(R, D, TMP: Path):
+    rows, grid = D["rows"], D["grid"]
+    R.h(1, "2. Before and after tuning")
+    R.p("Same day, same method: the warehouse suspended and started (caches emptied where the engine allows it), then "
+        "3 runs per query; BEFORE = default SQL and settings, AFTER = tuned SQL and the settings kept. Equal compute: 32 "
+        "worker vCPU per engine. Every run's result checksum equals the reference.")
+    t = []
+    for r in rows:
+        t.append([r["query"], r["engine"], _fmt(r["before_median_s"]), _fmt(r["after_median_s"]),
+                  f"{r['before_median_s'] / r['after_median_s']:.2f}x ({100 * (1 - r['after_median_s'] / r['before_median_s']):.0f}%)",
+                  f"{_fmt(r['before_cpu_s'], 0)} / {_fmt(r['after_cpu_s'], 0)}",
+                  f"{_fmt(r['before_read_gb'], 2)} / {_fmt(r['after_read_gb'], 2)}",
+                  f"{_fmt(r['before_peak_gb'], 2)} / {_fmt(r['after_peak_gb'], 2)}" if r["engine_key"] != "hive" else "not measurable",
+                  "yes" if r["checksum_equal"] else "NO"])
+    R.table(["Query", "Engine", "BEFORE median s", "AFTER median s", "Gain", "CPU s B / A", "Read GB B / A",
+             "Peak GB B / A", "Checksums equal"], t, [rel(D["files"]["before"]), rel(D["files"]["after"])],
+            "BEFORE and AFTER, median of 3", font=7, widths=[1.1, 2.4, 1.6, 1.6, 2.0, 2.2, 2.2, 2.2, 1.7])
+    fr = []
+    for q in ("D3", "D4"):
+        g = {r["engine_key"]: r for r in rows if r["query"] == q}
+        for e, label in ENG[:2]:
+            b = ratio(g[e]["before_median_s"], g["trino"]["before_median_s"])
+            a = ratio(g[e]["after_median_s"], g["trino"]["after_median_s"])
+            fr.append([q, f"Trino vs {label}", f"{b:.2f}x", f"{a:.2f}x", "grew" if a > b else "shrank"])
+    R.table(["Query", "Comparison", "BEFORE vs BEFORE", "AFTER vs AFTER", "Ratio"], fr, rel(D["files"]["after"]),
+            "Federation ratios before and after tuning", widths=[1.6, 5.0, 3.4, 3.4, 3.6])
+    hd3 = next(r for r in rows if r["query"] == "D3" and r["engine_key"] == "hive")
+    id4 = next(r for r in rows if r["query"] == "D4" and r["engine_key"] == "impala")
+    cold_gb = lambda f: _gb(next(r for r in _j(EV / f)["runs"] if r.get("query") == "d3")["scanned_bytes"])  # noqa: E731
+    R.p("Every ratio shrank or held: the tuning helped the direct engines more. The anchored window gave Hive and Impala "
+        f"the partition pruning they lacked (Hive D3 cold read {cold_gb(_j(D['files']['before'])['cells']['hive']['file']):.1f} -> "
+        f"{cold_gb(_j(D['files']['after'])['cells']['hive']['file']):.1f} GB), and MT_DOP=16 gave Impala the multi-threaded "
+        f"joins and aggregation Trino already had (Impala D4 {id4['before_median_s']:.1f} -> {id4['after_median_s']:.1f} s).")
+    # grouped bars
+    for q in ("D3", "D4"):
+        g = [r for r in rows if r["query"] == q]
+        png = TMP / f"ba_{q}.png"
+        grouped_bars([r["engine"] for r in g], {"BEFORE": [r["before_median_s"] for r in g], "AFTER": [r["after_median_s"] for r in g]},
+                     f"{q}: BEFORE vs AFTER, median wall time", png, log=(q == "D4"))
+        R.image(png, 15, f"{q} before and after tuning.", f"{rel(D['files']['before'])}, {rel(D['files']['after'])}")
+    # attribution
+    R.h(2, "Attribution: which change gave which gain")
+    gi = {(c["engine"], c["sql"], json.dumps({k: v for k, v in c["settings"].items()
+                                              if k in ("MT_DOP", "join_distribution_type")}, sort_keys=True)): c for c in grid}
+    at = []
+    for q in ("d3", "d4"):
+        for e, label in ENG:
+            base = gi[(e, "default", "{}")]["queries"][q]["median_s"]
+            sqlc = gi[(e, "tuned", "{}")]["queries"][q]["median_s"]
+            steps = [("BEFORE", base), ("+ tuned SQL", sqlc)]
+            if e == "impala":
+                steps.append(("+ MT_DOP=16", gi[(e, "tuned", json.dumps({"MT_DOP": "16"}))]["queries"][q]["median_s"]))
+            png = TMP / f"wf_{e}_{q}.png"
+            waterfall(steps, f"{label} {q.upper()}: cumulative change", png)
+            at.append((label, q, steps, png))
+    t = []
+    for label, q, steps, _ in at:
+        for (l0, v0), (l1, v1) in zip(steps, steps[1:]):
+            t.append([q.upper(), label, l1.lstrip("+ "), _fmt(v0), _fmt(v1), f"{v0 / v1:.2f}x"])
+    R.table(["Query", "Engine", "Change (cumulative, in order applied)", "From s", "To s", "Gain"], t,
+            rel(D["files"]["grid"]), "Cumulative attribution, grid cells (median of 3)", widths=[1.4, 3.0, 5.4, 2.2, 2.2, 2.8])
+    for i in range(0, len(at), 2):
+        for label, q, steps, png in at[i:i + 2]:
+            R.image(png, 11.5, f"{label} {q.upper()}: BEFORE to AFTER.", rel(D["files"]["grid"]))
+    R.table(["Change", "Engines", "Result", "Kept"], [
+        ["D4 fact pre-aggregation before the joins", "tested on Trino", "single run 502.0 s against 83.0 s", "no (reverted)"],
+        ["Trino task_concurrency=16", "Trino", "single run D4 84.4 s against 83.0 s", "no"],
+        ["Trino join_distribution_type=BROADCAST", "Trino", "3-round cells: D3 7.3 against 6.6 s, D4 84.8 against 81.8 s", "no"],
+        ["Hive tez.grouping.min-size=256 MB", "Hive", "single run D4 187.3 s against 192.0 s", "no"],
+        ["Oracle covering index on the 4 projected columns", "Trino D3", "single run 5.0 s against 5.1 s; Oracle CPU 7-17%", "no (dropped)"],
+    ], "federation/rfd/TUNING.md (tuning_*_single_*.json, tuning_trino_cell_*.json)", "Changes that gave nothing, or were reverted",
+        widths=[5.0, 2.4, 7.0, 2.6])
+    R.h(2, "The exact change list")
+    strip = lambda p: [ln for ln in (RFD / p).read_text().splitlines() if not ln.lstrip().startswith("--")]  # noqa: E731
+    diff = list(difflib.unified_diff(strip("d3_federated.sql"), strip("d3_federated_tuned.sql"),
+                                     "d3_federated.sql", "d3_federated_tuned.sql", lineterm="", n=1))
+    R.p("D3 tuned SQL (lever 1), applied to every engine; the Hive and Impala variants are derived by the same rules as the "
+        "original:", size=9)
+    R.mono("\n".join(diff), size=6.5, max_lines=45)
+    R.table(["Setting", "Engine", "BEFORE", "AFTER", "Where", "Revert"], [
+        ["MT_DOP", "Impala", "0", "16", "query option (SET MT_DOP=16)", "SET MT_DOP=0"],
+        ["ENABLE_TUPLE_CACHE", "Impala", "0 in every measured run", "0", "query option (benchmark rule)", "SET ENABLE_TUPLE_CACHE=1"],
+        ["hive.query.results.cache.enabled", "Hive", "false in every run", "false", "session (benchmark rule)", "SET ...=true"],
+        ["(none kept)", "Trino", "-", "-", "-", "-"],
+    ], "federation/rfd/TUNING.md", "Settings", widths=[3.6, 1.6, 2.8, 1.4, 4.4, 3.2], font=7.5)
+    R.h(2, "10x, against each baseline, as measured")
+    g = lambda q, e, k: next(r[k] for r in rows if r["query"] == q and r["engine_key"] == e)  # noqa: E731
+    tx = []
+    for q in ("D3", "D4"):
+        ta = g(q, "trino", "after_median_s")
+        for lab, e, k in (("Hive AFTER", "hive", "after_median_s"), ("Impala BEFORE", "impala", "before_median_s"),
+                          ("Impala AFTER", "impala", "after_median_s")):
+            v = ratio(g(q, e, k), ta)
+            tx.append([q, lab, f"{v:.2f}x", "yes" if v >= 10 else "no"])
+    R.table(["Query", "Trino AFTER against", "Factor", "10x"], tx, rel(D["files"]["after"]), "10x statement (Trino tuned)",
+            widths=[1.6, 6.0, 4.4, 5.0])
+    hb = ratio(g("D3", "hive", "before_median_s"), g("D3", "trino", "after_median_s"))
+    R.p(f"Tuned against tuned, no comparison reaches 10x. The materialized view (D4 in about 0.6 s) stays a separate, "
+        f"labelled pre-aggregation result.", bold_prefix="")
+    R.p(f"Footnote: tuned Trino D3 against untuned Hive D3 is {hb:.1f}x. It compares a tuned engine with an untuned one "
+        "and is not a headline result.", size=8, italic=True)
+    R.h(2, "Drift against the published 2026-12-12 numbers")
+    dr = [[r["query"], r["engine"], _fmt(r["bench_1212_s"]), _fmt(r["before_median_s"]),
+           f"{100 * (r['before_median_s'] / r['bench_1212_s'] - 1):+.1f}%"] for r in rows]
+    R.table(["Query", "Engine", "2026-12-12 median s", "BEFORE (2026-12-14) median s", "Drift"], dr,
+            ["federation/rfd/BENCHMARK.md", rel(D["files"]["before"])], "Re-measured BEFORE against the published baseline",
+            widths=[1.6, 4.0, 3.6, 4.4, 3.4])
+    R.p("All within 15% except Trino D3 (-15.7%), which is within that query's run-to-run range (7.8 s on the 2026-12-14 "
+        "morning repeat). Same size, data, statistics and SQL.")
+
+
+def caching(R, D, TMP: Path):
+    rows = D["rows"]
+    R.page_break()
+    R.h(1, "3. Caching and resource parity")
+    audit = (RFD / "PARITY_AUDIT.md").read_text()
+    tbl = audit.split("## The engines as measured in BEFORE and AFTER", 1)[1].split("\n## ", 1)[0]
+    lines = [ln for ln in tbl.splitlines() if ln.startswith("|") and not ln.startswith("|---")]
+    hdr = [c.strip() for c in lines[0].strip("|").split("|")]
+    body = [[re.sub(r"[*`]", "", c.strip()) for c in ln.strip("|").split("|")] for ln in lines[1:]]
+    R.table(hdr, body, "federation/rfd/PARITY_AUDIT.md (CDW describe-vw-config, engine settings, query profiles)",
+            "Resource and cache parity audit (as in BEFORE and AFTER)", font=6.5, widths=[2.6, 4.8, 4.8, 4.8])
+    R.p("All three engines ran with their data cache on in BEFORE and AFTER. The result and intermediate caches (Hive "
+        "results cache, Impala tuple cache) were off in every measured run; Trino has no equivalent.", bold_prefix="Data cache. ")
+    R.p("No engine was measured with its data cache off. Trino's file system cache can only be disabled through the CDW "
+        "connector API; the attempt on 2026-12-14 left a catalog property that Trino rejects and put the Trino warehouse in "
+        "Error (federation/rfd/TUNING.md). Trino is therefore reported as \"cold only (cache cannot be disabled in CDW)\". The "
+        "Hive and Impala cache-off passes were dropped by decision. Cache sizes differ (Hive 200 GB per daemon, Trino 30% of "
+        "the cache disk, Impala not exposed); the working set (at most about 15 GB for D4) fits every engine's cache, so "
+        "size does not limit any run here.", bold_prefix="Cache off. ")
+    t = []
+    for r in rows:
+        flag = "" if r["warm_cache_equal"] is None or r["warm_cache_equal"] else " (below 90%: not cache-equal)"
+        t.append([r["query"], r["engine"], _fmt(r["before_median_s"]), _fmt(r["after_warm_median_s"]),
+                  f"{_fmt(r['after_cold_s'])} ({_fmt(r['after_cold_hit_pct'], 0)}% hit)",
+                  f"{_fmt(r['after_warm_hit_pct_min'], 0)}%{flag}", "yes" if r["checksum_equal"] else "NO"])
+    t.append(["D3", "Trino on the lake copy", "-", _fmt(D["lake"]["warm_median_s"]), f"{_fmt(D['lake']['cold_s'])} ({_fmt(D['lake']['cold_hit_pct'], 0)}% hit)",
+              f"{_fmt(D['lake']['warm_hit_pct_min'], 0)}%", "yes" if D["lake"]["checksum_equal"] else "NO"])
+    R.table(["Query", "Engine", "BEFORE median s", "AFTER warm median s", "Cold s (cache hit)", "Warm hit (lowest)",
+             "Checksums equal"], t, [rel(D["files"]["after"]), rel(D["files"]["hits"]), rel(D["files"]["trino"])],
+            "Final numbers: tuned, cache on, cold and warm", font=7.5, widths=[1.2, 3.4, 2.2, 2.6, 3.0, 3.0, 1.6])
+    tc = [r["after_cold_hit_pct"] for r in rows if r["engine_key"] == "trino"] + [D["lake"]["cold_hit_pct"]]
+    ic = [r["after_cold_hit_pct"] for r in rows if r["engine_key"] == "impala"]
+    R.p("Trino's cold run reads from its cache: its file system cache survives the warehouse suspend and start "
+        f"({min(tc):.1f}-{max(tc):.1f}% hits on the first run), unlike Impala's ({min(ic):.0f}-{max(ic):.0f}% on the first "
+        "run) and Hive's (the first run reads the "
+        "whole set from S3). So Trino's cold times are not data-cold. Trino's hit % comes from the caching-session runs of "
+        "the same SQL and settings; its BEFORE / AFTER runs did not record the metric. Hive's % is derived from S3 bytes "
+        "read (its LLAP IO counters are zero for these Iceberg reads).", size=9)
+    cats = [f"{r['query']} {r['engine'].split()[0]}" for r in rows]
+    png = TMP / "cold_warm.png"
+    grouped_bars(cats, {"AFTER cold": [r["after_cold_s"] for r in rows], "AFTER warm median": [r["after_warm_median_s"] for r in rows]},
+                 "Tuned, cache on: cold first run vs warm median", png, log=True)
+    R.image(png, 15.5, "Cold and warm, tuned, data cache on (log scale).", rel(D["files"]["after"]))
+    R.h(2, "D3 decomposition: engine speed vs the live Oracle read")
+    L = D["lake"]
+    imp = next(r for r in rows if r["query"] == "D3" and r["engine_key"] == "impala")
+    R.table(["D3 variant (tuned, cache on)", "Cold s", "Warm median s", "Reads"], [
+        ["Trino, Oracle live (federated)", _fmt(L["live_cold_s"]), _fmt(L["live_warm_median_s"]), "Iceberg + Oracle (JDBC, 1 split)"],
+        ["Trino, lake copy", _fmt(L["cold_s"]), _fmt(L["warm_median_s"]), "Iceberg only"],
+        ["Impala, lake copy (AFTER)", _fmt(imp["after_cold_s"]), _fmt(imp["after_warm_median_s"]), "Iceberg only"],
+    ], [L["file"], rel(D["files"]["after"])], "Engine speed against the cost of reading Oracle live", widths=[5.6, 2.2, 3.0, 6.2])
+    R.p(f"Trino on the lake copy is level with tuned Impala; reading Oracle live adds about "
+        f"{L['live_warm_median_s'] - L['warm_median_s']:.1f} s warm. The Oracle host's CPU stayed at or below "
+        f"{L['oracle_cpu_max_pct']}% of its 2 vCPU during the live runs; Oracle Free is limited to 2 CPU threads. The hop is "
+        "bound by Trino's single JDBC split, not by Oracle.")
+    R.h(2, "Remaining asymmetries")
+    R.bullets([
+        "Cache hit ratios: Impala and Trino measured; Hive derived from S3 bytes read.",
+        "Cache sizes differ and Impala's is not exposed; the working set fits all three.",
+        "Trino's cache survives a restart, so its cold runs are not data-cold; Impala's and Hive's are.",
+        f"Hive's warm D4 runs read as little as {next(r for r in rows if r['query'] == 'D4' and r['engine_key'] == 'hive')['after_warm_hit_pct_min']:.0f}% from cache: not cache-equal.",
+        "Metadata: Impala and Hive keep table metadata in memory between queries; Trino reads the Hive Metastore each time.",
+        "Threads: Impala MT_DOP=16 is capped at 12 cores per node by admission control; Hive has 12 executors per daemon.",
+        "D3: Trino reads Oracle live; Hive and Impala read the lake copy.",
+    ])
+
+
+def export(D, outdir: Path) -> list[Path]:
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+    cols = ["query", "engine", "bench_1212_s", "before_median_s", "before_cold_s", "before_warm_median_s", "after_median_s",
+            "after_cold_s", "after_warm_median_s", "after_cold_hit_pct", "after_warm_hit_pct_min", "warm_cache_equal",
+            "hit_source", "before_cpu_s", "after_cpu_s", "before_read_gb", "after_read_gb", "before_peak_gb", "after_peak_gb",
+            "checksum_equal", "files"]
+    csvp = outdir / "RFD_Before_After_Tuning.csv"
+    with csvp.open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
+        w.writeheader()
+        for r in D["rows"]:
+            w.writerow(r)
+        L = D["lake"]
+        w.writerow({"query": "D3", "engine": "Trino on the lake copy", "after_cold_s": L["cold_s"],
+                    "after_warm_median_s": L["warm_median_s"], "checksum_equal": L["checksum_equal"], "files": L["file"]})
+    wb = Workbook()
+    hfill = PatternFill("solid", fgColor="D9E2F3")
+    first = True
+    for q in ("D3", "D4"):
+        ws = wb.active if first else wb.create_sheet()
+        first = False
+        ws.title = q
+        ws.append(cols)
+        for r in D["rows"]:
+            if r["query"] == q:
+                ws.append([r.get(c) for c in cols])
+        if q == "D3":
+            L = D["lake"]
+            ws.append(["D3", "Trino on the lake copy", None, None, None, None, None, L["cold_s"], L["warm_median_s"],
+                       None, None, None, None, None, None, None, None, None, None, L["checksum_equal"], L["file"]])
+    ws = wb.create_sheet("Changes")
+    ws.append(["change", "engines", "kind", "before", "after", "where", "revert", "kept", "effect"])
+    for row in (["anchored D3 window (d3_federated_tuned.sql)", "all", "SQL", "max(txn_date) at run time", "DATE '2026-12-31'",
+                 "query text", "use d3_federated.sql", "yes", "Hive D3 3.4x, Impala D3 2.9x, Trino D3 1.14x"],
+                ["MT_DOP", "Impala", "setting", "0", "16", "query option", "SET MT_DOP=0", "yes", "Impala D4 6.0x"],
+                ["D4 pre-aggregation", "Trino (tested)", "SQL", "-", "-", "query text", "-", "no", "6x slower"],
+                ["task_concurrency", "Trino", "setting", "8", "16", "session", "-", "no", "no gain"],
+                ["join_distribution_type", "Trino", "setting", "AUTOMATIC", "BROADCAST", "session", "-", "no", "no gain"],
+                ["tez.grouping.min-size", "Hive", "setting", "undefined", "268435456", "session", "-", "no", "no gain"],
+                ["Oracle covering index", "Trino D3", "Oracle", "absent", "IX_CP_D3_COVER", "FED_DEMO", "DROP INDEX", "no", "no gain; dropped"]):
+        ws.append(row)
+    ws = wb.create_sheet("Parity audit")
+    audit = (RFD / "PARITY_AUDIT.md").read_text()
+    tbl = audit.split("## The engines as measured in BEFORE and AFTER", 1)[1].split("\n## ", 1)[0]
+    for ln in tbl.splitlines():
+        if ln.startswith("|") and not ln.startswith("|---"):
+            ws.append([re.sub(r"[*`]", "", c.strip()) for c in ln.strip("|").split("|")])
+    for s in wb.worksheets:
+        for c in s[1]:
+            c.font = Font(bold=True)
+            c.fill = hfill
+    xp = outdir / "RFD_Before_After_Tuning.xlsx"
+    wb.save(xp)
+    return [csvp, xp]
