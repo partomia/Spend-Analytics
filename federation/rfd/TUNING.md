@@ -202,3 +202,24 @@ template still renders the cache keys. Do not repeat.
   not readable from the API; the diagnostic bundle ends at 14:35. Stopped (instruction: stop if Error).
 - Needed: the reason the delete phase fails (CDW UI events for federal-trino-1, or a new diagnostic bundle
   covering 16:48-16:55 UTC: the warehouse namespace's pods / PVCs / finalizers), or Cloudera support.
+
+### Incident summary and the replacement warehouse (2026-12-14)
+
+1. 13:42-13:52 UTC: this session switched Trino's iceberg file system cache off through the CDW connector API
+   (`update-connector`, then `update-vw --associated-connectors`). CDW also applied the MySQL connector's
+   Friday edit (4b262014) at the same time.
+2. 13:53:26 onward: the coordinator failed at every start: "Configuration property 'fs.cache.directories' /
+   'fs.cache.max-disk-usage-percentages' / 'fs.cache.ttl' was not used" (the warehouse template kept the
+   keys while the connector disabled the cache); 14:08:48 the warehouse went to Error.
+3. 15:26: the iceberg connector was restored (cache on); the warehouse kept the Error status. 14:36 (Ravi)
+   and 16:48 (this session, on Ravi's go) rebuilds failed in their delete phase; suspend / start are refused
+   in Error. federal-trino-2 (Ravi) failed and was deleted.
+4. ~17:27: Ravi created **federal-trino** (trino-1797268153-ztlh; 10 workers, r5d.4xlarge; iceberg cache on;
+   connectors iceberg eaf9757a, hive 97cab941, oracle 754864ef, mysql 4b262014). It replaces federal-trino-1
+   for testing and the demo. federal-trino-1 is left as is (not touched, repaired or deleted).
+5. On federal-trino: no warehouse, connector or catalog configuration change by this session (session
+   properties only). Verified 17:32: catalogs and 1-row selects on iceberg, hive, mysql and oracle; the
+   governance test as analyst and manager (`evidence/rfd2b/governance_after_federal_trino_20261214_230312.json`).
+6. Repointed: `.env` TRINO_HOST (old value kept as a comment), `run_rfd2b.py` VW id, both CDV connections,
+   DEMO_RUNBOOK.md, README.md. The durable query log (`capture_query_log.py`) reads federal-trino's coordinator
+   from now on; federal-trino-1's history up to 13:3x is in `trino_query_log` already.

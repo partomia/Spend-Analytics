@@ -1,0 +1,66 @@
+{
+ "at": "2026-12-14T17:43:06Z",
+ "user": "rsingh",
+ "runs": [
+  {
+   "engine": "trino",
+   "saved_query": "D4 on the materialized view (pre-aggregation, labelled)",
+   "seconds": 1.6,
+   "result": "8640 rows"
+  },
+  {
+   "engine": "trino",
+   "saved_query": "D6 consumption per user (durable query log)",
+   "seconds": 0.8,
+   "result": "3 rows"
+  },
+  {
+   "engine": "trino",
+   "saved_query": "Data story 1: UPI outage: UPI failure rate 9% (normal about 2%), 80% of fa",
+   "seconds": 0.9,
+   "result": "5 rows"
+  },
+  {
+   "engine": "trino",
+   "saved_query": "Data story 2: Festive travel surge: TRAVEL share x2.5 for South-zone custo",
+   "seconds": 1.1,
+   "result": "30 rows"
+  },
+  {
+   "engine": "trino",
+   "saved_query": "Data story 3: ATM decline: cash withdrawals fall to 45% of their Jan-2024 ",
+   "seconds": 1.5,
+   "result": "36 rows"
+  },
+  {
+   "engine": "trino",
+   "saved_query": "Governance - Oracle customer_profile (run as analyst and manager)",
+   "seconds": 0.5,
+   "result": "6 rows"
+  },
+  {
+   "engine": "trino",
+   "saved_query": "Governance - lake customer_dim (run as analyst and manager)",
+   "seconds": 0.5,
+   "result": "6 rows"
+  },
+  {
+   "engine": "trino",
+   "saved_query": "UC2 four-source federation",
+   "seconds": 4.6,
+   "result": "84 rows"
+  },
+  {
+   "engine": "trino",
+   "saved_query": "Validation counts",
+   "seconds": 0.9,
+   "result": "4 rows"
+  },
+  {
+   "engine": "impala",
+   "saved_query": "Governance - lake customer_dim (run as analyst and manager)",
+   "seconds": 2.2,
+   "result": "6 rows"
+  }
+ ]
+}

@@ -1,0 +1,38 @@
+[
+ {
+  "dashboard": "RFD PoC - Governance (analyst)",
+  "visual": "Customers with spend on 31-Dec-2026 (row filter: analyst sees US only)",
+  "seconds": 1.8,
+  "ok": true,
+  "rows": 1,
+  "first": [
+   15825
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Governance (analyst)",
+  "visual": "Spend on 31-Dec-2026 by residence (INR lakh)",
+  "seconds": 1.8,
+  "ok": true,
+  "rows": 1,
+  "first": [
+   "NRI",
+   1406.5
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Governance (analyst)",
+  "visual": "Top 20 customers, Kerala, 31-Dec-2026: masked vs clear PII",
+  "seconds": 1.7,
+  "ok": true,
+  "rows": 20,
+  "first": [
+   1135148,
+   "Isha Reddy",
+   "BCD543742BBD69361641722809DBDDAB0780242C225C964B4A6C959FED2D5884",
+   "XXXXXXXXXXXX5806",
+   "US",
+   4826.3
+  ]
+ }
+]

@@ -1,0 +1,19 @@
+{
+ "at": "2026-12-14T17:32:46Z",
+ "warehouse": "federal-trino",
+ "checks": {
+  "catalogs": [
+   "hive",
+   "iceberg",
+   "mysql",
+   "oracle",
+   "system",
+   "tpcds",
+   "tpch"
+  ],
+  "iceberg": "ok, 1 row",
+  "hive": "ok, 1 row",
+  "mysql": "ok, 1 row",
+  "oracle": "ok, 1 row"
+ }
+}

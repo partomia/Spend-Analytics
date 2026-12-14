@@ -38,7 +38,7 @@ load_dotenv(HERE.parents[1] / ".env")
 from run_uc2_uc3 import FED, IMPALA_HOST, LOGS, hs2, run_hive, run_impala, run_trino, statements, stepd, trino  # noqa: E402
 
 CLUSTER = "env-jjwgzn"
-VW = {"hive": "compute-1795671915-kvqz", "impala": "impala-1795670345-2pbx", "trino": "trino-1795671924-kqnz"}
+VW = {"hive": "compute-1795671915-kvqz", "impala": "impala-1795670345-2pbx", "trino": "trino-1797268153-ztlh"}   # federal-trino (10 workers) since 2026-12-14; federal-trino-1 was trino-1795671924-kqnz
 MV = f"iceberg.{FED}.mv_d4_monthly"
 NOCACHE = {"ENABLE_TUPLE_CACHE": "0"}
 

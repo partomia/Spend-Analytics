@@ -213,8 +213,10 @@ def executive(R, D, d7_note: str):
     R.p("Caveats. 10x is not reached tuned against tuned on any comparison (section 2). The data cache was on for every "
         f"engine; no engine could be measured with its cache off (section 3). Hive's warm D4 runs read as little as "
         f"{hv['after_warm_hit_pct_min']:.0f}% from cache, so that cell is not called cache-equal. Hive per-query memory is not measurable in LLAP mode. The 3-worker "
-        "Trino figures are an extrapolation. On 2026-12-14 an attempt to disable Trino's cache put the Trino warehouse in "
-        "Error; all Trino numbers in this report were measured before that.", bold_prefix="")
+        "Trino figures are an extrapolation.", bold_prefix="")
+    R.p("The 32 vCPU Trino numbers above were measured on federal-trino-1 before the 2026-12-14 incident (an attempt to "
+        "disable Trino's data cache put that warehouse in Error). Its replacement, federal-trino (10 workers), was verified "
+        "(catalogs, governance) and measured at production size against Impala in section 4.", bold_prefix="Trino warehouse. ")
 
 
 def before_after(R, D, TMP: Path):
@@ -450,3 +452,83 @@ def export(D, outdir: Path) -> list[Path]:
     xp = outdir / "RFD_Before_After_Tuning.xlsx"
     wb.save(xp)
     return [csvp, xp]
+
+
+# ------------------------------------------------------------------ production size (federal-trino vs Impala)
+
+def prod_data() -> dict | None:
+    tf, imf = sorted(EV.glob("prodsize_trino_cell_*.json")), sorted(EV.glob("prodsize_impala_cell_*.json"))
+    if not tf or not imf:
+        return None
+    t, i = _j(tf[-1]), _j(imf[-1])
+    hp = lambda r: (round(100 * r["cache_hit_bytes"] / (r["cache_hit_bytes"] + r["cache_miss_bytes"]), 1)  # noqa: E731
+                    if r.get("cache_hit_bytes") is not None else round(100 * r["cache_hit_ratio"], 1) if r.get("cache_hit_ratio") is not None else None)
+    rows = []
+    for eng, cell, label in (("trino", t, "Trino (federal-trino, 10 workers)"), ("impala", i, "Impala (federal-impala-1, 10 executors)")):
+        for q in ("d3", "d4", "d3lake"):
+            runs = [r for r in cell["runs"] if r.get("query") == q and "wall_s" in r]
+            if not runs:
+                continue
+            rows.append({"query": {"d3": "D3", "d4": "D4", "d3lake": "D3 lake copy"}[q], "engine": label, "engine_key": eng,
+                         "cold_s": runs[0]["wall_s"], "cold_hit_pct": hp(runs[0]),
+                         "warm_median_s": round(median(r["wall_s"] for r in runs[1:]), 2),
+                         "warm_hit_pct_min": min(h for h in (hp(r) for r in runs[1:]) if h is not None),
+                         "cpu_s_median": round(median(r["cpu_s"] for r in runs), 1),
+                         "checksum_equal": _all_equal(runs, "d3" if q != "d4" else "d4"),
+                         "oracle_cpu_max_pct": max((r["oracle_host_cpu"]["max_pct"] for r in runs if r.get("oracle_host_cpu")), default=None),
+                         "file": (tf if eng == "trino" else imf)[-1].name})
+    return {"rows": rows, "files": [tf[-1], imf[-1]],
+            "sizes": {"trino": t["sizes_before"].get("trino"), "impala": i["sizes_before"].get("impala")}}
+
+
+def production(R, P, TMP: Path):
+    R.page_break()
+    R.h(1, "4. Production size: Trino vs Impala at 10 executors")
+    R.p("A separate, labelled result: not equal compute per query. Trino ran on federal-trino (10 workers, r5d.4xlarge, "
+        "160 vCPU, 1 coordinator), the warehouse that replaced federal-trino-1 on 2026-12-14; Impala on federal-impala-1 "
+        "at its current 10 executors (r5d.4xlarge). Tuned SQL; Impala MT_DOP=16 and tuple cache off; Trino on its default "
+        "session properties (no Trino property was kept by the tuning, so none needed rescaling from 2 to 10 workers). "
+        "Data cache on. 1 cold + 3 warm runs, warm median; no suspend / start (shared warehouse).", bold_prefix="What was measured. ")
+    R.p("Impala admits each query to one executor group of 2 executors: its 10 executors are 5 groups, and every D3 / D4 "
+        "here ran on 2 hosts (32 vCPU). Trino spreads one query over all 10 workers (160 vCPU). So this compares each "
+        "engine as deployed at production size, not equal compute per query; Impala's other groups serve concurrent queries.",
+        bold_prefix="Compute per query. ")
+    t = [[r["query"], r["engine"], f"{r['warm_median_s']:.1f}", f"{r['cold_s']:.1f} ({r['cold_hit_pct']:.0f}% hit)",
+          f"{r['warm_hit_pct_min']:.0f}%", f"{r['cpu_s_median']:,.0f}", "yes" if r["checksum_equal"] else "NO"] for r in P["rows"]]
+    R.table(["Query", "Engine", "Warm median s", "Cold s (cache hit)", "Warm hit (lowest)", "CPU s (median)", "Checksums equal"],
+            t, [rel(f) for f in P["files"]], "Production size, tuned, cache on", font=7.5, widths=[2.0, 5.0, 2.0, 2.8, 2.2, 1.8, 1.2])
+    g = lambda q, e: next((r for r in P["rows"] if r["query"] == q and r["engine_key"] == e), None)  # noqa: E731
+    rr = []
+    for q in ("D3", "D4"):
+        a, b = g(q, "trino"), g(q, "impala")
+        v = b["warm_median_s"] / a["warm_median_s"]
+        rr.append([q, f"{v:.2f}x", "Trino faster" if v > 1 else "Impala faster"])
+    R.table(["Query", "Trino vs Impala (warm)", "Reading"], rr, [rel(f) for f in P["files"]], "Ratios at production size",
+            widths=[2.0, 6.0, 9.0])
+    L, Lv = g("D3 lake copy", "trino"), g("D3", "trino")
+    R.p(f"D3 split at production size: Trino reading Oracle live {Lv['warm_median_s']:.1f} s warm, Trino on the lake copy "
+        f"{L['warm_median_s']:.1f} s; the live Oracle read adds about {Lv['warm_median_s'] - L['warm_median_s']:.1f} s. The Oracle "
+        f"host's CPU peaked at {Lv['oracle_cpu_max_pct']}% of its 2 vCPU.", bold_prefix="")
+    cats = [f"{r['query']} {r['engine_key'].title()}" for r in P["rows"]]
+    png = TMP / "prodsize.png"
+    grouped_bars(cats, {"cold": [r["cold_s"] for r in P["rows"]], "warm median": [r["warm_median_s"] for r in P["rows"]]},
+                 "Production size: cold and warm (Trino 160 vCPU per query, Impala 32 vCPU per query)", png)
+    R.image(png, 15.5, "Production size, tuned, cache on.", ", ".join(rel(f) for f in P["files"]))
+
+
+def export_prod(P, xlsx: Path):
+    from openpyxl import load_workbook
+    from openpyxl.styles import Font, PatternFill
+    wb = load_workbook(xlsx)
+    ws = wb.create_sheet("Production size")
+    cols = ["query", "engine", "warm_median_s", "cold_s", "cold_hit_pct", "warm_hit_pct_min", "cpu_s_median", "checksum_equal",
+            "oracle_cpu_max_pct", "file"]
+    ws.append(cols)
+    for r in P["rows"]:
+        ws.append([r.get(c) for c in cols])
+    ws.append([])
+    ws.append(["note", "Impala runs a query on one executor group of 2 executors (32 vCPU); Trino on all 10 workers (160 vCPU)"])
+    for c in ws[1]:
+        c.font = Font(bold=True)
+        c.fill = PatternFill("solid", fgColor="D9E2F3")
+    wb.save(xlsx)

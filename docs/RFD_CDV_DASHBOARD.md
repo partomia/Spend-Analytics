@@ -7,7 +7,7 @@ Spend's dashboard and connection are not touched.
 ## How it is built
 
 - **Connection** `rsingh-rfd-poc-trino` (CDV type "Cloudera Data Warehouse Trino", `trino:cdw-trino`): the
-  federal-trino-1 VW on port 443, TLS (`SOCK: ssl`), LDAP/basic auth (`AUTH: ldap`), as the workload
+  federal-trino VW (since 2026-12-14; federal-trino-1 before) on port 443, TLS (`SOCK: ssl`), LDAP/basic auth (`AUTH: ldap`), as the workload
   user. CDV supports Trino here (GA since CDV 8.1.0), so the dashboards show federated data products
   directly; no Tableau fallback was needed. The parameter keys were read from the CDV 8.1 frontend
   (the public docs do not list them); the first attempt with guessed keys failed the import's

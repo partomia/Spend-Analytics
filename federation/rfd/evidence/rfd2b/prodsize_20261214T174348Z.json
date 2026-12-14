@@ -1,0 +1,94 @@
+{
+ "at": "2026-12-14T17:43:48Z",
+ "definition": "production size: federal-trino (10 workers, 160 vCPU per query) vs federal-impala-1 (10 executors; a query runs on one 2-executor group, 32 vCPU); tuned SQL; Impala MT_DOP=16, tuple cache off; Trino default session properties; data cache on; 1 cold + 3 warm, no suspend/start",
+ "cells": [
+  "prodsize_trino_cell_20261214T173545Z.json",
+  "prodsize_impala_cell_20261214T174036Z.json"
+ ],
+ "sizes": {
+  "trino": {
+   "status": "Running",
+   "node_count": null,
+   "min_groups": 0,
+   "max_groups": 0,
+   "executors_ready": null,
+   "executors_total": null,
+   "workers_active": 10
+  },
+  "impala": {
+   "status": "Running",
+   "node_count": 10,
+   "min_groups": 5,
+   "max_groups": 10,
+   "executors_ready": 10,
+   "executors_total": 10
+  }
+ },
+ "rows": [
+  {
+   "query": "D3",
+   "engine": "Trino (federal-trino, 10 workers)",
+   "engine_key": "trino",
+   "cold_s": 5.56,
+   "cold_hit_pct": 100.0,
+   "warm_median_s": 4.25,
+   "warm_hit_pct_min": 85.4,
+   "cpu_s_median": 36.2,
+   "checksum_equal": true,
+   "oracle_cpu_max_pct": 27,
+   "file": "prodsize_trino_cell_20261214T173545Z.json"
+  },
+  {
+   "query": "D4",
+   "engine": "Trino (federal-trino, 10 workers)",
+   "engine_key": "trino",
+   "cold_s": 20.54,
+   "cold_hit_pct": 72.9,
+   "warm_median_s": 19.11,
+   "warm_hit_pct_min": 89.1,
+   "cpu_s_median": 2377.8,
+   "checksum_equal": true,
+   "oracle_cpu_max_pct": null,
+   "file": "prodsize_trino_cell_20261214T173545Z.json"
+  },
+  {
+   "query": "D3 lake copy",
+   "engine": "Trino (federal-trino, 10 workers)",
+   "engine_key": "trino",
+   "cold_s": 2.44,
+   "cold_hit_pct": 99.0,
+   "warm_median_s": 2.14,
+   "warm_hit_pct_min": 100.0,
+   "cpu_s_median": 33.7,
+   "checksum_equal": true,
+   "oracle_cpu_max_pct": null,
+   "file": "prodsize_trino_cell_20261214T173545Z.json"
+  },
+  {
+   "query": "D3",
+   "engine": "Impala (federal-impala-1, 10 executors)",
+   "engine_key": "impala",
+   "cold_s": 6.1,
+   "cold_hit_pct": 0.4,
+   "warm_median_s": 3.51,
+   "warm_hit_pct_min": 98.4,
+   "cpu_s_median": 16.8,
+   "checksum_equal": true,
+   "oracle_cpu_max_pct": null,
+   "file": "prodsize_impala_cell_20261214T174036Z.json"
+  },
+  {
+   "query": "D4",
+   "engine": "Impala (federal-impala-1, 10 executors)",
+   "engine_key": "impala",
+   "cold_s": 38.9,
+   "cold_hit_pct": 0.2,
+   "warm_median_s": 47.73,
+   "warm_hit_pct_min": 99.6,
+   "cpu_s_median": 902.5,
+   "checksum_equal": true,
+   "oracle_cpu_max_pct": null,
+   "file": "prodsize_impala_cell_20261214T174036Z.json"
+  }
+ ]
+}

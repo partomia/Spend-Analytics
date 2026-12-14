@@ -10,19 +10,25 @@ synthetic. Every number below was measured; the evidence file is named next to i
 
 Commands run from the repo root with `.venv`; credentials come from `.env` (never shown on screen).
 
+## Warehouses for the demo
+
+Trino runs on **federal-trino** (10 workers, created 2026-12-14; `federal-trino-1` is out of service after the
+caching-session incident, see `TUNING.md`). Impala: federal-impala-1 (10 executors). Hive: federal-hive-1.
+Saved queries: Hue folder **RFD PoC** in each warehouse's Hue (import files and steps: `docs/hue/IMPORT_STEPS.md`).
+
 ## Pre-demo checklist (T-60 min)
 
 | # | Check | Command / place | Expected |
 |---|---|---|---|
 | 1 | Warehouse states and sizes | `.venv/bin/python federation/rfd/run_rfd2b.py sizes` | Trino Running, 2 workers active (the benchmark size); Impala Running, 10 executors; Hive Running, 1-10 groups |
-| 2 | Trino not auto-suspended mid-demo | CDW UI, federal-trino-1: auto-suspend 3,000 s | Start the warm-up within 50 min of the demo |
+| 2 | Trino not auto-suspended mid-demo | CDW UI, federal-trino: auto-suspend 3,000 s | Start the warm-up within 50 min of the demo |
 | 3 | Durable query log, start | `.venv/bin/python federation/rfd/capture_query_log.py` | "captured N queries"; the table grows |
 | 4 | Logins | `.venv/bin/python federation/rfd/d3_by_user.py` | manager: 316 rows; analyst on Trino: 51 rows, 21,810 US customers, spend 5,016,719,993 (no 401 / permission errors) |
-| 5 | Warm-up: D3 and D4 once each on Trino | `run_rfd2b.py bench --engines trino --rounds 1 --no-cycle` | D3 about 8 s, D4 about 80 s |
+| 5 | Warm-up: run the saved queries D3 - AFTER and D4 - AFTER once on federal-trino and once on Impala (fills the data caches) | Hue, folder RFD PoC | Trino D3 cold 5.6 s, warm 4.2 s, D4 cold 20.5 s, warm 19.1 s; Impala D3 cold 6.1 s, warm 3.5 s, D4 cold 38.9 s, warm 47.7 s |
 | 6 | Warm-up: CDV dashboards (fills the CDV result cache) | `.venv/bin/python dataviz/build_rfd_dashboards.py --verify` | 22 "ok" lines; Executive 1.0-1.2 s |
 | 7 | API endpoint up | `.venv/bin/python federation/rfd/api/deploy_api.py --status` then `d7_call.py '{"zone": "South", "min_spend": 500}'` | a deployment in 'deployed', then HTTP 200 and 316 rows. As of 2026-12-14 it does not deploy: use the local fallback in UC4 |
-| 8 | Oracle and MySQL up (EC2) | Hue on federal-trino-1: `SELECT count(*) FROM oracle.fed_demo.customer_profile`; `SELECT count(*) FROM mysql.fed_demo.merchant_master` | 2,000,000; 50,000 |
-| 9 | Browser tabs open | CDV workspace "RFD PoC"; Hue on federal-trino-1; CAI model fed-spend-api page | logged in as rsingh; a private window as federal02 |
+| 8 | Oracle and MySQL up (EC2) | Hue on federal-trino: `SELECT count(*) FROM oracle.fed_demo.customer_profile`; `SELECT count(*) FROM mysql.fed_demo.merchant_master` | 2,000,000; 50,000 |
+| 9 | Browser tabs open | CDV workspace "RFD PoC"; Hue on federal-trino; the D7 local fallback in a terminal (D7 parked) | logged in as rsingh; a private window as federal02 |
 
 At the end: `capture_query_log.py` again, then `d6_per_user.py` (per-user consumption of the session).
 
@@ -30,7 +36,7 @@ At the end: `capture_query_log.py` again, then `d6_per_user.py` (per-user consum
 
 | Show | How | Expected | Fallback |
 |---|---|---|---|
-| Three sources in one Trino session | Hue (federal-trino-1): `SHOW CATALOGS`; `SELECT count(*) FROM iceberg.rsingh_spend_anl_fed.txn_fact`; `SELECT count(*) FROM oracle.fed_demo.customer_profile`; `SELECT count(*) FROM mysql.fed_demo.merchant_master` | 2,000,000,002; 2,000,000; 50,000 | `evidence/rfd2b/rfd2b_validate_trino_*.json` (same counts) |
+| Three sources in one Trino session | Hue (federal-trino): `SHOW CATALOGS`; `SELECT count(*) FROM iceberg.rsingh_spend_anl_fed.txn_fact`; `SELECT count(*) FROM oracle.fed_demo.customer_profile`; `SELECT count(*) FROM mysql.fed_demo.merchant_master` | 2,000,000,002; 2,000,000; 50,000 | `evidence/rfd2b/rfd2b_validate_trino_*.json` (same counts) |
 | The same lake table from Hive and Impala | Hue (Impala VW): `SELECT count(*) FROM rsingh_spend_anl_fed.txn_fact` | 2,000,000,002 | `evidence/rfd2b/rfd2b_validate_impala_*.json`, `..._hive_*.json` |
 
 ## UC2: D3, the federated query (lake + Oracle)
@@ -92,6 +98,29 @@ correct US-only counts; they answer different questions. Reproduced as the manag
 | For scale | customer master | - | - | 25,579 US customers in all (every one active in the 90 days) |
 
 Say it before showing both: the dashboard counts one day, D3 counts 90 days of one zone's purchases.
+
+## Hue saved queries (folder RFD PoC) and where each step uses them
+
+Import first: `docs/hue/IMPORT_STEPS.md`. BEFORE versions are saved too (D3 / D4 - BEFORE) for side-by-side runs.
+Times: Trino on federal-trino and Impala on federal-impala-1 at production size (`evidence/rfd2b/prodsize_*`), the
+other queries timed on 2026-12-14 (`evidence/rfd2b/hue_saved_queries_test_*.json`). Hive D3 / D4: 32 vCPU AFTER cell
+(`TUNING.md`).
+
+| Step | Engine | Saved query | Measured | CDV dashboard |
+|---|---|---|---|---|
+| UC1 | Trino | Validation counts | 0.9 s, 4 rows | - |
+| UC2 | Trino | D3 federated - AFTER | cold 5.6 s, warm 4.2 s | RFD PoC - Customer tiering |
+| UC2 | Trino | D3 - Trino lake copy | cold 2.4 s, warm 2.1 s | - |
+| UC2 | Trino | UC2 four-source federation | 4.6 s, 84 rows | - |
+| UC3 | Trino | D4 heavy - AFTER | cold 20.5 s, warm 19.1 s | RFD PoC - Executive |
+| UC3 | Trino | D4 on the materialized view (pre-aggregation, labelled) | 1.6 s, 8640 rows | - |
+| UC3 | Impala | D3 direct - AFTER | cold 6.1 s, warm 3.5 s | - |
+| UC3 | Impala | D4 direct - AFTER | cold 38.9 s, warm 47.7 s | - |
+| UC3 D6 | Trino | D6 consumption per user (durable query log) | 0.8 s, 3 rows | - |
+| UC6 | Trino | Governance - Oracle customer_profile (run as analyst and manager) | 0.5 s, 6 rows | RFD PoC - Governance / Governance (analyst) |
+| UC6 | Trino | Governance - lake customer_dim (run as analyst and manager) | 0.5 s, 6 rows | same |
+| UC6 | Impala | Governance - lake customer_dim (run as analyst and manager) | 2.2 s, 6 rows | - |
+| UC7 stories | Trino | Data story 1-3 | 0.9 s, 5 rows; 1.1 s, 30 rows; 1.5 s, 36 rows | RFD PoC - Operations / Executive |
 
 ## If something fails
 

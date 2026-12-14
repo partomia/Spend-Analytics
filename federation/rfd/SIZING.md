@@ -46,6 +46,24 @@ of creating a new one; Hive, Trino, Oracle and MySQL as the analysis fits.
 The tuning measurements need 2 executors per engine (32 worker vCPU). Impala and Hive are resized just
 before their own measurement block and reverted immediately after (rows below).
 
+## Production-size parity: federal-trino vs federal-impala-1 (read 2026-12-14 17:32 UTC, nothing resized)
+
+federal-trino (trino-1797268153-ztlh) was created by Ravi on 2026-12-14 after federal-trino-1 failed; it replaces
+federal-trino-1 for testing and the demo. No warehouse, connector or catalog configuration is changed by this
+session on federal-trino (session properties only).
+
+| Item | federal-trino | federal-impala-1 |
+|---|---|---|
+| Executing nodes | 10 workers (`system.runtime.nodes`, active) | 10 executors (`nodeCount` 10) |
+| Node type | r5d.4xlarge: 16 vCPU, 128 GiB, 2 x 300 GB NVMe | r5d.4xlarge: same |
+| Executing vCPU / RAM | 160 vCPU / 1,280 GiB | 160 vCPU / 1,280 GiB (the VW reports 175 cores and 1,422,592 MB in all, including coordinators and services) |
+| Coordinators; execute work? | 1; no (`node-scheduler.include-coordinator=false`) | 2, active-passive; no |
+| Memory per node | memory pool 70.0 GiB, heap 100.0 GiB (coordinator `/v1/status`; workers are the same node type) | process limit not exposed |
+| Data cache | on: iceberg `fs.cache.enabled=true`, 30% of the cache disk (`/data/trino/caches/iceberg`), TTL 7 d | on: `data_cache` (size templated, not exposed), LRU |
+| Autoscaling / auto-suspend | none (0-0); auto-suspend after 3,000 s | groups 5-10 (10 executors now); auto-suspend disabled |
+| Connectors | iceberg eaf9757a (cache on), hive 97cab941, oracle 754864ef, mysql 4b262014 (Friday edit, applied by CDW) | - |
+| **Per query** | all 10 workers (160 vCPU) | **one executor group of 2 executors (32 vCPU)**: the 10 executors are 5 groups (`default-group-000`..`004`); a query is admitted to one group (profiles of 2026-12-14 17:36-17:40: 2 hosts, `impala-executor-000-0/1`). The other groups add concurrency, not per-query compute |
+
 ## Revert plan after the PoC
 
 Impala (rows 3-4) is shared with other projects' dashboards, so it is restored right after the

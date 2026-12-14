@@ -1,0 +1,390 @@
+[
+ {
+  "model": "desktop.document2",
+  "pk": 1,
+  "fields": {
+   "owner": [
+    "rsingh"
+   ],
+   "name": "RFD PoC",
+   "description": "RFD PoC demo queries (federation/rfd)",
+   "uuid": "046f9df3-c01e-5603-b3a7-775514accfd7",
+   "type": "directory",
+   "connector": null,
+   "data": "{}",
+   "extra": "",
+   "search": "",
+   "is_history": false,
+   "is_managed": false,
+   "is_trashed": false,
+   "version": 1,
+   "parent_directory": null,
+   "dependencies": [],
+   "tags": []
+  }
+ },
+ {
+  "model": "desktop.document2",
+  "pk": 2,
+  "fields": {
+   "owner": [
+    "rsingh"
+   ],
+   "name": "D3 federated - BEFORE",
+   "description": "RFD UC2 / D3 (default SQL). Expected 316 rows; customers 1,591,359; spend 139,966,112,066. BEFORE at 32 vCPU: cold 24.5 s, warm median 6.8 s (tuning_trino_cell_20261214T105351Z.json)",
+   "uuid": "44368c7e-068e-5ed9-b1d0-e74dc9e54687",
+   "type": "query-trino",
+   "connector": null,
+   "data": "{\"name\": \"D3 federated - BEFORE\", \"description\": \"RFD UC2 / D3 (default SQL). Expected 316 rows; customers 1,591,359; spend 139,966,112,066. BEFORE at 32 vCPU: cold 24.5 s, warm median 6.8 s (tuning_trino_cell_20261214T105351Z.json)\", \"type\": \"query-trino\", \"uuid\": \"44368c7e-068e-5ed9-b1d0-e74dc9e54687\", \"isSaved\": true, \"snippets\": [{\"id\": \"3b395900-e219-5e23-93a0-4184a1fe0559\", \"type\": \"trino\", \"status\": \"ready\", \"statementType\": \"text\", \"statement\": \"WITH bounds AS (                                     -- the rolling window ends at the newest transaction\\n    SELECT max(txn_date) AS max_d\\n    FROM iceberg.rsingh_spend_anl_fed.txn_fact\\n),\\ncust_90d AS (                                        -- per customer: 90 days, South zone, 5 categories\\n    SELECT t.customer_id,\\n           sum(t.amount_inr)          AS spend_90d,\\n           count(*)                   AS txn_90d,\\n           count(DISTINCT t.category) AS categories_used\\n    FROM iceberg.rsingh_spend_anl_fed.txn_fact t\\n    CROSS JOIN bounds b\\n    WHERE t.txn_date > b.max_d - INTERVAL '90' DAY\\n      AND t.txn_date <= b.max_d\\n      AND t.status = 'SUCCESS'\\n      AND t.zone = 'South'                                                        -- region filter\\n      AND t.category IN ('GROCERY', 'DINING', 'TRAVEL', 'ELECTRONICS', 'APPAREL') -- category filter\\n    GROUP BY t.customer_id\\n),\\ntiered AS (\\n    SELECT customer_id, spend_90d, txn_90d, categories_used,\\n           CASE WHEN spend_90d >= 600000 THEN 'PLATINUM'\\n                WHEN spend_90d >= 210000 THEN 'GOLD'\\n                ELSE 'SILVER' END AS tier\\n    FROM cust_90d\\n)\\nSELECT t.tier,\\n       p.segment,\\n       p.home_state,\\n       CASE WHEN p.country_of_residence = 'IN' THEN 'RESIDENT' ELSE 'NRI' END AS residence,\\n       count(*)                          AS customers,\\n       sum(t.txn_90d)                    AS txns,\\n       round(sum(t.spend_90d), 2)        AS spend_90d,\\n       round(avg(t.spend_90d), 2)        AS avg_spend_per_customer,\\n       round(avg(t.categories_used), 2)  AS avg_categories_used\\nFROM tiered t\\nJOIN oracle.fed_demo.customer_profile p ON p.customer_id = t.customer_id\\nGROUP BY t.tier, p.segment, p.home_state,\\n         CASE WHEN p.country_of_residence = 'IN' THEN 'RESIDENT' ELSE 'NRI' END\\nORDER BY t.tier, p.segment, p.home_state, residence\", \"statement_raw\": \"WITH bounds AS (                                     -- the rolling window ends at the newest transaction\\n    SELECT max(txn_date) AS max_d\\n    FROM iceberg.rsingh_spend_anl_fed.txn_fact\\n),\\ncust_90d AS (                                        -- per customer: 90 days, South zone, 5 categories\\n    SELECT t.customer_id,\\n           sum(t.amount_inr)          AS spend_90d,\\n           count(*)                   AS txn_90d,\\n           count(DISTINCT t.category) AS categories_used\\n    FROM iceberg.rsingh_spend_anl_fed.txn_fact t\\n    CROSS JOIN bounds b\\n    WHERE t.txn_date > b.max_d - INTERVAL '90' DAY\\n      AND t.txn_date <= b.max_d\\n      AND t.status = 'SUCCESS'\\n      AND t.zone = 'South'                                                        -- region filter\\n      AND t.category IN ('GROCERY', 'DINING', 'TRAVEL', 'ELECTRONICS', 'APPAREL') -- category filter\\n    GROUP BY t.customer_id\\n),\\ntiered AS (\\n    SELECT customer_id, spend_90d, txn_90d, categories_used,\\n           CASE WHEN spend_90d >= 600000 THEN 'PLATINUM'\\n                WHEN spend_90d >= 210000 THEN 'GOLD'\\n                ELSE 'SILVER' END AS tier\\n    FROM cust_90d\\n)\\nSELECT t.tier,\\n       p.segment,\\n       p.home_state,\\n       CASE WHEN p.country_of_residence = 'IN' THEN 'RESIDENT' ELSE 'NRI' END AS residence,\\n       count(*)                          AS customers,\\n       sum(t.txn_90d)                    AS txns,\\n       round(sum(t.spend_90d), 2)        AS spend_90d,\\n       round(avg(t.spend_90d), 2)        AS avg_spend_per_customer,\\n       round(avg(t.categories_used), 2)  AS avg_categories_used\\nFROM tiered t\\nJOIN oracle.fed_demo.customer_profile p ON p.customer_id = t.customer_id\\nGROUP BY t.tier, p.segment, p.home_state,\\n         CASE WHEN p.country_of_residence = 'IN' THEN 'RESIDENT' ELSE 'NRI' END\\nORDER BY t.tier, p.segment, p.home_state, residence\", \"database\": \"rsingh_spend_anl_fed\", \"properties\": {\"settings\": []}, \"variables\": [], \"result\": {}, \"showLogs\": true}], \"sessions\": [{\"type\": \"trino\", \"properties\": [], \"id\": null}], \"id\": 2}",
+   "extra": "",
+   "search": "WITH bounds AS (                                     -- the rolling window ends at the newest transaction\n    SELECT max(txn_date) AS max_d\n    FROM iceberg.rsingh_spend_anl_fed.txn_fact\n),\ncust_90d AS (                                        -- per customer: 90 days, South zone, 5 categories\n    SELECT t.customer_id,\n           sum(t.amount_inr)          AS spend_90d,\n           count(*)                   AS txn_90d,\n           count(DISTINCT t.category) AS categories_used\n    FROM iceberg.rsin",
+   "is_history": false,
+   "is_managed": false,
+   "is_trashed": false,
+   "version": 1,
+   "parent_directory": [
+    "046f9df3-c01e-5603-b3a7-775514accfd7"
+   ],
+   "dependencies": [],
+   "tags": []
+  }
+ },
+ {
+  "model": "desktop.document2",
+  "pk": 3,
+  "fields": {
+   "owner": [
+    "rsingh"
+   ],
+   "name": "D3 federated - AFTER",
+   "description": "RFD UC2 / D3, tuned SQL (anchored window). Expected 316 rows; customers 1,591,359; spend 139,966,112,066. Production size (federal-trino, 10 workers): cold 5.6 s, warm median 4.2 s (prodsize_trino_cell_20261214T173545Z.json)",
+   "uuid": "c996bf9a-639f-57db-87ff-ada2a3e38677",
+   "type": "query-trino",
+   "connector": null,
+   "data": "{\"name\": \"D3 federated - AFTER\", \"description\": \"RFD UC2 / D3, tuned SQL (anchored window). Expected 316 rows; customers 1,591,359; spend 139,966,112,066. Production size (federal-trino, 10 workers): cold 5.6 s, warm median 4.2 s (prodsize_trino_cell_20261214T173545Z.json)\", \"type\": \"query-trino\", \"uuid\": \"c996bf9a-639f-57db-87ff-ada2a3e38677\", \"isSaved\": true, \"snippets\": [{\"id\": \"7e406422-3ab6-5ec9-b9ac-41daeee6dfb7\", \"type\": \"trino\", \"status\": \"ready\", \"statementType\": \"text\", \"statement\": \"WITH cust_90d AS (                                        -- per customer: 90 days, South zone, 5 categories\\n    SELECT t.customer_id,\\n           sum(t.amount_inr)          AS spend_90d,\\n           count(*)                   AS txn_90d,\\n           count(DISTINCT t.category) AS categories_used\\n    FROM iceberg.rsingh_spend_anl_fed.txn_fact t\\n    WHERE t.txn_date > DATE '2026-10-02'                     -- 90 days ending 2026-12-31\\n      AND t.txn_date <= DATE '2026-12-31'\\n      AND t.status = 'SUCCESS'\\n      AND t.zone = 'South'                                                        -- region filter\\n      AND t.category IN ('GROCERY', 'DINING', 'TRAVEL', 'ELECTRONICS', 'APPAREL') -- category filter\\n    GROUP BY t.customer_id\\n),\\ntiered AS (\\n    SELECT customer_id, spend_90d, txn_90d, categories_used,\\n           CASE WHEN spend_90d >= 600000 THEN 'PLATINUM'\\n                WHEN spend_90d >= 210000 THEN 'GOLD'\\n                ELSE 'SILVER' END AS tier\\n    FROM cust_90d\\n)\\nSELECT t.tier,\\n       p.segment,\\n       p.home_state,\\n       CASE WHEN p.country_of_residence = 'IN' THEN 'RESIDENT' ELSE 'NRI' END AS residence,\\n       count(*)                          AS customers,\\n       sum(t.txn_90d)                    AS txns,\\n       round(sum(t.spend_90d), 2)        AS spend_90d,\\n       round(avg(t.spend_90d), 2)        AS avg_spend_per_customer,\\n       round(avg(t.categories_used), 2)  AS avg_categories_used\\nFROM tiered t\\nJOIN oracle.fed_demo.customer_profile p ON p.customer_id = t.customer_id\\nGROUP BY t.tier, p.segment, p.home_state,\\n         CASE WHEN p.country_of_residence = 'IN' THEN 'RESIDENT' ELSE 'NRI' END\\nORDER BY t.tier, p.segment, p.home_state, residence\", \"statement_raw\": \"WITH cust_90d AS (                                        -- per customer: 90 days, South zone, 5 categories\\n    SELECT t.customer_id,\\n           sum(t.amount_inr)          AS spend_90d,\\n           count(*)                   AS txn_90d,\\n           count(DISTINCT t.category) AS categories_used\\n    FROM iceberg.rsingh_spend_anl_fed.txn_fact t\\n    WHERE t.txn_date > DATE '2026-10-02'                     -- 90 days ending 2026-12-31\\n      AND t.txn_date <= DATE '2026-12-31'\\n      AND t.status = 'SUCCESS'\\n      AND t.zone = 'South'                                                        -- region filter\\n      AND t.category IN ('GROCERY', 'DINING', 'TRAVEL', 'ELECTRONICS', 'APPAREL') -- category filter\\n    GROUP BY t.customer_id\\n),\\ntiered AS (\\n    SELECT customer_id, spend_90d, txn_90d, categories_used,\\n           CASE WHEN spend_90d >= 600000 THEN 'PLATINUM'\\n                WHEN spend_90d >= 210000 THEN 'GOLD'\\n                ELSE 'SILVER' END AS tier\\n    FROM cust_90d\\n)\\nSELECT t.tier,\\n       p.segment,\\n       p.home_state,\\n       CASE WHEN p.country_of_residence = 'IN' THEN 'RESIDENT' ELSE 'NRI' END AS residence,\\n       count(*)                          AS customers,\\n       sum(t.txn_90d)                    AS txns,\\n       round(sum(t.spend_90d), 2)        AS spend_90d,\\n       round(avg(t.spend_90d), 2)        AS avg_spend_per_customer,\\n       round(avg(t.categories_used), 2)  AS avg_categories_used\\nFROM tiered t\\nJOIN oracle.fed_demo.customer_profile p ON p.customer_id = t.customer_id\\nGROUP BY t.tier, p.segment, p.home_state,\\n         CASE WHEN p.country_of_residence = 'IN' THEN 'RESIDENT' ELSE 'NRI' END\\nORDER BY t.tier, p.segment, p.home_state, residence\", \"database\": \"rsingh_spend_anl_fed\", \"properties\": {\"settings\": []}, \"variables\": [], \"result\": {}, \"showLogs\": true}], \"sessions\": [{\"type\": \"trino\", \"properties\": [], \"id\": null}], \"id\": 3}",
+   "extra": "",
+   "search": "WITH cust_90d AS (                                        -- per customer: 90 days, South zone, 5 categories\n    SELECT t.customer_id,\n           sum(t.amount_inr)          AS spend_90d,\n           count(*)                   AS txn_90d,\n           count(DISTINCT t.category) AS categories_used\n    FROM iceberg.rsingh_spend_anl_fed.txn_fact t\n    WHERE t.txn_date > DATE '2026-10-02'                     -- 90 days ending 2026-12-31\n      AND t.txn_date <= DATE '2026-12-31'\n      AND t.status = 'SUC",
+   "is_history": false,
+   "is_managed": false,
+   "is_trashed": false,
+   "version": 1,
+   "parent_directory": [
+    "046f9df3-c01e-5603-b3a7-775514accfd7"
+   ],
+   "dependencies": [],
+   "tags": []
+  }
+ },
+ {
+  "model": "desktop.document2",
+  "pk": 4,
+  "fields": {
+   "owner": [
+    "rsingh"
+   ],
+   "name": "D3 - Trino lake copy",
+   "description": "D3 reading the Iceberg copy of the customer master instead of Oracle (engine speed without the Oracle hop). Expected 316 rows; customers 1,591,359; spend 139,966,112,066. Production size: cold 2.4 s, warm median 2.1 s (prodsize_trino_cell_20261214T173545Z.json)",
+   "uuid": "af5bddc5-72ca-594e-a7e5-b12b689ac5de",
+   "type": "query-trino",
+   "connector": null,
+   "data": "{\"name\": \"D3 - Trino lake copy\", \"description\": \"D3 reading the Iceberg copy of the customer master instead of Oracle (engine speed without the Oracle hop). Expected 316 rows; customers 1,591,359; spend 139,966,112,066. Production size: cold 2.4 s, warm median 2.1 s (prodsize_trino_cell_20261214T173545Z.json)\", \"type\": \"query-trino\", \"uuid\": \"af5bddc5-72ca-594e-a7e5-b12b689ac5de\", \"isSaved\": true, \"snippets\": [{\"id\": \"9c5f5c3d-8479-52c6-af9c-ed84351e6fe4\", \"type\": \"trino\", \"status\": \"ready\", \"statementType\": \"text\", \"statement\": \"WITH cust_90d AS (                                        -- per customer: 90 days, South zone, 5 categories\\n    SELECT t.customer_id,\\n           sum(t.amount_inr)          AS spend_90d,\\n           count(*)                   AS txn_90d,\\n           count(DISTINCT t.category) AS categories_used\\n    FROM iceberg.rsingh_spend_anl_fed.txn_fact t\\n    WHERE t.txn_date > DATE '2026-10-02'                     -- 90 days ending 2026-12-31\\n      AND t.txn_date <= DATE '2026-12-31'\\n      AND t.status = 'SUCCESS'\\n      AND t.zone = 'South'                                                        -- region filter\\n      AND t.category IN ('GROCERY', 'DINING', 'TRAVEL', 'ELECTRONICS', 'APPAREL') -- category filter\\n    GROUP BY t.customer_id\\n),\\ntiered AS (\\n    SELECT customer_id, spend_90d, txn_90d, categories_used,\\n           CASE WHEN spend_90d >= 600000 THEN 'PLATINUM'\\n                WHEN spend_90d >= 210000 THEN 'GOLD'\\n                ELSE 'SILVER' END AS tier\\n    FROM cust_90d\\n)\\nSELECT t.tier,\\n       p.segment,\\n       p.home_state,\\n       CASE WHEN p.country_of_residence = 'IN' THEN 'RESIDENT' ELSE 'NRI' END AS residence,\\n       count(*)                          AS customers,\\n       sum(t.txn_90d)                    AS txns,\\n       round(sum(t.spend_90d), 2)        AS spend_90d,\\n       round(avg(t.spend_90d), 2)        AS avg_spend_per_customer,\\n       round(avg(t.categories_used), 2)  AS avg_categories_used\\nFROM tiered t\\nJOIN iceberg.rsingh_spend_anl_fed.customer_dim p ON p.customer_id = t.customer_id\\nGROUP BY t.tier, p.segment, p.home_state,\\n         CASE WHEN p.country_of_residence = 'IN' THEN 'RESIDENT' ELSE 'NRI' END\\nORDER BY t.tier, p.segment, p.home_state, residence\", \"statement_raw\": \"WITH cust_90d AS (                                        -- per customer: 90 days, South zone, 5 categories\\n    SELECT t.customer_id,\\n           sum(t.amount_inr)          AS spend_90d,\\n           count(*)                   AS txn_90d,\\n           count(DISTINCT t.category) AS categories_used\\n    FROM iceberg.rsingh_spend_anl_fed.txn_fact t\\n    WHERE t.txn_date > DATE '2026-10-02'                     -- 90 days ending 2026-12-31\\n      AND t.txn_date <= DATE '2026-12-31'\\n      AND t.status = 'SUCCESS'\\n      AND t.zone = 'South'                                                        -- region filter\\n      AND t.category IN ('GROCERY', 'DINING', 'TRAVEL', 'ELECTRONICS', 'APPAREL') -- category filter\\n    GROUP BY t.customer_id\\n),\\ntiered AS (\\n    SELECT customer_id, spend_90d, txn_90d, categories_used,\\n           CASE WHEN spend_90d >= 600000 THEN 'PLATINUM'\\n                WHEN spend_90d >= 210000 THEN 'GOLD'\\n                ELSE 'SILVER' END AS tier\\n    FROM cust_90d\\n)\\nSELECT t.tier,\\n       p.segment,\\n       p.home_state,\\n       CASE WHEN p.country_of_residence = 'IN' THEN 'RESIDENT' ELSE 'NRI' END AS residence,\\n       count(*)                          AS customers,\\n       sum(t.txn_90d)                    AS txns,\\n       round(sum(t.spend_90d), 2)        AS spend_90d,\\n       round(avg(t.spend_90d), 2)        AS avg_spend_per_customer,\\n       round(avg(t.categories_used), 2)  AS avg_categories_used\\nFROM tiered t\\nJOIN iceberg.rsingh_spend_anl_fed.customer_dim p ON p.customer_id = t.customer_id\\nGROUP BY t.tier, p.segment, p.home_state,\\n         CASE WHEN p.country_of_residence = 'IN' THEN 'RESIDENT' ELSE 'NRI' END\\nORDER BY t.tier, p.segment, p.home_state, residence\", \"database\": \"rsingh_spend_anl_fed\", \"properties\": {\"settings\": []}, \"variables\": [], \"result\": {}, \"showLogs\": true}], \"sessions\": [{\"type\": \"trino\", \"properties\": [], \"id\": null}], \"id\": 4}",
+   "extra": "",
+   "search": "WITH cust_90d AS (                                        -- per customer: 90 days, South zone, 5 categories\n    SELECT t.customer_id,\n           sum(t.amount_inr)          AS spend_90d,\n           count(*)                   AS txn_90d,\n           count(DISTINCT t.category) AS categories_used\n    FROM iceberg.rsingh_spend_anl_fed.txn_fact t\n    WHERE t.txn_date > DATE '2026-10-02'                     -- 90 days ending 2026-12-31\n      AND t.txn_date <= DATE '2026-12-31'\n      AND t.status = 'SUC",
+   "is_history": false,
+   "is_managed": false,
+   "is_trashed": false,
+   "version": 1,
+   "parent_directory": [
+    "046f9df3-c01e-5603-b3a7-775514accfd7"
+   ],
+   "dependencies": [],
+   "tags": []
+  }
+ },
+ {
+  "model": "desktop.document2",
+  "pk": 5,
+  "fields": {
+   "owner": [
+    "rsingh"
+   ],
+   "name": "D4 heavy - BEFORE",
+   "description": "RFD UC3 / D4 (default). Expected 8,640 rows; transactions 1,370,293,929; total 4,592,296,344,207. BEFORE at 32 vCPU: cold 86.6 s, warm median 82.3 s (tuning_trino_cell_20261214T105351Z.json)",
+   "uuid": "429e5edf-0db5-58ad-9e22-ce56b543b9d1",
+   "type": "query-trino",
+   "connector": null,
+   "data": "{\"name\": \"D4 heavy - BEFORE\", \"description\": \"RFD UC3 / D4 (default). Expected 8,640 rows; transactions 1,370,293,929; total 4,592,296,344,207. BEFORE at 32 vCPU: cold 86.6 s, warm median 82.3 s (tuning_trino_cell_20261214T105351Z.json)\", \"type\": \"query-trino\", \"uuid\": \"429e5edf-0db5-58ad-9e22-ce56b543b9d1\", \"isSaved\": true, \"snippets\": [{\"id\": \"068126be-2cae-5bfe-b739-8c6eca0c5b5a\", \"type\": \"trino\", \"status\": \"ready\", \"statementType\": \"text\", \"statement\": \"WITH monthly AS (\\n    SELECT g.zone                                       AS zone,\\n           cd.category_group                            AS category_group,\\n           c.segment                                    AS segment,\\n           CASE WHEN t.merchant_id IS NULL THEN 'NO_MERCHANT'\\n                WHEN m.is_online THEN 'ONLINE' ELSE 'OFFLINE' END AS merchant_type,\\n           year(t.txn_date) * 100 + month(t.txn_date)    AS txn_ym,\\n           SUM(t.amount_inr)                            AS total_amt,\\n           AVG(t.amount_inr)                            AS avg_amt,\\n           COUNT(*)                                     AS txn_cnt,\\n           SUM(t.cashback_inr)                          AS cashback_amt,\\n           AVG(t.risk_score)                            AS avg_risk\\n    FROM rsingh_spend_anl_fed.txn_fact t\\n    JOIN rsingh_spend_anl_fed.customer_dim c   ON c.customer_id = t.customer_id\\n    JOIN rsingh_spend_anl_fed.geo_dim g        ON g.state = t.state AND g.city = t.city\\n    JOIN rsingh_spend_anl_fed.category_dim cd  ON cd.category = t.category\\n    LEFT JOIN rsingh_spend_anl_fed.merchant_dim m ON m.merchant_id = t.merchant_id\\n    WHERE t.status = 'SUCCESS'\\n      AND t.txn_date >= DATE '2025-01-01' AND t.txn_date < DATE '2027-01-01'\\n    GROUP BY g.zone, cd.category_group, c.segment,\\n             CASE WHEN t.merchant_id IS NULL THEN 'NO_MERCHANT'\\n                  WHEN m.is_online THEN 'ONLINE' ELSE 'OFFLINE' END,\\n             year(t.txn_date) * 100 + month(t.txn_date)\\n)\\nSELECT zone, category_group, segment, merchant_type, txn_ym, total_amt, avg_amt, txn_cnt, cashback_amt, avg_risk,\\n       RANK() OVER (PARTITION BY zone, txn_ym ORDER BY total_amt DESC)                       AS rank_in_zone_month,\\n       AVG(total_amt) OVER (PARTITION BY zone, category_group, segment, merchant_type\\n                            ORDER BY txn_ym ROWS BETWEEN 2 PRECEDING AND CURRENT ROW)       AS moving_avg_3m,\\n       SUM(total_amt) OVER (PARTITION BY zone, txn_ym)                                       AS zone_month_total\\nFROM monthly\\nORDER BY zone, txn_ym, rank_in_zone_month, category_group, segment, merchant_type\", \"statement_raw\": \"WITH monthly AS (\\n    SELECT g.zone                                       AS zone,\\n           cd.category_group                            AS category_group,\\n           c.segment                                    AS segment,\\n           CASE WHEN t.merchant_id IS NULL THEN 'NO_MERCHANT'\\n                WHEN m.is_online THEN 'ONLINE' ELSE 'OFFLINE' END AS merchant_type,\\n           year(t.txn_date) * 100 + month(t.txn_date)    AS txn_ym,\\n           SUM(t.amount_inr)                            AS total_amt,\\n           AVG(t.amount_inr)                            AS avg_amt,\\n           COUNT(*)                                     AS txn_cnt,\\n           SUM(t.cashback_inr)                          AS cashback_amt,\\n           AVG(t.risk_score)                            AS avg_risk\\n    FROM rsingh_spend_anl_fed.txn_fact t\\n    JOIN rsingh_spend_anl_fed.customer_dim c   ON c.customer_id = t.customer_id\\n    JOIN rsingh_spend_anl_fed.geo_dim g        ON g.state = t.state AND g.city = t.city\\n    JOIN rsingh_spend_anl_fed.category_dim cd  ON cd.category = t.category\\n    LEFT JOIN rsingh_spend_anl_fed.merchant_dim m ON m.merchant_id = t.merchant_id\\n    WHERE t.status = 'SUCCESS'\\n      AND t.txn_date >= DATE '2025-01-01' AND t.txn_date < DATE '2027-01-01'\\n    GROUP BY g.zone, cd.category_group, c.segment,\\n             CASE WHEN t.merchant_id IS NULL THEN 'NO_MERCHANT'\\n                  WHEN m.is_online THEN 'ONLINE' ELSE 'OFFLINE' END,\\n             year(t.txn_date) * 100 + month(t.txn_date)\\n)\\nSELECT zone, category_group, segment, merchant_type, txn_ym, total_amt, avg_amt, txn_cnt, cashback_amt, avg_risk,\\n       RANK() OVER (PARTITION BY zone, txn_ym ORDER BY total_amt DESC)                       AS rank_in_zone_month,\\n       AVG(total_amt) OVER (PARTITION BY zone, category_group, segment, merchant_type\\n                            ORDER BY txn_ym ROWS BETWEEN 2 PRECEDING AND CURRENT ROW)       AS moving_avg_3m,\\n       SUM(total_amt) OVER (PARTITION BY zone, txn_ym)                                       AS zone_month_total\\nFROM monthly\\nORDER BY zone, txn_ym, rank_in_zone_month, category_group, segment, merchant_type\", \"database\": \"rsingh_spend_anl_fed\", \"properties\": {\"settings\": []}, \"variables\": [], \"result\": {}, \"showLogs\": true}], \"sessions\": [{\"type\": \"trino\", \"properties\": [], \"id\": null}], \"id\": 5}",
+   "extra": "",
+   "search": "WITH monthly AS (\n    SELECT g.zone                                       AS zone,\n           cd.category_group                            AS category_group,\n           c.segment                                    AS segment,\n           CASE WHEN t.merchant_id IS NULL THEN 'NO_MERCHANT'\n                WHEN m.is_online THEN 'ONLINE' ELSE 'OFFLINE' END AS merchant_type,\n           year(t.txn_date) * 100 + month(t.txn_date)    AS txn_ym,\n           SUM(t.amount_inr)                            AS t",
+   "is_history": false,
+   "is_managed": false,
+   "is_trashed": false,
+   "version": 1,
+   "parent_directory": [
+    "046f9df3-c01e-5603-b3a7-775514accfd7"
+   ],
+   "dependencies": [],
+   "tags": []
+  }
+ },
+ {
+  "model": "desktop.document2",
+  "pk": 6,
+  "fields": {
+   "owner": [
+    "rsingh"
+   ],
+   "name": "D4 heavy - AFTER",
+   "description": "RFD UC3 / D4. No Trino session property was kept by the tuning, so AFTER = the same SQL and defaults. Expected 8,640 rows; transactions 1,370,293,929; total 4,592,296,344,207. Production size: cold 20.5 s, warm median 19.1 s (prodsize_trino_cell_20261214T173545Z.json)",
+   "uuid": "e407cd1a-8461-5e7f-8c8b-a33224b4aade",
+   "type": "query-trino",
+   "connector": null,
+   "data": "{\"name\": \"D4 heavy - AFTER\", \"description\": \"RFD UC3 / D4. No Trino session property was kept by the tuning, so AFTER = the same SQL and defaults. Expected 8,640 rows; transactions 1,370,293,929; total 4,592,296,344,207. Production size: cold 20.5 s, warm median 19.1 s (prodsize_trino_cell_20261214T173545Z.json)\", \"type\": \"query-trino\", \"uuid\": \"e407cd1a-8461-5e7f-8c8b-a33224b4aade\", \"isSaved\": true, \"snippets\": [{\"id\": \"3327e90d-ada4-5fdd-b471-c077689a40a2\", \"type\": \"trino\", \"status\": \"ready\", \"statementType\": \"text\", \"statement\": \"WITH monthly AS (\\n    SELECT g.zone                                       AS zone,\\n           cd.category_group                            AS category_group,\\n           c.segment                                    AS segment,\\n           CASE WHEN t.merchant_id IS NULL THEN 'NO_MERCHANT'\\n                WHEN m.is_online THEN 'ONLINE' ELSE 'OFFLINE' END AS merchant_type,\\n           year(t.txn_date) * 100 + month(t.txn_date)    AS txn_ym,\\n           SUM(t.amount_inr)                            AS total_amt,\\n           AVG(t.amount_inr)                            AS avg_amt,\\n           COUNT(*)                                     AS txn_cnt,\\n           SUM(t.cashback_inr)                          AS cashback_amt,\\n           AVG(t.risk_score)                            AS avg_risk\\n    FROM rsingh_spend_anl_fed.txn_fact t\\n    JOIN rsingh_spend_anl_fed.customer_dim c   ON c.customer_id = t.customer_id\\n    JOIN rsingh_spend_anl_fed.geo_dim g        ON g.state = t.state AND g.city = t.city\\n    JOIN rsingh_spend_anl_fed.category_dim cd  ON cd.category = t.category\\n    LEFT JOIN rsingh_spend_anl_fed.merchant_dim m ON m.merchant_id = t.merchant_id\\n    WHERE t.status = 'SUCCESS'\\n      AND t.txn_date >= DATE '2025-01-01' AND t.txn_date < DATE '2027-01-01'\\n    GROUP BY g.zone, cd.category_group, c.segment,\\n             CASE WHEN t.merchant_id IS NULL THEN 'NO_MERCHANT'\\n                  WHEN m.is_online THEN 'ONLINE' ELSE 'OFFLINE' END,\\n             year(t.txn_date) * 100 + month(t.txn_date)\\n)\\nSELECT zone, category_group, segment, merchant_type, txn_ym, total_amt, avg_amt, txn_cnt, cashback_amt, avg_risk,\\n       RANK() OVER (PARTITION BY zone, txn_ym ORDER BY total_amt DESC)                       AS rank_in_zone_month,\\n       AVG(total_amt) OVER (PARTITION BY zone, category_group, segment, merchant_type\\n                            ORDER BY txn_ym ROWS BETWEEN 2 PRECEDING AND CURRENT ROW)       AS moving_avg_3m,\\n       SUM(total_amt) OVER (PARTITION BY zone, txn_ym)                                       AS zone_month_total\\nFROM monthly\\nORDER BY zone, txn_ym, rank_in_zone_month, category_group, segment, merchant_type\", \"statement_raw\": \"WITH monthly AS (\\n    SELECT g.zone                                       AS zone,\\n           cd.category_group                            AS category_group,\\n           c.segment                                    AS segment,\\n           CASE WHEN t.merchant_id IS NULL THEN 'NO_MERCHANT'\\n                WHEN m.is_online THEN 'ONLINE' ELSE 'OFFLINE' END AS merchant_type,\\n           year(t.txn_date) * 100 + month(t.txn_date)    AS txn_ym,\\n           SUM(t.amount_inr)                            AS total_amt,\\n           AVG(t.amount_inr)                            AS avg_amt,\\n           COUNT(*)                                     AS txn_cnt,\\n           SUM(t.cashback_inr)                          AS cashback_amt,\\n           AVG(t.risk_score)                            AS avg_risk\\n    FROM rsingh_spend_anl_fed.txn_fact t\\n    JOIN rsingh_spend_anl_fed.customer_dim c   ON c.customer_id = t.customer_id\\n    JOIN rsingh_spend_anl_fed.geo_dim g        ON g.state = t.state AND g.city = t.city\\n    JOIN rsingh_spend_anl_fed.category_dim cd  ON cd.category = t.category\\n    LEFT JOIN rsingh_spend_anl_fed.merchant_dim m ON m.merchant_id = t.merchant_id\\n    WHERE t.status = 'SUCCESS'\\n      AND t.txn_date >= DATE '2025-01-01' AND t.txn_date < DATE '2027-01-01'\\n    GROUP BY g.zone, cd.category_group, c.segment,\\n             CASE WHEN t.merchant_id IS NULL THEN 'NO_MERCHANT'\\n                  WHEN m.is_online THEN 'ONLINE' ELSE 'OFFLINE' END,\\n             year(t.txn_date) * 100 + month(t.txn_date)\\n)\\nSELECT zone, category_group, segment, merchant_type, txn_ym, total_amt, avg_amt, txn_cnt, cashback_amt, avg_risk,\\n       RANK() OVER (PARTITION BY zone, txn_ym ORDER BY total_amt DESC)                       AS rank_in_zone_month,\\n       AVG(total_amt) OVER (PARTITION BY zone, category_group, segment, merchant_type\\n                            ORDER BY txn_ym ROWS BETWEEN 2 PRECEDING AND CURRENT ROW)       AS moving_avg_3m,\\n       SUM(total_amt) OVER (PARTITION BY zone, txn_ym)                                       AS zone_month_total\\nFROM monthly\\nORDER BY zone, txn_ym, rank_in_zone_month, category_group, segment, merchant_type\", \"database\": \"rsingh_spend_anl_fed\", \"properties\": {\"settings\": []}, \"variables\": [], \"result\": {}, \"showLogs\": true}], \"sessions\": [{\"type\": \"trino\", \"properties\": [], \"id\": null}], \"id\": 6}",
+   "extra": "",
+   "search": "WITH monthly AS (\n    SELECT g.zone                                       AS zone,\n           cd.category_group                            AS category_group,\n           c.segment                                    AS segment,\n           CASE WHEN t.merchant_id IS NULL THEN 'NO_MERCHANT'\n                WHEN m.is_online THEN 'ONLINE' ELSE 'OFFLINE' END AS merchant_type,\n           year(t.txn_date) * 100 + month(t.txn_date)    AS txn_ym,\n           SUM(t.amount_inr)                            AS t",
+   "is_history": false,
+   "is_managed": false,
+   "is_trashed": false,
+   "version": 1,
+   "parent_directory": [
+    "046f9df3-c01e-5603-b3a7-775514accfd7"
+   ],
+   "dependencies": [],
+   "tags": []
+  }
+ },
+ {
+  "model": "desktop.document2",
+  "pk": 7,
+  "fields": {
+   "owner": [
+    "rsingh"
+   ],
+   "name": "D4 on the materialized view (pre-aggregation, labelled)",
+   "description": "RFD UC3 / D4 acceleration: reads iceberg.rsingh_spend_anl_fed.mv_d4_monthly (refreshed by run_rfd2b.py mv). Expected 8,640 rows in about 1 s. Not an engine result (rfd2b_bench_20261213_050815.json)",
+   "uuid": "8f026ed2-72da-58d8-9358-9af34b3affc2",
+   "type": "query-trino",
+   "connector": null,
+   "data": "{\"name\": \"D4 on the materialized view (pre-aggregation, labelled)\", \"description\": \"RFD UC3 / D4 acceleration: reads iceberg.rsingh_spend_anl_fed.mv_d4_monthly (refreshed by run_rfd2b.py mv). Expected 8,640 rows in about 1 s. Not an engine result (rfd2b_bench_20261213_050815.json)\", \"type\": \"query-trino\", \"uuid\": \"8f026ed2-72da-58d8-9358-9af34b3affc2\", \"isSaved\": true, \"snippets\": [{\"id\": \"1ad1e2db-3983-5573-b2f7-aadcd32c24b4\", \"type\": \"trino\", \"status\": \"ready\", \"statementType\": \"text\", \"statement\": \"WITH monthly AS (SELECT * FROM iceberg.rsingh_spend_anl_fed.mv_d4_monthly)\\nSELECT zone, category_group, segment, merchant_type, txn_ym, total_amt, avg_amt, txn_cnt, cashback_amt, avg_risk,\\n       RANK() OVER (PARTITION BY zone, txn_ym ORDER BY total_amt DESC)                       AS rank_in_zone_month,\\n       AVG(total_amt) OVER (PARTITION BY zone, category_group, segment, merchant_type\\n                            ORDER BY txn_ym ROWS BETWEEN 2 PRECEDING AND CURRENT ROW)       AS moving_avg_3m,\\n       SUM(total_amt) OVER (PARTITION BY zone, txn_ym)                                       AS zone_month_total\\nFROM monthly\\nORDER BY zone, txn_ym, rank_in_zone_month, category_group, segment, merchant_type\", \"statement_raw\": \"WITH monthly AS (SELECT * FROM iceberg.rsingh_spend_anl_fed.mv_d4_monthly)\\nSELECT zone, category_group, segment, merchant_type, txn_ym, total_amt, avg_amt, txn_cnt, cashback_amt, avg_risk,\\n       RANK() OVER (PARTITION BY zone, txn_ym ORDER BY total_amt DESC)                       AS rank_in_zone_month,\\n       AVG(total_amt) OVER (PARTITION BY zone, category_group, segment, merchant_type\\n                            ORDER BY txn_ym ROWS BETWEEN 2 PRECEDING AND CURRENT ROW)       AS moving_avg_3m,\\n       SUM(total_amt) OVER (PARTITION BY zone, txn_ym)                                       AS zone_month_total\\nFROM monthly\\nORDER BY zone, txn_ym, rank_in_zone_month, category_group, segment, merchant_type\", \"database\": \"rsingh_spend_anl_fed\", \"properties\": {\"settings\": []}, \"variables\": [], \"result\": {}, \"showLogs\": true}], \"sessions\": [{\"type\": \"trino\", \"properties\": [], \"id\": null}], \"id\": 7}",
+   "extra": "",
+   "search": "WITH monthly AS (SELECT * FROM iceberg.rsingh_spend_anl_fed.mv_d4_monthly)\nSELECT zone, category_group, segment, merchant_type, txn_ym, total_amt, avg_amt, txn_cnt, cashback_amt, avg_risk,\n       RANK() OVER (PARTITION BY zone, txn_ym ORDER BY total_amt DESC)                       AS rank_in_zone_month,\n       AVG(total_amt) OVER (PARTITION BY zone, category_group, segment, merchant_type\n                            ORDER BY txn_ym ROWS BETWEEN 2 PRECEDING AND CURRENT ROW)       AS moving_avg_3m,",
+   "is_history": false,
+   "is_managed": false,
+   "is_trashed": false,
+   "version": 1,
+   "parent_directory": [
+    "046f9df3-c01e-5603-b3a7-775514accfd7"
+   ],
+   "dependencies": [],
+   "tags": []
+  }
+ },
+ {
+  "model": "desktop.document2",
+  "pk": 8,
+  "fields": {
+   "owner": [
+    "rsingh"
+   ],
+   "name": "UC2 four-source federation",
+   "description": "RFD UC2 Phase 1: Hive + Oracle + Iceberg gold + MySQL in one query (rows_uc2_four_source.csv, BENCHMARK Phase 1)",
+   "uuid": "f8cfd929-d57d-5562-92a8-3330a166691f",
+   "type": "query-trino",
+   "connector": null,
+   "data": "{\"name\": \"UC2 four-source federation\", \"description\": \"RFD UC2 Phase 1: Hive + Oracle + Iceberg gold + MySQL in one query (rows_uc2_four_source.csv, BENCHMARK Phase 1)\", \"type\": \"query-trino\", \"uuid\": \"f8cfd929-d57d-5562-92a8-3330a166691f\", \"isSaved\": true, \"snippets\": [{\"id\": \"b77ebd04-c065-5ae4-ade6-f6e844d1cba4\", \"type\": \"trino\", \"status\": \"ready\", \"statementType\": \"text\", \"statement\": \"-- Hive (spend) + Oracle (customer master) + Iceberg (gold customer_persona, latest run)\\n-- + MySQL (CRM interactions: unresolved tickets in the same 90 days).\\nWITH bounds AS (\\n    SELECT max(txn_date) AS max_d\\n    FROM hive.rsingh_spend_anl_fed.spend_event_1b\\n),\\nspend_90d AS (\\n    SELECT s.cif, sum(s.amount) AS spend_90d, count(*) AS txn_90d\\n    FROM hive.rsingh_spend_anl_fed.spend_event_1b s\\n    CROSS JOIN bounds b\\n    WHERE s.txn_date > b.max_d - INTERVAL '90' DAY\\n      AND s.zone = 'South'\\n      AND s.category IN ('GROCERY', 'DINING', 'TRAVEL', 'ELECTRONICS', 'APPAREL')\\n    GROUP BY s.cif\\n),\\npersona AS (                                       -- Iceberg gold: each customer's latest persona\\n    SELECT cp.cif, cp.persona_name\\n    FROM iceberg.rsingh_spend_anl_gold.customer_persona cp\\n    WHERE cp.run_date = (SELECT max(run_date) FROM iceberg.rsingh_spend_anl_gold.customer_persona)\\n),\\nopen_tickets AS (                                  -- MySQL CRM: unresolved interactions, same window\\n    SELECT i.cif, count(*) AS open_tickets\\n    FROM mysql.fed_demo.crm_interactions i\\n    CROSS JOIN bounds b\\n    WHERE i.resolved = 0                           -- MySQL BOOLEAN is tinyint(1); Trino sees tinyint\\n      AND i.ts > CAST(b.max_d - INTERVAL '90' DAY AS timestamp)\\n    GROUP BY i.cif\\n)\\nSELECT CASE WHEN s.spend_90d >= 5000000 THEN 'PLATINUM'\\n            WHEN s.spend_90d >= 1500000 THEN 'GOLD'\\n            ELSE 'SILVER' END                          AS tier,\\n       p.segment,\\n       coalesce(pe.persona_name, 'UNPROFILED')         AS persona_name,\\n       count(*)                                        AS customers,\\n       round(sum(s.spend_90d), 2)                      AS spend_90d,\\n       count(o.cif)                                    AS customers_with_open_tickets,\\n       coalesce(sum(o.open_tickets), 0)                AS open_tickets\\nFROM spend_90d s\\nJOIN oracle.fed_demo.customer_profile_p1 p ON p.cif = s.cif\\nLEFT JOIN persona pe                    ON pe.cif = s.cif\\nLEFT JOIN open_tickets o                ON o.cif = s.cif\\nGROUP BY 1, 2, 3\\nORDER BY 1, 2, 4 DESC\", \"statement_raw\": \"-- Hive (spend) + Oracle (customer master) + Iceberg (gold customer_persona, latest run)\\n-- + MySQL (CRM interactions: unresolved tickets in the same 90 days).\\nWITH bounds AS (\\n    SELECT max(txn_date) AS max_d\\n    FROM hive.rsingh_spend_anl_fed.spend_event_1b\\n),\\nspend_90d AS (\\n    SELECT s.cif, sum(s.amount) AS spend_90d, count(*) AS txn_90d\\n    FROM hive.rsingh_spend_anl_fed.spend_event_1b s\\n    CROSS JOIN bounds b\\n    WHERE s.txn_date > b.max_d - INTERVAL '90' DAY\\n      AND s.zone = 'South'\\n      AND s.category IN ('GROCERY', 'DINING', 'TRAVEL', 'ELECTRONICS', 'APPAREL')\\n    GROUP BY s.cif\\n),\\npersona AS (                                       -- Iceberg gold: each customer's latest persona\\n    SELECT cp.cif, cp.persona_name\\n    FROM iceberg.rsingh_spend_anl_gold.customer_persona cp\\n    WHERE cp.run_date = (SELECT max(run_date) FROM iceberg.rsingh_spend_anl_gold.customer_persona)\\n),\\nopen_tickets AS (                                  -- MySQL CRM: unresolved interactions, same window\\n    SELECT i.cif, count(*) AS open_tickets\\n    FROM mysql.fed_demo.crm_interactions i\\n    CROSS JOIN bounds b\\n    WHERE i.resolved = 0                           -- MySQL BOOLEAN is tinyint(1); Trino sees tinyint\\n      AND i.ts > CAST(b.max_d - INTERVAL '90' DAY AS timestamp)\\n    GROUP BY i.cif\\n)\\nSELECT CASE WHEN s.spend_90d >= 5000000 THEN 'PLATINUM'\\n            WHEN s.spend_90d >= 1500000 THEN 'GOLD'\\n            ELSE 'SILVER' END                          AS tier,\\n       p.segment,\\n       coalesce(pe.persona_name, 'UNPROFILED')         AS persona_name,\\n       count(*)                                        AS customers,\\n       round(sum(s.spend_90d), 2)                      AS spend_90d,\\n       count(o.cif)                                    AS customers_with_open_tickets,\\n       coalesce(sum(o.open_tickets), 0)                AS open_tickets\\nFROM spend_90d s\\nJOIN oracle.fed_demo.customer_profile_p1 p ON p.cif = s.cif\\nLEFT JOIN persona pe                    ON pe.cif = s.cif\\nLEFT JOIN open_tickets o                ON o.cif = s.cif\\nGROUP BY 1, 2, 3\\nORDER BY 1, 2, 4 DESC\", \"database\": \"rsingh_spend_anl_fed\", \"properties\": {\"settings\": []}, \"variables\": [], \"result\": {}, \"showLogs\": true}], \"sessions\": [{\"type\": \"trino\", \"properties\": [], \"id\": null}], \"id\": 8}",
+   "extra": "",
+   "search": "-- Hive (spend) + Oracle (customer master) + Iceberg (gold customer_persona, latest run)\n-- + MySQL (CRM interactions: unresolved tickets in the same 90 days).\nWITH bounds AS (\n    SELECT max(txn_date) AS max_d\n    FROM hive.rsingh_spend_anl_fed.spend_event_1b\n),\nspend_90d AS (\n    SELECT s.cif, sum(s.amount) AS spend_90d, count(*) AS txn_90d\n    FROM hive.rsingh_spend_anl_fed.spend_event_1b s\n    CROSS JOIN bounds b\n    WHERE s.txn_date > b.max_d - INTERVAL '90' DAY\n      AND s.zone = 'South'\n ",
+   "is_history": false,
+   "is_managed": false,
+   "is_trashed": false,
+   "version": 1,
+   "parent_directory": [
+    "046f9df3-c01e-5603-b3a7-775514accfd7"
+   ],
+   "dependencies": [],
+   "tags": []
+  }
+ },
+ {
+  "model": "desktop.document2",
+  "pk": 9,
+  "fields": {
+   "owner": [
+    "rsingh"
+   ],
+   "name": "Governance - Oracle customer_profile (run as analyst and manager)",
+   "description": "RFD UC6: analyst sees email hashed, card last 4, only customer 51 (US); manager sees clear values, 6 customers (governance_after_federal_trino_20261214_230312.json)",
+   "uuid": "a0e25db0-5d97-5b43-9afa-a012fddc20ed",
+   "type": "query-trino",
+   "connector": null,
+   "data": "{\"name\": \"Governance - Oracle customer_profile (run as analyst and manager)\", \"description\": \"RFD UC6: analyst sees email hashed, card last 4, only customer 51 (US); manager sees clear values, 6 customers (governance_after_federal_trino_20261214_230312.json)\", \"type\": \"query-trino\", \"uuid\": \"a0e25db0-5d97-5b43-9afa-a012fddc20ed\", \"isSaved\": true, \"snippets\": [{\"id\": \"784cfdc3-3fd5-5a94-80c8-7e6aedf2b403\", \"type\": \"trino\", \"status\": \"ready\", \"statementType\": \"text\", \"statement\": \"SELECT customer_id, full_name, email, credit_card, country_of_residence FROM oracle.fed_demo.customer_profile WHERE customer_id IN (1, 2, 3, 51, 1872705, 491875) ORDER BY customer_id\", \"statement_raw\": \"SELECT customer_id, full_name, email, credit_card, country_of_residence FROM oracle.fed_demo.customer_profile WHERE customer_id IN (1, 2, 3, 51, 1872705, 491875) ORDER BY customer_id\", \"database\": \"rsingh_spend_anl_fed\", \"properties\": {\"settings\": []}, \"variables\": [], \"result\": {}, \"showLogs\": true}], \"sessions\": [{\"type\": \"trino\", \"properties\": [], \"id\": null}], \"id\": 9}",
+   "extra": "",
+   "search": "SELECT customer_id, full_name, email, credit_card, country_of_residence FROM oracle.fed_demo.customer_profile WHERE customer_id IN (1, 2, 3, 51, 1872705, 491875) ORDER BY customer_id",
+   "is_history": false,
+   "is_managed": false,
+   "is_trashed": false,
+   "version": 1,
+   "parent_directory": [
+    "046f9df3-c01e-5603-b3a7-775514accfd7"
+   ],
+   "dependencies": [],
+   "tags": []
+  }
+ },
+ {
+  "model": "desktop.document2",
+  "pk": 10,
+  "fields": {
+   "owner": [
+    "rsingh"
+   ],
+   "name": "Governance - lake customer_dim (run as analyst and manager)",
+   "description": "RFD UC6: analyst sees hashed name and email, masked mobile and card, year-only onboard date, US row only (customer 51); manager clear (governance_after_federal_trino_20261214_230312.json)",
+   "uuid": "52351bcd-f1c1-57c6-aa9b-22ed40cdfb36",
+   "type": "query-trino",
+   "connector": null,
+   "data": "{\"name\": \"Governance - lake customer_dim (run as analyst and manager)\", \"description\": \"RFD UC6: analyst sees hashed name and email, masked mobile and card, year-only onboard date, US row only (customer 51); manager clear (governance_after_federal_trino_20261214_230312.json)\", \"type\": \"query-trino\", \"uuid\": \"52351bcd-f1c1-57c6-aa9b-22ed40cdfb36\", \"isSaved\": true, \"snippets\": [{\"id\": \"47733373-4d83-503b-b70d-3be571ffd614\", \"type\": \"trino\", \"status\": \"ready\", \"statementType\": \"text\", \"statement\": \"SELECT * FROM (SELECT customer_id, full_name, email, mobile, credit_card, onboard_date FROM iceberg.rsingh_spend_anl_fed.customer_dim WHERE customer_id IN (1, 2, 3, 51, 1872705, 491875) ORDER BY customer_id) x\", \"statement_raw\": \"SELECT * FROM (SELECT customer_id, full_name, email, mobile, credit_card, onboard_date FROM iceberg.rsingh_spend_anl_fed.customer_dim WHERE customer_id IN (1, 2, 3, 51, 1872705, 491875) ORDER BY customer_id) x\", \"database\": \"rsingh_spend_anl_fed\", \"properties\": {\"settings\": []}, \"variables\": [], \"result\": {}, \"showLogs\": true}], \"sessions\": [{\"type\": \"trino\", \"properties\": [], \"id\": null}], \"id\": 10}",
+   "extra": "",
+   "search": "SELECT * FROM (SELECT customer_id, full_name, email, mobile, credit_card, onboard_date FROM iceberg.rsingh_spend_anl_fed.customer_dim WHERE customer_id IN (1, 2, 3, 51, 1872705, 491875) ORDER BY customer_id) x",
+   "is_history": false,
+   "is_managed": false,
+   "is_trashed": false,
+   "version": 1,
+   "parent_directory": [
+    "046f9df3-c01e-5603-b3a7-775514accfd7"
+   ],
+   "dependencies": [],
+   "tags": []
+  }
+ },
+ {
+  "model": "desktop.document2",
+  "pk": 11,
+  "fields": {
+   "owner": [
+    "rsingh"
+   ],
+   "name": "D6 consumption per user (durable query log)",
+   "description": "RFD UC3 / D6: per user and source from iceberg.rsingh_spend_anl_fed.trino_query_log (run capture_query_log.py first)",
+   "uuid": "6a678f96-2180-5fd8-b385-5d0e1d869e25",
+   "type": "query-trino",
+   "connector": null,
+   "data": "{\"name\": \"D6 consumption per user (durable query log)\", \"description\": \"RFD UC3 / D6: per user and source from iceberg.rsingh_spend_anl_fed.trino_query_log (run capture_query_log.py first)\", \"type\": \"query-trino\", \"uuid\": \"6a678f96-2180-5fd8-b385-5d0e1d869e25\", \"isSaved\": true, \"snippets\": [{\"id\": \"e82f794d-d7a3-53bb-98eb-c78d3a394c96\", \"type\": \"trino\", \"status\": \"ready\", \"statementType\": \"text\", \"statement\": \"SELECT query_user, coalesce(source, '') AS source, count(*) AS queries, round(sum(wall_ms) / 1e3, 1) AS wall_s,\\n       round(sum(cpu_ms) / 1e3, 1) AS cpu_s, round(max(peak_user_memory_bytes) / 1e9, 3) AS peak_mem_gb,\\n       round(sum(physical_input_bytes) / 1e9, 2) AS read_gb\\nFROM iceberg.rsingh_spend_anl_fed.trino_query_log GROUP BY 1, 2 ORDER BY 1, 2\", \"statement_raw\": \"SELECT query_user, coalesce(source, '') AS source, count(*) AS queries, round(sum(wall_ms) / 1e3, 1) AS wall_s,\\n       round(sum(cpu_ms) / 1e3, 1) AS cpu_s, round(max(peak_user_memory_bytes) / 1e9, 3) AS peak_mem_gb,\\n       round(sum(physical_input_bytes) / 1e9, 2) AS read_gb\\nFROM iceberg.rsingh_spend_anl_fed.trino_query_log GROUP BY 1, 2 ORDER BY 1, 2\", \"database\": \"rsingh_spend_anl_fed\", \"properties\": {\"settings\": []}, \"variables\": [], \"result\": {}, \"showLogs\": true}], \"sessions\": [{\"type\": \"trino\", \"properties\": [], \"id\": null}], \"id\": 11}",
+   "extra": "",
+   "search": "SELECT query_user, coalesce(source, '') AS source, count(*) AS queries, round(sum(wall_ms) / 1e3, 1) AS wall_s,\n       round(sum(cpu_ms) / 1e3, 1) AS cpu_s, round(max(peak_user_memory_bytes) / 1e9, 3) AS peak_mem_gb,\n       round(sum(physical_input_bytes) / 1e9, 2) AS read_gb\nFROM iceberg.rsingh_spend_anl_fed.trino_query_log GROUP BY 1, 2 ORDER BY 1, 2",
+   "is_history": false,
+   "is_managed": false,
+   "is_trashed": false,
+   "version": 1,
+   "parent_directory": [
+    "046f9df3-c01e-5603-b3a7-775514accfd7"
+   ],
+   "dependencies": [],
+   "tags": []
+  }
+ },
+ {
+  "model": "desktop.document2",
+  "pk": 12,
+  "fields": {
+   "owner": [
+    "rsingh"
+   ],
+   "name": "Validation counts",
+   "description": "RFD UC1: txn_fact 2,000,000,002; Oracle customer_profile 2,000,000; MySQL merchant_master 50,000; crm_interactions 300,000",
+   "uuid": "03cb3689-b065-55e4-a116-2e032bcb5ad6",
+   "type": "query-trino",
+   "connector": null,
+   "data": "{\"name\": \"Validation counts\", \"description\": \"RFD UC1: txn_fact 2,000,000,002; Oracle customer_profile 2,000,000; MySQL merchant_master 50,000; crm_interactions 300,000\", \"type\": \"query-trino\", \"uuid\": \"03cb3689-b065-55e4-a116-2e032bcb5ad6\", \"isSaved\": true, \"snippets\": [{\"id\": \"ee808e54-138e-5c42-9b82-00c4d933bf2a\", \"type\": \"trino\", \"status\": \"ready\", \"statementType\": \"text\", \"statement\": \"SELECT 'txn_fact' AS t, count(*) AS rows_ FROM iceberg.rsingh_spend_anl_fed.txn_fact\\nUNION ALL SELECT 'oracle customer_profile', count(*) FROM oracle.fed_demo.customer_profile\\nUNION ALL SELECT 'mysql merchant_master', count(*) FROM mysql.fed_demo.merchant_master\\nUNION ALL SELECT 'mysql crm_interactions', count(*) FROM mysql.fed_demo.crm_interactions\", \"statement_raw\": \"SELECT 'txn_fact' AS t, count(*) AS rows_ FROM iceberg.rsingh_spend_anl_fed.txn_fact\\nUNION ALL SELECT 'oracle customer_profile', count(*) FROM oracle.fed_demo.customer_profile\\nUNION ALL SELECT 'mysql merchant_master', count(*) FROM mysql.fed_demo.merchant_master\\nUNION ALL SELECT 'mysql crm_interactions', count(*) FROM mysql.fed_demo.crm_interactions\", \"database\": \"rsingh_spend_anl_fed\", \"properties\": {\"settings\": []}, \"variables\": [], \"result\": {}, \"showLogs\": true}], \"sessions\": [{\"type\": \"trino\", \"properties\": [], \"id\": null}], \"id\": 12}",
+   "extra": "",
+   "search": "SELECT 'txn_fact' AS t, count(*) AS rows_ FROM iceberg.rsingh_spend_anl_fed.txn_fact\nUNION ALL SELECT 'oracle customer_profile', count(*) FROM oracle.fed_demo.customer_profile\nUNION ALL SELECT 'mysql merchant_master', count(*) FROM mysql.fed_demo.merchant_master\nUNION ALL SELECT 'mysql crm_interactions', count(*) FROM mysql.fed_demo.crm_interactions",
+   "is_history": false,
+   "is_managed": false,
+   "is_trashed": false,
+   "version": 1,
+   "parent_directory": [
+    "046f9df3-c01e-5603-b3a7-775514accfd7"
+   ],
+   "dependencies": [],
+   "tags": []
+  }
+ },
+ {
+  "model": "desktop.document2",
+  "pk": 13,
+  "fields": {
+   "owner": [
+    "rsingh"
+   ],
+   "name": "Data story 1: UPI outage: UPI failure rate 9% (normal about 2%), 80% of fa",
+   "description": "Planted story 1: UPI outage: UPI failure rate 9% (normal about 2%), 80% of failures `BANK_SERVER_DOWN` (Maharashtra, Aug-2025); DATA_STORIES.md",
+   "uuid": "8652a79b-74c3-5551-83a3-b3e4ac786832",
+   "type": "query-trino",
+   "connector": null,
+   "data": "{\"name\": \"Data story 1: UPI outage: UPI failure rate 9% (normal about 2%), 80% of fa\", \"description\": \"Planted story 1: UPI outage: UPI failure rate 9% (normal about 2%), 80% of failures `BANK_SERVER_DOWN` (Maharashtra, Aug-2025); DATA_STORIES.md\", \"type\": \"query-trino\", \"uuid\": \"8652a79b-74c3-5551-83a3-b3e4ac786832\", \"isSaved\": true, \"snippets\": [{\"id\": \"76864850-4a2b-52de-87d1-223f132c6066\", \"type\": \"trino\", \"status\": \"ready\", \"statementType\": \"text\", \"statement\": \"SELECT state, date_trunc('month', txn_date) m, avg(CASE WHEN status='FAILED' THEN CAST(1 AS DOUBLE) ELSE 0 END) FROM iceberg.rsingh_spend_anl_fed.txn_fact WHERE channel LIKE 'UPI%' AND txn_date BETWEEN DATE '2025-06-01' AND DATE '2025-10-31' GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 5\", \"statement_raw\": \"SELECT state, date_trunc('month', txn_date) m, avg(CASE WHEN status='FAILED' THEN CAST(1 AS DOUBLE) ELSE 0 END) FROM iceberg.rsingh_spend_anl_fed.txn_fact WHERE channel LIKE 'UPI%' AND txn_date BETWEEN DATE '2025-06-01' AND DATE '2025-10-31' GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 5\", \"database\": \"rsingh_spend_anl_fed\", \"properties\": {\"settings\": []}, \"variables\": [], \"result\": {}, \"showLogs\": true}], \"sessions\": [{\"type\": \"trino\", \"properties\": [], \"id\": null}], \"id\": 13}",
+   "extra": "",
+   "search": "SELECT state, date_trunc('month', txn_date) m, avg(CASE WHEN status='FAILED' THEN CAST(1 AS DOUBLE) ELSE 0 END) FROM iceberg.rsingh_spend_anl_fed.txn_fact WHERE channel LIKE 'UPI%' AND txn_date BETWEEN DATE '2025-06-01' AND DATE '2025-10-31' GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 5",
+   "is_history": false,
+   "is_managed": false,
+   "is_trashed": false,
+   "version": 1,
+   "parent_directory": [
+    "046f9df3-c01e-5603-b3a7-775514accfd7"
+   ],
+   "dependencies": [],
+   "tags": []
+  }
+ },
+ {
+  "model": "desktop.document2",
+  "pk": 14,
+  "fields": {
+   "owner": [
+    "rsingh"
+   ],
+   "name": "Data story 2: Festive travel surge: TRAVEL share x2.5 for South-zone custo",
+   "description": "Planted story 2: Festive travel surge: TRAVEL share x2.5 for South-zone customers (South, Oct-Nov 2024/2025/2026); DATA_STORIES.md",
+   "uuid": "158a7cda-6467-5133-8ec0-04e5a16ad9ce",
+   "type": "query-trino",
+   "connector": null,
+   "data": "{\"name\": \"Data story 2: Festive travel surge: TRAVEL share x2.5 for South-zone custo\", \"description\": \"Planted story 2: Festive travel surge: TRAVEL share x2.5 for South-zone customers (South, Oct-Nov 2024/2025/2026); DATA_STORIES.md\", \"type\": \"query-trino\", \"uuid\": \"158a7cda-6467-5133-8ec0-04e5a16ad9ce\", \"isSaved\": true, \"snippets\": [{\"id\": \"b267c04d-d5d6-5a2b-9d0c-d1369444b565\", \"type\": \"trino\", \"status\": \"ready\", \"statementType\": \"text\", \"statement\": \"SELECT zone, month(txn_date) mo, sum(CASE WHEN category='TRAVEL' THEN 1 ELSE 0 END) * 100.0 / count(*) FROM iceberg.rsingh_spend_anl_fed.txn_fact WHERE txn_date BETWEEN DATE '2025-08-01' AND DATE '2025-12-31' GROUP BY 1, 2 ORDER BY 1, 2\", \"statement_raw\": \"SELECT zone, month(txn_date) mo, sum(CASE WHEN category='TRAVEL' THEN 1 ELSE 0 END) * 100.0 / count(*) FROM iceberg.rsingh_spend_anl_fed.txn_fact WHERE txn_date BETWEEN DATE '2025-08-01' AND DATE '2025-12-31' GROUP BY 1, 2 ORDER BY 1, 2\", \"database\": \"rsingh_spend_anl_fed\", \"properties\": {\"settings\": []}, \"variables\": [], \"result\": {}, \"showLogs\": true}], \"sessions\": [{\"type\": \"trino\", \"properties\": [], \"id\": null}], \"id\": 14}",
+   "extra": "",
+   "search": "SELECT zone, month(txn_date) mo, sum(CASE WHEN category='TRAVEL' THEN 1 ELSE 0 END) * 100.0 / count(*) FROM iceberg.rsingh_spend_anl_fed.txn_fact WHERE txn_date BETWEEN DATE '2025-08-01' AND DATE '2025-12-31' GROUP BY 1, 2 ORDER BY 1, 2",
+   "is_history": false,
+   "is_managed": false,
+   "is_trashed": false,
+   "version": 1,
+   "parent_directory": [
+    "046f9df3-c01e-5603-b3a7-775514accfd7"
+   ],
+   "dependencies": [],
+   "tags": []
+  }
+ },
+ {
+  "model": "desktop.document2",
+  "pk": 15,
+  "fields": {
+   "owner": [
+    "rsingh"
+   ],
+   "name": "Data story 3: ATM decline: cash withdrawals fall to 45% of their Jan-2024 ",
+   "description": "Planted story 3: ATM decline: cash withdrawals fall to 45% of their Jan-2024 share by Dec-2026, while UPI grows (All, 36 months); DATA_STORIES.md",
+   "uuid": "3627917d-5792-5ce6-b6db-114f8cc10c26",
+   "type": "query-trino",
+   "connector": null,
+   "data": "{\"name\": \"Data story 3: ATM decline: cash withdrawals fall to 45% of their Jan-2024 \", \"description\": \"Planted story 3: ATM decline: cash withdrawals fall to 45% of their Jan-2024 share by Dec-2026, while UPI grows (All, 36 months); DATA_STORIES.md\", \"type\": \"query-trino\", \"uuid\": \"3627917d-5792-5ce6-b6db-114f8cc10c26\", \"isSaved\": true, \"snippets\": [{\"id\": \"2052d696-bcbd-5ef6-b22e-18fee908a5ea\", \"type\": \"trino\", \"status\": \"ready\", \"statementType\": \"text\", \"statement\": \"SELECT date_trunc('month', txn_date) m, sum(CASE WHEN channel='ATM' THEN 1 ELSE 0 END) * 100.0 / count(*) FROM iceberg.rsingh_spend_anl_fed.txn_fact GROUP BY 1 ORDER BY 1\", \"statement_raw\": \"SELECT date_trunc('month', txn_date) m, sum(CASE WHEN channel='ATM' THEN 1 ELSE 0 END) * 100.0 / count(*) FROM iceberg.rsingh_spend_anl_fed.txn_fact GROUP BY 1 ORDER BY 1\", \"database\": \"rsingh_spend_anl_fed\", \"properties\": {\"settings\": []}, \"variables\": [], \"result\": {}, \"showLogs\": true}], \"sessions\": [{\"type\": \"trino\", \"properties\": [], \"id\": null}], \"id\": 15}",
+   "extra": "",
+   "search": "SELECT date_trunc('month', txn_date) m, sum(CASE WHEN channel='ATM' THEN 1 ELSE 0 END) * 100.0 / count(*) FROM iceberg.rsingh_spend_anl_fed.txn_fact GROUP BY 1 ORDER BY 1",
+   "is_history": false,
+   "is_managed": false,
+   "is_trashed": false,
+   "version": 1,
+   "parent_directory": [
+    "046f9df3-c01e-5603-b3a7-775514accfd7"
+   ],
+   "dependencies": [],
+   "tags": []
+  }
+ }
+]
