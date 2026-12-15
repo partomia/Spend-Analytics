@@ -190,6 +190,45 @@ analytics. Any federation engine is bounded by what the source can serve.
   the iceberg query being the slowest shows this.
 - **Scope:** D3 (the live Oracle read adds about 4.0 s at 32 vCPU and about 2.1 s at production size; on the lake copy
   Trino matches Impala) and any query that reads MySQL live. D4 reads only the lake and is not affected.
-- **Production recommendation:** for large live reads, materialise hot source tables into Iceberg first (the lake copy
-  removes the single-split read; on it Trino matches Impala). Also: filter pushdown; read replicas; per-source
-  connection limits; engines close to the sources (same region).
+- **Production recommendation, in order:** push filters down to the source; parallel range reads where the source can
+  take the load (next section); read replicas; per-source connection limits; materialise hot source tables into
+  Iceberg for the largest reads (the lake copy removes the live read altogether). Keep the engines close to the
+  sources (same region).
+
+## Parallel live reads from a constrained source (measured 2026-12-15 on federal-trino, 10 workers; `evidence/rfd2b/d3_parallel_oracle_20261215T074313Z.json`)
+
+A Trino federation technique, measured against the same engine; not an engine comparison (Hive and Impala read the
+lake copy). The Trino Oracle connector has no read-parallelism setting: it reads a table as one JDBC split (the
+connector configuration holds only the connection; its session properties cover pushdown and writes). So the
+parallelism comes from the query: the Oracle side of tuned D3 becomes a UNION ALL of N branches, each
+`customer_id BETWEEN a AND b` (contiguous ids 1-2,000,000, so 2,000,000 / N rows per range). Trino pushes each range
+down and plans each branch as its own source fragment, so the N reads run on different workers at once
+(`federation/rfd/d3_parallel_oracle.py`; Hue saved query "D3 federated - parallel Oracle read (N=4)").
+
+**Proof (N = 4, `evidence/rfd2b/d3_parallel_oracle_prove_N4_*.json`; N = 2 and 8 passed the same checks):**
+- each Oracle scan carries its own range (1-500,000, 500,001-1,000,000, 1,000,001-1,500,000, 1,500,001-2,000,000),
+  500,000 rows and 1 split each;
+- Oracle `V$SQL`: one statement with a bound range (`CUSTOMER_ID >= :1 AND CUSTOMER_ID <= :2`), 4 executions,
+  2,000,000 rows in all (no repeated full-table read);
+- the scans overlap: 2.6 s span against 8.4 s summed scan time;
+- checksums: 316 rows equal to D3; as the analyst 51 rows, equal to the analyst's single-read D3
+  (the row filter applies to every branch).
+
+| D3 variant | N | Warm median s | Cold s | Live-read cost s (minus lake copy) | Oracle CPU peak (one core) | EC2 host CPU peak | Checksum equal |
+|---|---:|---:|---:|---:|---|---:|---|
+| Single Oracle read (tuned D3) | 1 | 4.29 | 4.31 | 2.27 | 73% (37% of host) | 30% | yes |
+| Parallel Oracle read | 2 | 2.91 | 3.00 | 0.89 | 77% (39% of host) | 48% | yes |
+| Parallel Oracle read | 4 | 2.85 | 2.93 | 0.83 | 156% (78% of host) | 81% | yes |
+| Parallel Oracle read | 8 | 2.89 | 2.93 | 0.87 | 187% (93% of host) | 101% | yes |
+| Lake copy (floor) | - | 2.02 | 1.97 | - | 3% | 12% | yes |
+
+- **Result (same engine):** D3 4.29 s -> 2.85 s (N = 4) against 2.02 s on the lake copy; live-read
+  cost 2.27 s -> 0.83 s. Most of the gain comes at N = 2 (0.89 s).
+- **Source load:** Oracle CPU 73% of one core at N = 1, 156% at N = 4 (78% of the 2-vCPU host),
+  187% at N = 8 (93%); the EC2 host reached 101% at N = 8, where Oracle's statements queued.
+  Oracle Free runs at most 2 CPU threads, which is where the gain flattens.
+- **Recommendation:** size N to the source's spare capacity, not to the warehouse; on production sources run parallel
+  reads off-peak or against a read replica.
+- **Other sources:** the technique applies to any JDBC source read as one split, MySQL included. It was not measured on
+  MySQL because the PoC's MySQL reads are small (merchant_master 50,000 rows; crm_interactions 89,319 rows read in
+  0.21 s), where splitting gains nothing.

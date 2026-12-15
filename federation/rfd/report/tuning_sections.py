@@ -750,3 +750,6 @@ def parallel_reads(R):
         "2 CPU threads, which is where the gain flattens.", bold_prefix="Source load. ")
     R.p("Size N to the source's spare capacity, not to the warehouse. On production sources, run parallel reads off-peak or "
         "against a read replica.", bold_prefix="Recommendation. ")
+    R.p("The technique applies to any JDBC source read as one split, MySQL included. It was not measured on MySQL because the "
+        "PoC's MySQL reads are small (merchant_master 50,000 rows; crm_interactions 89,319 rows read in 0.21 s), where splitting "
+        "gains nothing.", bold_prefix="Other sources. ")

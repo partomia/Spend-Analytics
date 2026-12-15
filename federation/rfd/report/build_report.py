@@ -496,7 +496,7 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
                  "Environment: Cloudera on AWS, Cloudera Data Warehouse (Hive LLAP, Impala, Trino 481), "
                  "Cloudera AI, Cloudera Data Engineering; Oracle Free and MySQL 8 on EC2",
                  "Data: synthetic (2,000,000,002 transactions generated from aggregate Spend parameters)",
-                 f"Revision 2, {datetime.utcnow():%Y-%m-%d}"):
+                 f"Report build {datetime.utcnow():%Y-%m-%d}"):
         para = R.doc.add_paragraph()
         para.alignment = WD_ALIGN_PARAGRAPH.CENTER
         rr = para.add_run(line)
@@ -923,16 +923,6 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
     R.table(["#", "Time (UTC)", "Warehouse / object", "From", "To"], srows_, "federation/rfd/SIZING.md", font=6.5)
     R.p("Rows about other projects on the shared environment are left out; commands and configuration ids are omitted "
         "(the sizing log in the repository has them).", size=8, italic=True)
-    R.h(2, "Changes in revision 2")
-    R.bullets([
-        "Section 3: new subsection 'Parallel live reads from a constrained source' (D3 with the Oracle read split into N "
-        "pushed-down ranges: method, pushdown and overlap proof, results, source load); the D3 decomposition text and the "
-        "production recommendation updated; executive summary 'Sources' and the findings updated.",
-        "Section 11: D7 REST API demonstrated (deployed after the start-up failure was found and fixed; two calls with the "
-        "Application key, load test, identity confirmed, scaling and production identity design); executive summary and "
-        "findings updated; deployment log completed.",
-        "Unchanged: every equal-compute and production-size table.",
-    ])
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f"{NAME}.docx"
     R.doc.save(path)
