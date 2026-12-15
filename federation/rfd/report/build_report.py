@@ -496,7 +496,7 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
                  "Environment: Cloudera on AWS, Cloudera Data Warehouse (Hive LLAP, Impala, Trino 481), "
                  "Cloudera AI, Cloudera Data Engineering; Oracle Free and MySQL 8 on EC2",
                  "Data: synthetic (2,000,000,002 transactions generated from aggregate Spend parameters)",
-                 f"Report build {datetime.utcnow():%Y-%m-%d}"):
+                 f"Revision 2, {datetime.utcnow():%Y-%m-%d}"):
         para = R.doc.add_paragraph()
         para.alignment = WD_ALIGN_PARAGRAPH.CENTER
         rr = para.add_run(line)
@@ -865,6 +865,7 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
     S14 = TS.source_data()
     pg = lambda q, e: next(r for r in P14["rows"] if r["query"] == q and r["engine_key"] == e)  # noqa: E731
     o14 = S14["decomposition"]["oracle_d3"] if S14 else None
+    X14 = TS.parallel_data()
     R.bullets([
         f"Equal compute, tuned against tuned, cache on (sections 2-3; 32 vCPU per engine, 2026-12-14): Trino vs Hive "
         f"{fw('D3', 'hive') / fw('D3', 'trino'):.1f}x (D3) and {fw('D4', 'hive') / fw('D4', 'trino'):.1f}x (D4); Trino vs Impala "
@@ -882,9 +883,15 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
     ] + ([
         f"Source systems as a constraint (section 3): Oracle's own execution explains {o14['source_share_of_scan_pct']:.0f}% of the "
         f"D3 live read ({o14['source_exec_s_per_run']:.2f} of {o14['trino_scan_wall_s_mean']:.2f} s); source CPU was not the "
-        "bottleneck. Inferred: the rest is a single-connection serial read (one JDBC split). For large live reads, materialise "
-        "hot source tables into Iceberg.",
-    ] if o14 else []) + [
+        "bottleneck. Inferred: the rest is a single-connection serial read (one JDBC split).",
+    ] if o14 else []) + ([
+        f"Parallel live read (section 3; a Trino federation technique, not an engine comparison): the Oracle connector has no "
+        f"read-parallelism setting, so D3's Oracle read was split in the query into N pushed-down customer_id ranges. On "
+        f"trino-vw D3 went from {X14['single']['wall_median_s']:.2f} s to {X14['best']['wall_median_s']:.2f} s (N = {X14['best']['n']}; lake copy "
+        f"{X14['lake']['wall_median_s']:.2f} s), the live-read cost from {X14['single']['live_read_cost_s']:.2f} s to {X14['best']['live_read_cost_s']:.2f} s, "
+        f"most of it at N = 2. Oracle CPU rose to {X14['par'][8]['oracle_cpu_peak_pct_one_core']:.0f}% of one core at N = 8 (Oracle Free: 2 threads); size N "
+        "to the source's spare capacity and run such reads off-peak or against a replica in production.",
+    ] if X14 else []) + [
         "Trino warehouse: the 32-vCPU Trino numbers (sections 2-3) were measured on federal-trino-1 before the 2026-12-14 "
         "incident (an attempt to disable its data cache through the connector API put it in Error); section 4 was measured "
         "on federal-trino after it. No engine was measured with its data cache off.",
@@ -916,6 +923,16 @@ def build(toc_pages: dict[str, int] | None) -> tuple[Path, list[tuple[int, str]]
     R.table(["#", "Time (UTC)", "Warehouse / object", "From", "To"], srows_, "federation/rfd/SIZING.md", font=6.5)
     R.p("Rows about other projects on the shared environment are left out; commands and configuration ids are omitted "
         "(the sizing log in the repository has them).", size=8, italic=True)
+    R.h(2, "Changes in revision 2")
+    R.bullets([
+        "Section 3: new subsection 'Parallel live reads from a constrained source' (D3 with the Oracle read split into N "
+        "pushed-down ranges: method, pushdown and overlap proof, results, source load); the D3 decomposition text and the "
+        "production recommendation updated; executive summary 'Sources' and the findings updated.",
+        "Section 11: D7 REST API demonstrated (deployed after the start-up failure was found and fixed; two calls with the "
+        "Application key, load test, identity confirmed, scaling and production identity design); executive summary and "
+        "findings updated; deployment log completed.",
+        "Unchanged: every equal-compute and production-size table.",
+    ])
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f"{NAME}.docx"
     R.doc.save(path)

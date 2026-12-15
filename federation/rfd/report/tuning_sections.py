@@ -226,7 +226,12 @@ def executive(R, D, d7_note: str):
         o = S["decomposition"]["oracle_d3"]
         R.p("The Oracle and MySQL sources were deliberately kept small (Oracle Free, 2 CPU threads; one "
             f"{S['regions']['ec2']['instance-type']} host), as production sources sized for transactions are; for D3, Oracle's own "
-            f"execution explained {o['source_share_of_scan_pct']:.0f}% of the live read and its CPU was not the limit (section 3).",
+            f"execution explained {o['source_share_of_scan_pct']:.0f}% of the live read and its CPU was not the limit (section 3)."
+            + (lambda X: "" if not X else
+               f" The Oracle connector reads a table as one split; splitting D3's Oracle read into parallel customer_id ranges in "
+               f"the query cut the live-read cost from {X['single']['live_read_cost_s']:.2f} s to {X['best']['live_read_cost_s']:.2f} s "
+               f"(D3 {X['single']['wall_median_s']:.2f} -> {X['best']['wall_median_s']:.2f} s; lake copy {X['lake']['wall_median_s']:.2f} s), with Oracle "
+               f"near its 2-thread limit beyond N = 2 (section 3).")(parallel_data()),
             bold_prefix="Sources. ")
     R.p("Governance (UC6): passed. The analyst sees hashed email, the last 4 card digits, a year-only onboard date and "
         "US-resident customers only, on Oracle and on the lake copy, through Trino, Impala and Hive; the manager's results "
@@ -412,8 +417,10 @@ def caching(R, D, TMP: Path):
         f"{L['live_warm_median_s'] - L['warm_median_s']:.1f} s warm (2026-12-14, 32 vCPU). During these live runs the Oracle "
         f"host's CPU peaked at {L['oracle_cpu_max_pct']}% of the 2-vCPU host (about {2 * L['oracle_cpu_max_pct']}% of one core; "
         "vmstat); Oracle Free is limited to 2 CPU threads. Inferred: the hop is bound by Trino's single JDBC split rather than "
-        "by Oracle (see Source systems as a constraint, below).")
+        "by Oracle (see Source systems as a constraint, below); splitting the read into parallel ranges confirms it "
+        "(Parallel live reads from a constrained source, below).")
     source_constraint(R, D)
+    parallel_reads(R)
     R.h(2, "Remaining asymmetries")
     R.bullets([
         "Cache hit ratios: Impala and Trino measured; Hive derived from S3 bytes read.",
@@ -671,7 +678,75 @@ def source_constraint(R, D):
         f"(burstable); its CPU peaked at {S['host_max']}%, below its 30% baseline, so no CPU-credit throttling applied.",
         f"Scope: the effect shows in D3 (the live Oracle read adds about {L['live_warm_median_s'] - L['warm_median_s']:.1f} s on "
         f"2026-12-14 at 32 vCPU{prod_txt}; on the lake copy Trino matches Impala) and in any query that reads MySQL live. D4 reads only the lake and is not affected.",
-        "Production recommendation: for large live reads, materialise hot source tables into Iceberg first (the lake copy removes "
-        "the single-split read; on it Trino matches Impala). Also: push filters down to the source; read from replicas; limit "
-        "connections per source; keep the engines close to the sources (same region).",
+        "Production recommendation, in order: push filters down to the source; parallel range reads where the source can take "
+        "the load (next subsection); read from replicas; limit connections per source; materialise hot source tables into "
+        "Iceberg for the largest reads (the lake copy removes the live read altogether). Keep the engines close to the sources "
+        "(same region).",
     ])
+
+
+# ------------------------------------------------------------------ parallel live reads from a constrained source
+
+def parallel_data() -> dict | None:
+    f = sorted(EV.glob("d3_parallel_oracle_2*.json"))
+    if not f:
+        return None
+    d = _j(f[-1])
+    sm = {(x["variant"], x["n"]): x for x in d["summary"]}
+    proofs = {int(p.name.split("_N")[1].split("_")[0]): (p, _j(p)) for p in sorted(EV.glob("d3_parallel_oracle_prove_N*.json"))}
+    par = [x for x in d["summary"] if isinstance(x["n"], int) and x["n"] > 1]
+    return {"file": f[-1], "d": d, "single": sm[("D3 tuned, single Oracle read", 1)], "lake": sm[("D3 on the lake copy (floor)", "-")],
+            "par": {x["n"]: x for x in par}, "best": min(par, key=lambda x: x["wall_median_s"]), "proofs": proofs}
+
+
+def parallel_reads(R):
+    X = parallel_data()
+    if not X:
+        return
+    one, lake, par, best = X["single"], X["lake"], X["par"], X["best"]
+    R.h(2, "Parallel live reads from a constrained source")
+    R.p("The Trino Oracle connector has no read-parallelism setting: it reads a table as one JDBC split (the connector "
+        "configuration holds only the connection; its session properties cover pushdown and writes). So the parallelism "
+        "comes from the query: the Oracle side of tuned D3 becomes a UNION ALL of N branches, each reading one customer_id "
+        "range (customer_id BETWEEN a AND b; the ids are contiguous, 1 to 2,000,000, so the ranges hold 2,000,000 / N rows "
+        "each). Trino pushes each range down to Oracle and plans each branch as its own source fragment, so the N reads run "
+        "on different workers at the same time. This is a Trino federation technique, measured against the same engine; "
+        "it is not an engine comparison (Hive and Impala read the lake copy).", bold_prefix="Method. ")
+    pf, pr = X["proofs"].get(4, next(iter(X["proofs"].values())))
+    m = pr["manager"]
+    v = m["oracle_vsql_delta"][0] if m["oracle_vsql_delta"] else {}
+    ov = m["overlap"]
+    rows = [[str(i + 1), f"{s_['pushed_range'][0]:,} - {s_['pushed_range'][1]:,}", f"{s_['rows']:,}", str(s_["splits"]), f"{s_['scan_wall_s']:.2f}"]
+            for i, s_ in enumerate(m["oracle_scans"])]
+    R.table(["Oracle scan", "Pushed range (customer_id)", "Rows", "Splits", "Scan s"], rows, pf.name,
+            f"Proof, N = {pr['n']}: each Oracle scan carries its own range", widths=[2.2, 5.6, 3.0, 2.0, 2.2])
+    R.bullets([
+        f"Oracle V$SQL (delta over the run): one statement, {v.get('sql', '')[:0]}SELECT of the four D3 columns with a bound range "
+        f"(CUSTOMER_ID >= :1 AND CUSTOMER_ID <= :2), {v.get('executions')} executions, {v.get('rows', 0):,} rows processed in all: no "
+        "full-table read is repeated.",
+        f"The {ov['scans_with_times']} scans overlap: together they spanned {ov['span_all_scans_s']:.1f} s against {ov['sum_of_scan_durations_s']:.1f} s of summed "
+        "scan time (each scan's task start and end from Trino's query information).",
+        f"Results: {m['rows']} rows, checksum equal to D3 ({'yes' if m['checksum_equal'] else 'NO'}); as the analyst, "
+        f"{pr['analyst']['parallel_rows']} rows, equal to the analyst's single-read D3 ({'yes' if pr['analyst']['checksum_equal_to_single'] else 'NO'}): "
+        "the Ranger row filter still applies to every branch. N = 2 and N = 8 passed the same checks.",
+    ])
+    t = []
+    for x, lab in ((one, "Single Oracle read (tuned D3)"), *[(par[n], f"Parallel Oracle read, N = {n}") for n in sorted(par)], (lake, "Lake copy (floor)")):
+        t.append([lab, f"{x['wall_median_s']:.2f}", f"{x['cold_s']:.2f}", "-" if x["live_read_cost_s"] is None else f"{x['live_read_cost_s']:.2f}",
+                  f"{x['oracle_cpu_peak_pct_one_core']:.0f}% ({x['oracle_cpu_peak_pct_host']:.0f}% of host)", f"{x['host_cpu_peak_pct']}%",
+                  "yes" if x["checksum_equal"] else "NO"])
+    R.table(["D3 variant (trino-vw, 10 workers)", "Warm median s", "Cold s", "Live-read cost s", "Oracle CPU peak (one core; host)",
+             "EC2 host CPU peak", "Checksum equal"], t, X["file"].name,
+            f"D3 with the Oracle read split into N ranges ({X['d']['at'][:10]}; 1 cold + 3 warm, data cache on)", font=7.5,
+            widths=[4.4, 1.6, 1.3, 1.6, 3.4, 1.8, 1.4])
+    R.p(f"On the same engine, splitting the Oracle read cut D3 from {one['wall_median_s']:.2f} s to {best['wall_median_s']:.2f} s (best, N = {best['n']}) "
+        f"against {lake['wall_median_s']:.2f} s on the lake copy: the live-read cost (minus the lake copy) fell from {one['live_read_cost_s']:.2f} s to "
+        f"{best['live_read_cost_s']:.2f} s. Most of the gain comes at N = 2 ({par[2]['live_read_cost_s']:.2f} s); N = 4 and N = 8 add almost nothing.",
+        bold_prefix="Result. ")
+    R.p(f"The source pays for it. Oracle's CPU peaked at {one['oracle_cpu_peak_pct_one_core']:.0f}% of one core with one read, "
+        f"{par[4]['oracle_cpu_peak_pct_one_core']:.0f}% at N = 4 ({par[4]['oracle_cpu_peak_pct_host']:.0f}% of the 2-vCPU host) and "
+        f"{par[8]['oracle_cpu_peak_pct_one_core']:.0f}% at N = 8 ({par[8]['oracle_cpu_peak_pct_host']:.0f}%); the EC2 host reached {par[8]['host_cpu_peak_pct']}% at N = 8, "
+        "where Oracle's statements queued (their summed elapsed time was well above their CPU time). Oracle Free runs at most "
+        "2 CPU threads, which is where the gain flattens.", bold_prefix="Source load. ")
+    R.p("Size N to the source's spare capacity, not to the warehouse. On production sources, run parallel reads off-peak or "
+        "against a read replica.", bold_prefix="Recommendation. ")
