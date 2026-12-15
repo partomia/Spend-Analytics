@@ -202,7 +202,7 @@ def parallel():
     record("penv", json.dumps({"java": subprocess.run([java, "-version"], capture_output=True, text=True).stderr.splitlines()[0],
                                "java_source": java_src, "cpu_request": os.environ.get("CDSW_CPU_MILLICORES"),
                                "memory_request_mb": os.environ.get("CDSW_MEMORY_MB")}))
-    for n in (4, 8):
+    for n in [int(x) for x in os.environ.get("CFB_NS", "4,8").split(",")]:
         stop, samples = threading.Event(), []
         th = threading.Thread(target=coordinator_sampler, args=(stop, samples), daemon=True)
         th.start()

@@ -78,7 +78,12 @@ returned exactly 1,000,000 rows in total and the same checksum (2760238633.32). 
 | 1 connection (single query, above) | Simba Trino JDBC 2.1.8.1007 | direct | json | 1,000,000 | 7.62 | 7.20 | 138,836 | 18.3 | 18.3 | 34% of one core | not sampled |
 | 4 parallel connections (not a single-query result) | Simba Trino JDBC 2.1.8.1007 | direct | json | 1,000,000 (249,712 + 250,464 + 249,734 + 250,090) | 2.80 | 2.22 (2.14-2.28) | 450,477 | 59.4 | 15.1 | 154% of one core (19% of the host) | 17% avg, 23% peak of 16 processors |
 | 8 parallel connections (not a single-query result) | Simba Trino JDBC 2.1.8.1007 | direct | json | 1,000,000 (124,808 + 125,636 + 125,039 + 125,024 + 124,904 + 124,828 + 124,695 + 125,066) | 2.13 | 1.47 (1.43-1.53) | 678,480 | 89.5 | 11.6 | 232% of one core (29% of the host) | 29% avg, 40% peak of 16 processors |
+| 16 parallel connections (not a single-query result; run `20261215T073224Z`) | Simba Trino JDBC 2.1.8.1007 | direct | json | 1,000,000 (16 slices of 61,995-62,890) | 2.08 | 1.55 (1.19-1.63) | 645,842 | 85.2 | 5.5 | 452% of one core (56% of the host) | 36% avg, 60% peak of 16 processors |
 
+- **N = 16 is slower than N = 8** (median 1.55 s against 1.47 s), so no larger N was run. Each stream fell to
+  5.5 MB/s while the client used 452% of one core, more than the job's 4-vCPU request
+  (inferred: the client host becomes the limit beyond 8 connections). Every N = 16 run returned exactly 1,000,000 rows
+  and the same checksum. Evidence: `client_fetch_parallel_20261215T073224Z.json`.
 - MB/s use the row width as text (132 bytes/row), as above. Per-stream MB/s = each slice's
   bytes over its own fetch time (median over the slices of the warm runs).
 - **Coordinator CPU** from its `/v1/status` (process CPU load, sampled every 0.5 s during each run; the coordinator

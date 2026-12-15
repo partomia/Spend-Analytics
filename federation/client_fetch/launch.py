@@ -92,7 +92,7 @@ def parallel():
     upload(build / "ParallelFetch.class", "federation/client_fetch/ParallelFetch.class")
     jobs = {j["name"]: j for j in wb("GET", f"/projects/{PID}/jobs", params={"page_size": 100}).get("jobs", [])}
     job = jobs[JOB]
-    env = {k: os.environ[k] for k in ("TRINO_HOST", "TRINO_PORT", "TRINO_USER", "TRINO_PASSWORD")} | {"CFB_MODE": "parallel"}
+    env = {k: os.environ[k] for k in ("TRINO_HOST", "TRINO_PORT", "TRINO_USER", "TRINO_PASSWORD")} | {"CFB_MODE": "parallel", "CFB_NS": os.environ.get("CFB_NS", "4,8")}
     r = wb("POST", f"/projects/{PID}/jobs/{job['id']}/runs", body={"environment": env})
     log(f"job {JOB} run {r['id']} started, parallel mode")
     t0, st = time.time(), ""
