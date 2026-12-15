@@ -26,7 +26,7 @@ SETTINGS = [  # label, fetch size (0 = driver default), extra URL properties; ti
 ]
 # not timed: one run with the driver log on, to record which protocol the driver actually used
 PROTOCOL_PROBE = ("spooling_on_logged", 0, "EnableSpooling=1;LogLevel=6;LogPath=/tmp/simba_log")
-JAR = os.path.join(os.getcwd(), "drivers", "TrinoJDBC42.jar")   # uploaded by Ravi; EULA-licensed, never in git
+JAR = os.path.join(os.getcwd(), "drivers", "TrinoJDBC42.jar")   # uploaded to the CAI project (verified size and sha256); EULA-licensed, never in git
 RUNS = 6
 RUN_ID = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
 
@@ -174,6 +174,55 @@ def main():
     print("run_id", RUN_ID, "results", len(results))
 
 
+def coordinator_sampler(stop, samples):
+    """Coordinator CPU from its /v1/status (read-only), every 0.5 s: process and system CPU load, 0-1 of its processors."""
+    import requests
+    u, p = os.environ["TRINO_USER"], os.environ["TRINO_PASSWORD"]
+    url = f"https://{os.environ['TRINO_HOST']}:{os.environ.get('TRINO_PORT', 443)}/v1/status"
+    s_ = requests.Session()
+    while not stop.is_set():
+        try:
+            d = s_.get(url, auth=(u, p), headers={"X-Trino-User": u}, timeout=10).json()
+            samples.append((int(time.time() * 1000), d.get("processCpuLoad"), d.get("systemCpuLoad"), d.get("processors")))
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(0.5)
+
+
+def parallel():
+    """N parallel connections (N = 4, 8), each a disjoint slice; 1 cold + 5 warm per N; coordinator CPU sampled."""
+    import shutil
+    import threading
+    jh, java_src = java_home()
+    java = os.path.join(jh, "bin", "java")
+    build = "/tmp/cfb_build"
+    os.makedirs(build, exist_ok=True)
+    shutil.copy(os.path.join(HERE, "ParallelFetch.class"), build)
+    trust = f"SSLTrustStorePath={jh}/lib/security/cacerts;SSLTrustStorePwd=changeit;EnableSpooling=0"
+    record("penv", json.dumps({"java": subprocess.run([java, "-version"], capture_output=True, text=True).stderr.splitlines()[0],
+                               "java_source": java_src, "cpu_request": os.environ.get("CDSW_CPU_MILLICORES"),
+                               "memory_request_mb": os.environ.get("CDSW_MEMORY_MB")}))
+    for n in (4, 8):
+        stop, samples = threading.Event(), []
+        th = threading.Thread(target=coordinator_sampler, args=(stop, samples), daemon=True)
+        th.start()
+        p = subprocess.run([java, "-cp", f"{JAR}:{build}", "ParallelFetch", str(n), str(RUNS), trust],
+                           capture_output=True, text=True, timeout=1800, env=os.environ)
+        stop.set()
+        th.join(5)
+        runs = [json.loads(ln) for ln in p.stdout.splitlines() if ln.startswith("{")]
+        if not runs:
+            record("error", f"N={n}: " + p.stderr[-1500:].replace(os.environ["TRINO_PASSWORD"], "***"))
+            continue
+        for r in runs:
+            w = [x for x in samples if r.get("start_epoch_ms", 0) <= x[0] <= r.get("end_epoch_ms", 0) and x[1] is not None]
+            r["coordinator_cpu"] = {"samples": len(w), "processors": w[0][3] if w else None,
+                                    "process_load_max_pct": round(100 * max(x[1] for x in w), 1) if w else None,
+                                    "process_load_avg_pct": round(100 * sum(x[1] for x in w) / len(w), 1) if w else None,
+                                    "system_load_max_pct": round(100 * max(x[2] for x in w), 1) if w else None}
+            record("prun", json.dumps(r))
+
+
 def record(kind, payload):
     cur = trino().cursor()
     cur.execute("CREATE TABLE IF NOT EXISTS iceberg.rsingh_spend_anl_fed.bench_fetch_results (run_id varchar, kind varchar, payload varchar)")
@@ -186,7 +235,7 @@ if __name__ == "__main__":
     import traceback
     try:
         record("stage", "started")
-        main()
+        parallel() if os.environ.get("CFB_MODE") == "parallel" else main()
     except Exception:  # noqa: BLE001  the job log is not readable through the API: the error goes to the results table
         record("error", traceback.format_exc()[-3000:].replace(os.environ.get("TRINO_PASSWORD", "\0"), "***"))
         raise

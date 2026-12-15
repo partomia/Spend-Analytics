@@ -65,12 +65,55 @@ Measured 2026-12-15 (run `20261215T071157Z`). Evidence: `client_fetch_20261215T0
   (`the transactions table WHERE txn_date = DATE '2026-06-15' LIMIT 1000000`); 14 columns:
   txn_id bigint, txn_ts timestamp(6) with time zone, txn_date date, customer_id bigint, merchant_id bigint, mcc integer, channel varchar, category varchar, amount_inr decimal(14,2), fee_inr decimal(10,2), status varchar, is_international boolean, city varchar, risk_score double. Stored as 2 Iceberg files, 16 MB.
 
+## N parallel connections (client-side split; measured 2026-12-15, run `20261215T072704Z`)
+
+The table split into N disjoint slices on `mod(txn_id, N) = i`, one connection and one query per slice, all
+connections opened first and the slices started together (same CAI job, Simba driver, direct protocol,
+`EnableSpooling=0`). Wall time = from the start to the last slice's last row. 1 cold + 5 warm per N; every run
+returned exactly 1,000,000 rows in total and the same checksum (2760238633.32). Evidence:
+`client_fetch_parallel_20261215T072704Z.json`.
+
+| Setting | Driver | Protocol | Encoding | Rows (per slice) | Cold wall s | Wall median s (min-max) | Rows/s | MB/s | Per-stream MB/s | Client CPU | Coordinator CPU |
+|---|---|---|---|---|---:|---:|---:|---:|---:|---|---|
+| 1 connection (single query, above) | Simba Trino JDBC 2.1.8.1007 | direct | json | 1,000,000 | 7.62 | 7.20 | 138,836 | 18.3 | 18.3 | 34% of one core | not sampled |
+| 4 parallel connections (not a single-query result) | Simba Trino JDBC 2.1.8.1007 | direct | json | 1,000,000 (249,712 + 250,464 + 249,734 + 250,090) | 2.80 | 2.22 (2.14-2.28) | 450,477 | 59.4 | 15.1 | 154% of one core (19% of the host) | 17% avg, 23% peak of 16 processors |
+| 8 parallel connections (not a single-query result) | Simba Trino JDBC 2.1.8.1007 | direct | json | 1,000,000 (124,808 + 125,636 + 125,039 + 125,024 + 124,904 + 124,828 + 124,695 + 125,066) | 2.13 | 1.47 (1.43-1.53) | 678,480 | 89.5 | 11.6 | 232% of one core (29% of the host) | 29% avg, 40% peak of 16 processors |
+
+- MB/s use the row width as text (132 bytes/row), as above. Per-stream MB/s = each slice's
+  bytes over its own fetch time (median over the slices of the warm runs).
+- **Coordinator CPU** from its `/v1/status` (process CPU load, sampled every 0.5 s during each run; the coordinator
+  has 16 processors). It grows with the number of streams: every result row passes through the
+  coordinator in the direct protocol.
+- Aggregate throughput rose 3.2x with 4 connections and 4.9x with 8, while each
+  stream ran at 15 and 12 MB/s (one connection: 18 MB/s). So a single
+  connection, not the coordinator's capacity, limits the single-query rate here (inferred: the direct protocol is one
+  sequential HTTP stream per query).
+- This is N queries on N connections, the way a client can parallelise today without server changes; it is not the
+  speed of one query. With 8 connections the 1M rows arrived in 1.47 s, against Snowflake's published
+  0.96-1.12 s for one fetch (conditions unknown).
+
+## Spooling (server-side; not enabled, not configured here)
+
+- The spooling protocol is a server-side feature: workers write the result as compressed segments to object storage
+  and the client downloads them in parallel, so a large result no longer flows through the coordinator as one
+  stream. Trino's documentation positions it as the way to speed up large result sets. On trino-vw it is **not
+  enabled** (read-only check above), and nothing was configured here.
+- What the warehouse exposes (`describe-vw-config`, read-only, 2026-12-15): the coordinator has 26 configuration
+  blocks (the worker 17), among them `trino-config-properties` (config.properties, editable key-value pairs; today
+  19 keys on the coordinator, 11 on the worker, none `protocol.spooling.*`). There is **no
+  `spooling-manager.properties` block** (the file that names the spooling manager, its storage location and its S3
+  settings). So `protocol.spooling.enabled` and `protocol.spooling.shared-secret-key` look addable as custom
+  properties in config.properties, but the spooling manager itself cannot be configured through the exposed blocks:
+  enabling spooling would need Cloudera to support that file (or an equivalent) on the VW. Not tested, nothing
+  changed; note that Trino refuses to start on a property it does not use, so such a change belongs with Cloudera.
+
 ## Comparison with Snowflake
 
 | | Rows | Fetch s | Rows/s | MB/s | Conditions |
 |---|---:|---:|---:|---:|---|
 | Snowflake (published) | 1,000,000 | 0.96-1.12 | about 0.9-1.0 million | unknown | not stated in the source: row width, columns, warehouse size, result format, result cache |
-| Trino, Simba JDBC, direct protocol (this study) | 1,000,000 | 7.03-7.20 | about 139,000-142,000 | about 18-19 (text width) | 14 columns, 132 bytes/row as text, result cache: none (Trino has none), client in the same region |
+| Trino, Simba JDBC, direct protocol, one connection (this study) | 1,000,000 | 7.03-7.20 | about 139,000-142,000 | about 18-19 (text width) | 14 columns, 132 bytes/row as text, result cache: none (Trino has none), client in the same region |
+| Trino, Simba JDBC, direct protocol, 8 parallel connections (this study; not one query) | 1,000,000 | 1.43-1.53 | about 678,000 | about 90 (text width) | as above; 8 queries on 8 connections |
 
 Source of the Snowflake figure: a Snowflake graphic ("1 million rows. About 1 second. JDBC fetch time:
 0.96-1.12 seconds", Universal Core driver benchmarks). Its conditions are not given, so the comparison is on
@@ -88,4 +131,5 @@ effect is not measured.
 
 - One client host, one table shape, one time of day; 5 warm runs per setting.
 - The open-source Trino JDBC driver was not run (no jar available; nothing downloaded).
+- The parallel rows are N queries on N connections; the client splits the table on a numeric key it knows.
 - The study table and the results table are on the post-PoC clean-up list.

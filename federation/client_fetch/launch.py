@@ -81,6 +81,72 @@ def run():
     collect()
 
 
+def parallel():
+    """N parallel connections (N = 4, 8): upload, run the CAI job in parallel mode, collect."""
+    import subprocess
+    import tempfile
+    build = Path(tempfile.mkdtemp(prefix="cfbp_"))
+    subprocess.run(["javac", "--release", "8", "-d", str(build), str(HERE / "ParallelFetch.java")], check=True)   # java.sql only
+    for f in ("ParallelFetch.java", "run_fetch.py"):
+        upload(HERE / f, f"federation/client_fetch/{f}")
+    upload(build / "ParallelFetch.class", "federation/client_fetch/ParallelFetch.class")
+    jobs = {j["name"]: j for j in wb("GET", f"/projects/{PID}/jobs", params={"page_size": 100}).get("jobs", [])}
+    job = jobs[JOB]
+    env = {k: os.environ[k] for k in ("TRINO_HOST", "TRINO_PORT", "TRINO_USER", "TRINO_PASSWORD")} | {"CFB_MODE": "parallel"}
+    r = wb("POST", f"/projects/{PID}/jobs/{job['id']}/runs", body={"environment": env})
+    log(f"job {JOB} run {r['id']} started, parallel mode")
+    t0, st = time.time(), ""
+    while time.time() - t0 < 3600:
+        st = wb("GET", f"/projects/{PID}/jobs/{job['id']}/runs/{r['id']}").get("status", "")
+        if st.upper().replace("ENGINE_", "") in ("SUCCEEDED", "FAILED", "TIMEDOUT", "STOPPED"):
+            break
+        time.sleep(20)
+    log(f"job run: {st} after {int(time.time() - t0)} s")
+    collect_parallel()
+
+
+def collect_parallel():
+    from run_uc2_uc3 import trino
+    c = trino("iceberg", "rsingh_spend_anl_fed").cursor()
+    c.execute("SELECT max(run_id) FROM iceberg.rsingh_spend_anl_fed.bench_fetch_results WHERE kind IN ('prun', 'error')")
+    rid = c.fetchall()[0][0]
+    c.execute(f"SELECT kind, payload FROM iceberg.rsingh_spend_anl_fed.bench_fetch_results WHERE run_id = '{rid}'")
+    rows = c.fetchall()
+    for k, p in rows:
+        if k == "error":
+            log("job error:\n" + p)
+    runs = [json.loads(p) for k, p in rows if k == "prun"]
+    penv = next((json.loads(p) for k, p in rows if k == "penv"), {})
+    table = json.loads((EV / "table_bench_fetch_1m.json").read_text())
+    summary = []
+    for n in sorted({r["n"] for r in runs}):
+        rs = sorted((r for r in runs if r["n"] == n and "wall_s" in r), key=lambda r: r["run"])
+        warm = rs[1:]
+        bad = [r["run"] for r in rs if r["rows"] != table["rows"] or r["checksum"] != table["checksum_sum_amount_inr"]]
+        w_med = median(r["wall_s"] for r in warm)
+        stream_mb = [table["avg_text_bytes_per_row"] * s["rows"] / 1e6 / s["s"] for r in warm for s in r["slices"]]
+        cc = [r["coordinator_cpu"] for r in warm if r["coordinator_cpu"]["samples"]]
+        summary.append({"label": f"{n} parallel connections", "n": n, "rows": rs[0]["rows"],
+                        "cold_wall_s": round(rs[0]["wall_s"], 2), "wall_min_s": round(min(r["wall_s"] for r in warm), 2),
+                        "wall_median_s": round(w_med, 2), "wall_max_s": round(max(r["wall_s"] for r in warm), 2),
+                        "rows_per_s": round(table["rows"] / w_med), "mb_per_s_text": round(table["total_text_mb"] / w_med, 1),
+                        "per_stream_mb_per_s_median": round(median(stream_mb), 1),
+                        "slice_rows": [s["rows"] for s in rs[0]["slices"]],
+                        "client_cpu_pct_one_core_median": round(median(r["client_cpu_pct_of_one_core"] for r in warm), 1),
+                        "client_cpu_pct_host_median": round(median(r["client_cpu_pct_of_host"] for r in warm), 1),
+                        "coordinator_process_cpu_max_pct": max((x["process_load_max_pct"] for x in cc), default=None),
+                        "coordinator_process_cpu_avg_pct": round(median(x["process_load_avg_pct"] for x in cc), 1) if cc else None,
+                        "coordinator_processors": cc[0]["processors"] if cc else None,
+                        "all_runs_1m_rows_and_checksum": not bad, "bad_runs": bad})
+    out = {"run_id": rid, "collected_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "kind": "N parallel connections",
+           "environment": penv, "summary": summary, "runs": runs}
+    p = EV / f"client_fetch_parallel_{rid}.json"
+    p.write_text(json.dumps(out, indent=1, default=str))
+    for s in summary:
+        log(json.dumps(s))
+    log(f"saved {p.relative_to(ROOT)}")
+
+
 def collect():
     from run_uc2_uc3 import trino
     c = trino("iceberg", "rsingh_spend_anl_fed").cursor()
@@ -150,4 +216,4 @@ def _m(rs, k):
 
 
 if __name__ == "__main__":
-    {"run": run, "collect": collect}[sys.argv[1]]()
+    {"run": run, "collect": collect, "parallel": parallel, "collect-parallel": collect_parallel}[sys.argv[1]]()
