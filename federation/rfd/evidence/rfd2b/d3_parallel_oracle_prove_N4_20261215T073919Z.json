@@ -1,0 +1,119 @@
+{
+ "n": 4,
+ "ranges": [
+  [
+   1,
+   500000
+  ],
+  [
+   500001,
+   1000000
+  ],
+  [
+   1000001,
+   1500000
+  ],
+  [
+   1500001,
+   2000000
+  ]
+ ],
+ "manager": {
+  "label": "N=4 manager",
+  "query_id": "20261215_073907_00521_5xccg",
+  "wall_s": 4.87,
+  "rows": 316,
+  "elapsed_s": 4.51,
+  "trino_cpu_s": 51.83,
+  "checksum": {
+   "rows": 316,
+   "customers": 1591359,
+   "txns": 20805082,
+   "spend_90d": 139966112066.0,
+   "avg_categories_used": 849.0
+  },
+  "t0": 1797320347,
+  "t1": 1797320352,
+  "oracle_scans": [
+   {
+    "stage": "20261215_073907_00521_5xccg.6",
+    "pushed_range": [
+     1,
+     500000
+    ],
+    "constraint_in_plan": true,
+    "rows": 500000,
+    "bytes": 20880364.0,
+    "splits": 1,
+    "scan_wall_s": 2.15,
+    "start": 1797320348.010288,
+    "end": 1797320350.268
+   },
+   {
+    "stage": "20261215_073907_00521_5xccg.7",
+    "pushed_range": [
+     500001,
+     1000000
+    ],
+    "constraint_in_plan": true,
+    "rows": 500000,
+    "bytes": 20878993.0,
+    "splits": 1,
+    "scan_wall_s": 1.47,
+    "start": 1797320348.009028,
+    "end": 1797320349.582
+   },
+   {
+    "stage": "20261215_073907_00521_5xccg.8",
+    "pushed_range": [
+     1000001,
+     1500000
+    ],
+    "constraint_in_plan": true,
+    "rows": 500000,
+    "bytes": 20880843.0,
+    "splits": 1,
+    "scan_wall_s": 2.48,
+    "start": 1797320348.042426,
+    "end": 1797320350.64
+   },
+   {
+    "stage": "20261215_073907_00521_5xccg.9",
+    "pushed_range": [
+     1500001,
+     2000000
+    ],
+    "constraint_in_plan": true,
+    "rows": 500000,
+    "bytes": 20878822.0,
+    "splits": 1,
+    "scan_wall_s": 1.84,
+    "start": 1797320348.010303,
+    "end": 1797320349.962
+   }
+  ],
+  "overlap": {
+   "scans_with_times": 4,
+   "latest_start_before_earliest_end": true,
+   "span_all_scans_s": 2.63,
+   "sum_of_scan_durations_s": 8.38
+  },
+  "checksum_equal": true,
+  "oracle_vsql_delta": [
+   {
+    "sql_id": "0gq373bbs8xbs",
+    "sql": "SELECT \"CUSTOMER_ID\", \"SEGMENT\", \"HOME_STATE\", \"COUNTRY_OF_RESIDENCE\" FROM \"FED_DEMO\".\"CUSTOMER_PROFILE\" WHERE (\"CUSTOMER_ID\" >= :1 AND \"CUSTOMER_ID\" <= :2 )",
+    "executions": 4,
+    "elapsed_us": 2655554,
+    "cpu_us": 1861613,
+    "rows": 2000000,
+    "fetches": 84
+   }
+  ]
+ },
+ "analyst": {
+  "single_rows": 51,
+  "parallel_rows": 51,
+  "checksum_equal_to_single": true
+ }
+}

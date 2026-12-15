@@ -1,0 +1,83 @@
+{
+ "n": 2,
+ "ranges": [
+  [
+   1,
+   1000000
+  ],
+  [
+   1000001,
+   2000000
+  ]
+ ],
+ "manager": {
+  "label": "N=2 manager",
+  "query_id": "20261215_073926_00524_5xccg",
+  "wall_s": 3.66,
+  "rows": 316,
+  "elapsed_s": 3.39,
+  "trino_cpu_s": 47.63,
+  "checksum": {
+   "rows": 316,
+   "customers": 1591359,
+   "txns": 20805082,
+   "spend_90d": 139966112066.0,
+   "avg_categories_used": 849.0
+  },
+  "t0": 1797320365,
+  "t1": 1797320370,
+  "oracle_scans": [
+   {
+    "stage": "20261215_073926_00524_5xccg.6",
+    "pushed_range": [
+     1,
+     1000000
+    ],
+    "constraint_in_plan": true,
+    "rows": 1000000,
+    "bytes": 41759357.0,
+    "splits": 1,
+    "scan_wall_s": 2.13,
+    "start": 1797320366.313145,
+    "end": 1797320368.566
+   },
+   {
+    "stage": "20261215_073926_00524_5xccg.7",
+    "pushed_range": [
+     1000001,
+     2000000
+    ],
+    "constraint_in_plan": true,
+    "rows": 1000000,
+    "bytes": 41759665.0,
+    "splits": 1,
+    "scan_wall_s": 2.55,
+    "start": 1797320366.315052,
+    "end": 1797320369.06
+   }
+  ],
+  "overlap": {
+   "scans_with_times": 2,
+   "latest_start_before_earliest_end": true,
+   "span_all_scans_s": 2.75,
+   "sum_of_scan_durations_s": 5.0
+  },
+  "checksum_equal": true,
+  "oracle_vsql_delta": [
+   {
+    "sql_id": "0gq373bbs8xbs",
+    "sql": "SELECT \"CUSTOMER_ID\", \"SEGMENT\", \"HOME_STATE\", \"COUNTRY_OF_RESIDENCE\" FROM \"FED_DEMO\".\"CUSTOMER_PROFILE\" WHERE (\"CUSTOMER_ID\" >= :1 AND \"CUSTOMER_ID\" <= :2 )",
+    "executions": 2,
+    "elapsed_us": 1636677,
+    "cpu_us": 1246234,
+    "rows": 2000000,
+    "fetches": 82
+   }
+  ]
+ },
+ "analyst": {
+  "single_rows": 51,
+  "parallel_rows": 51,
+  "checksum_equal_to_single": true
+ }
+}

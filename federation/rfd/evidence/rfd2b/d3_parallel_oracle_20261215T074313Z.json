@@ -1,0 +1,1481 @@
+{
+ "at": "2026-12-15T07:41:51Z",
+ "warehouse": "federal-trino (10 workers)",
+ "method": "1 cold + 3 warm per variant, data cache on, no suspend; docker stats (oracle container, 100% = one core) and vmstat (EC2 host, % of its 2 vCPU) sampled about every second",
+ "runs": [
+  {
+   "label": "D3 tuned, single Oracle read",
+   "query_id": "20261215_074154_00550_5xccg",
+   "wall_s": 4.31,
+   "rows": 316,
+   "elapsed_s": 3.99,
+   "trino_cpu_s": 36.01,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "t0": 1797320514,
+   "t1": 1797320519,
+   "n": 1,
+   "run": 1,
+   "checksum_equal": true,
+   "oracle_scans": [
+    {
+     "stage": "20261215_074154_00550_5xccg.6",
+     "pushed_range": null,
+     "constraint_in_plan": false,
+     "rows": 2000000,
+     "bytes": 83519022.0,
+     "splits": 1,
+     "scan_wall_s": 3.58,
+     "start": 1797320515.085191,
+     "end": 1797320518.867
+    }
+   ],
+   "overlap": {
+    "scans_with_times": 1,
+    "span_all_scans_s": 3.78,
+    "sum_of_scan_durations_s": 3.78
+   },
+   "oracle_cpu_pct_one_core_max": 30.93,
+   "host_cpu_pct_max": 30
+  },
+  {
+   "label": "D3 tuned, single Oracle read",
+   "query_id": "20261215_074200_00551_5xccg",
+   "wall_s": 4.29,
+   "rows": 316,
+   "elapsed_s": 3.76,
+   "trino_cpu_s": 35.82,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "t0": 1797320519,
+   "t1": 1797320524,
+   "n": 1,
+   "run": 2,
+   "checksum_equal": true,
+   "oracle_scans": [
+    {
+     "stage": "20261215_074200_00551_5xccg.6",
+     "pushed_range": null,
+     "constraint_in_plan": false,
+     "rows": 2000000,
+     "bytes": 83519022.0,
+     "splits": 1,
+     "scan_wall_s": 3.4,
+     "start": 1797320520.393602,
+     "end": 1797320523.99
+    }
+   ],
+   "overlap": {
+    "scans_with_times": 1,
+    "span_all_scans_s": 3.6,
+    "sum_of_scan_durations_s": 3.6
+   },
+   "oracle_cpu_pct_one_core_max": 33.98,
+   "host_cpu_pct_max": 26
+  },
+  {
+   "label": "D3 tuned, single Oracle read",
+   "query_id": "20261215_074204_00552_5xccg",
+   "wall_s": 3.84,
+   "rows": 316,
+   "elapsed_s": 3.7,
+   "trino_cpu_s": 35.99,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "t0": 1797320524,
+   "t1": 1797320528,
+   "n": 1,
+   "run": 3,
+   "checksum_equal": true,
+   "oracle_scans": [
+    {
+     "stage": "20261215_074204_00552_5xccg.6",
+     "pushed_range": null,
+     "constraint_in_plan": false,
+     "rows": 2000000,
+     "bytes": 83519022.0,
+     "splits": 1,
+     "scan_wall_s": 3.34,
+     "start": 1797320525.158624,
+     "end": 1797320528.693
+    }
+   ],
+   "overlap": {
+    "scans_with_times": 1,
+    "span_all_scans_s": 3.53,
+    "sum_of_scan_durations_s": 3.53
+   },
+   "oracle_cpu_pct_one_core_max": 31.12,
+   "host_cpu_pct_max": 28
+  },
+  {
+   "label": "D3 tuned, single Oracle read",
+   "query_id": "20261215_074209_00553_5xccg",
+   "wall_s": 4.57,
+   "rows": 316,
+   "elapsed_s": 4.44,
+   "trino_cpu_s": 36.05,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "t0": 1797320529,
+   "t1": 1797320535,
+   "n": 1,
+   "run": 4,
+   "checksum_equal": true,
+   "oracle_scans": [
+    {
+     "stage": "20261215_074209_00553_5xccg.6",
+     "pushed_range": null,
+     "constraint_in_plan": false,
+     "rows": 2000000,
+     "bytes": 83519022.0,
+     "splits": 1,
+     "scan_wall_s": 3.96,
+     "start": 1797320529.895194,
+     "end": 1797320534.136
+    }
+   ],
+   "overlap": {
+    "scans_with_times": 1,
+    "span_all_scans_s": 4.24,
+    "sum_of_scan_durations_s": 4.24
+   },
+   "oracle_cpu_pct_one_core_max": 73.41,
+   "host_cpu_pct_max": 27
+  },
+  {
+   "label": "D3, parallel Oracle read",
+   "query_id": "20261215_074216_00554_5xccg",
+   "wall_s": 3.0,
+   "rows": 316,
+   "elapsed_s": 2.87,
+   "trino_cpu_s": 36.5,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "t0": 1797320535,
+   "t1": 1797320539,
+   "n": 2,
+   "run": 1,
+   "checksum_equal": true,
+   "oracle_scans": [
+    {
+     "stage": "20261215_074216_00554_5xccg.6",
+     "pushed_range": [
+      1,
+      1000000
+     ],
+     "constraint_in_plan": true,
+     "rows": 1000000,
+     "bytes": 41759357.0,
+     "splits": 1,
+     "scan_wall_s": 2.14,
+     "start": 1797320536.310267,
+     "end": 1797320538.555
+    },
+    {
+     "stage": "20261215_074216_00554_5xccg.7",
+     "pushed_range": [
+      1000001,
+      2000000
+     ],
+     "constraint_in_plan": true,
+     "rows": 1000000,
+     "bytes": 41759665.0,
+     "splits": 1,
+     "scan_wall_s": 1.98,
+     "start": 1797320536.311507,
+     "end": 1797320538.394
+    }
+   ],
+   "overlap": {
+    "scans_with_times": 2,
+    "latest_start_before_earliest_end": true,
+    "span_all_scans_s": 2.24,
+    "sum_of_scan_durations_s": 4.33
+   },
+   "oracle_cpu_pct_one_core_max": 77.26,
+   "host_cpu_pct_max": 48
+  },
+  {
+   "label": "D3, parallel Oracle read",
+   "query_id": "20261215_074219_00555_5xccg",
+   "wall_s": 2.91,
+   "rows": 316,
+   "elapsed_s": 2.76,
+   "trino_cpu_s": 35.97,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "t0": 1797320539,
+   "t1": 1797320542,
+   "n": 2,
+   "run": 2,
+   "checksum_equal": true,
+   "oracle_scans": [
+    {
+     "stage": "20261215_074219_00555_5xccg.6",
+     "pushed_range": [
+      1,
+      1000000
+     ],
+     "constraint_in_plan": true,
+     "rows": 1000000,
+     "bytes": 41759357.0,
+     "splits": 1,
+     "scan_wall_s": 2.12,
+     "start": 1797320540.063049,
+     "end": 1797320542.299
+    },
+    {
+     "stage": "20261215_074219_00555_5xccg.7",
+     "pushed_range": [
+      1000001,
+      2000000
+     ],
+     "constraint_in_plan": true,
+     "rows": 1000000,
+     "bytes": 41759665.0,
+     "splits": 1,
+     "scan_wall_s": 2.05,
+     "start": 1797320540.057535,
+     "end": 1797320542.214
+    }
+   ],
+   "overlap": {
+    "scans_with_times": 2,
+    "latest_start_before_earliest_end": true,
+    "span_all_scans_s": 2.24,
+    "sum_of_scan_durations_s": 4.39
+   },
+   "oracle_cpu_pct_one_core_max": 77.26,
+   "host_cpu_pct_max": 46
+  },
+  {
+   "label": "D3, parallel Oracle read",
+   "query_id": "20261215_074223_00556_5xccg",
+   "wall_s": 2.94,
+   "rows": 316,
+   "elapsed_s": 2.81,
+   "trino_cpu_s": 35.69,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "t0": 1797320543,
+   "t1": 1797320546,
+   "n": 2,
+   "run": 3,
+   "checksum_equal": true,
+   "oracle_scans": [
+    {
+     "stage": "20261215_074223_00556_5xccg.6",
+     "pushed_range": [
+      1,
+      1000000
+     ],
+     "constraint_in_plan": true,
+     "rows": 1000000,
+     "bytes": 41759357.0,
+     "splits": 1,
+     "scan_wall_s": 1.94,
+     "start": 1797320543.76274,
+     "end": 1797320545.798
+    },
+    {
+     "stage": "20261215_074223_00556_5xccg.7",
+     "pushed_range": [
+      1000001,
+      2000000
+     ],
+     "constraint_in_plan": true,
+     "rows": 1000000,
+     "bytes": 41759665.0,
+     "splits": 1,
+     "scan_wall_s": 2.02,
+     "start": 1797320543.763206,
+     "end": 1797320545.887
+    }
+   ],
+   "overlap": {
+    "scans_with_times": 2,
+    "latest_start_before_earliest_end": true,
+    "span_all_scans_s": 2.12,
+    "sum_of_scan_durations_s": 4.16
+   },
+   "oracle_cpu_pct_one_core_max": 60.62,
+   "host_cpu_pct_max": 42
+  },
+  {
+   "label": "D3, parallel Oracle read",
+   "query_id": "20261215_074227_00557_5xccg",
+   "wall_s": 2.87,
+   "rows": 316,
+   "elapsed_s": 2.71,
+   "trino_cpu_s": 35.82,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "t0": 1797320547,
+   "t1": 1797320550,
+   "n": 2,
+   "run": 4,
+   "checksum_equal": true,
+   "oracle_scans": [
+    {
+     "stage": "20261215_074227_00557_5xccg.6",
+     "pushed_range": [
+      1,
+      1000000
+     ],
+     "constraint_in_plan": true,
+     "rows": 1000000,
+     "bytes": 41759357.0,
+     "splits": 1,
+     "scan_wall_s": 1.97,
+     "start": 1797320547.825316,
+     "end": 1797320549.898
+    },
+    {
+     "stage": "20261215_074227_00557_5xccg.7",
+     "pushed_range": [
+      1000001,
+      2000000
+     ],
+     "constraint_in_plan": true,
+     "rows": 1000000,
+     "bytes": 41759665.0,
+     "splits": 1,
+     "scan_wall_s": 1.99,
+     "start": 1797320547.823309,
+     "end": 1797320549.92
+    }
+   ],
+   "overlap": {
+    "scans_with_times": 2,
+    "latest_start_before_earliest_end": true,
+    "span_all_scans_s": 2.1,
+    "sum_of_scan_durations_s": 4.17
+   },
+   "oracle_cpu_pct_one_core_max": 27.04,
+   "host_cpu_pct_max": 47
+  },
+  {
+   "label": "D3, parallel Oracle read",
+   "query_id": "20261215_074231_00558_5xccg",
+   "wall_s": 2.93,
+   "rows": 316,
+   "elapsed_s": 2.74,
+   "trino_cpu_s": 35.88,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "t0": 1797320551,
+   "t1": 1797320554,
+   "n": 4,
+   "run": 1,
+   "checksum_equal": true,
+   "oracle_scans": [
+    {
+     "stage": "20261215_074231_00558_5xccg.6",
+     "pushed_range": [
+      1,
+      500000
+     ],
+     "constraint_in_plan": true,
+     "rows": 500000,
+     "bytes": 20880364.0,
+     "splits": 1,
+     "scan_wall_s": 1.56,
+     "start": 1797320551.594317,
+     "end": 1797320553.208
+    },
+    {
+     "stage": "20261215_074231_00558_5xccg.7",
+     "pushed_range": [
+      500001,
+      1000000
+     ],
+     "constraint_in_plan": true,
+     "rows": 500000,
+     "bytes": 20878993.0,
+     "splits": 1,
+     "scan_wall_s": 1.58,
+     "start": 1797320551.597386,
+     "end": 1797320553.231
+    },
+    {
+     "stage": "20261215_074231_00558_5xccg.8",
+     "pushed_range": [
+      1000001,
+      1500000
+     ],
+     "constraint_in_plan": true,
+     "rows": 500000,
+     "bytes": 20880843.0,
+     "splits": 1,
+     "scan_wall_s": 1.6,
+     "start": 1797320551.593649,
+     "end": 1797320553.252
+    },
+    {
+     "stage": "20261215_074231_00558_5xccg.9",
+     "pushed_range": [
+      1500001,
+      2000000
+     ],
+     "constraint_in_plan": true,
+     "rows": 500000,
+     "bytes": 20878822.0,
+     "splits": 1,
+     "scan_wall_s": 1.62,
+     "start": 1797320551.593638,
+     "end": 1797320553.268
+    }
+   ],
+   "overlap": {
+    "scans_with_times": 4,
+    "latest_start_before_earliest_end": true,
+    "span_all_scans_s": 1.67,
+    "sum_of_scan_durations_s": 6.58
+   },
+   "oracle_cpu_pct_one_core_max": 155.71,
+   "host_cpu_pct_max": 75
+  },
+  {
+   "label": "D3, parallel Oracle read",
+   "query_id": "20261215_074235_00559_5xccg",
+   "wall_s": 2.91,
+   "rows": 316,
+   "elapsed_s": 2.73,
+   "trino_cpu_s": 36.1,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "t0": 1797320554,
+   "t1": 1797320558,
+   "n": 4,
+   "run": 2,
+   "checksum_equal": true,
+   "oracle_scans": [
+    {
+     "stage": "20261215_074235_00559_5xccg.6",
+     "pushed_range": [
+      1,
+      500000
+     ],
+     "constraint_in_plan": true,
+     "rows": 500000,
+     "bytes": 20880364.0,
+     "splits": 1,
+     "scan_wall_s": 1.59,
+     "start": 1797320555.325289,
+     "end": 1797320556.977
+    },
+    {
+     "stage": "20261215_074235_00559_5xccg.7",
+     "pushed_range": [
+      500001,
+      1000000
+     ],
+     "constraint_in_plan": true,
+     "rows": 500000,
+     "bytes": 20878993.0,
+     "splits": 1,
+     "scan_wall_s": 1.63,
+     "start": 1797320555.326712,
+     "end": 1797320557.018
+    },
+    {
+     "stage": "20261215_074235_00559_5xccg.8",
+     "pushed_range": [
+      1000001,
+      1500000
+     ],
+     "constraint_in_plan": true,
+     "rows": 500000,
+     "bytes": 20880843.0,
+     "splits": 1,
+     "scan_wall_s": 1.4,
+     "start": 1797320555.329788,
+     "end": 1797320556.777
+    },
+    {
+     "stage": "20261215_074235_00559_5xccg.9",
+     "pushed_range": [
+      1500001,
+      2000000
+     ],
+     "constraint_in_plan": true,
+     "rows": 500000,
+     "bytes": 20878822.0,
+     "splits": 1,
+     "scan_wall_s": 1.37,
+     "start": 1797320555.326546,
+     "end": 1797320556.755
+    }
+   ],
+   "overlap": {
+    "scans_with_times": 4,
+    "latest_start_before_earliest_end": true,
+    "span_all_scans_s": 1.69,
+    "sum_of_scan_durations_s": 6.22
+   },
+   "oracle_cpu_pct_one_core_max": 155.71,
+   "host_cpu_pct_max": 81
+  },
+  {
+   "label": "D3, parallel Oracle read",
+   "query_id": "20261215_074238_00560_5xccg",
+   "wall_s": 2.84,
+   "rows": 316,
+   "elapsed_s": 2.69,
+   "trino_cpu_s": 38.68,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "t0": 1797320558,
+   "t1": 1797320561,
+   "n": 4,
+   "run": 3,
+   "checksum_equal": true,
+   "oracle_scans": [
+    {
+     "stage": "20261215_074238_00560_5xccg.6",
+     "pushed_range": [
+      1,
+      500000
+     ],
+     "constraint_in_plan": true,
+     "rows": 500000,
+     "bytes": 20880364.0,
+     "splits": 1,
+     "scan_wall_s": 1.36,
+     "start": 1797320559.036001,
+     "end": 1797320560.444
+    },
+    {
+     "stage": "20261215_074238_00560_5xccg.7",
+     "pushed_range": [
+      500001,
+      1000000
+     ],
+     "constraint_in_plan": true,
+     "rows": 500000,
+     "bytes": 20878993.0,
+     "splits": 1,
+     "scan_wall_s": 2.31,
+     "start": 1797320559.032866,
+     "end": 1797320561.402
+    },
+    {
+     "stage": "20261215_074238_00560_5xccg.8",
+     "pushed_range": [
+      1000001,
+      1500000
+     ],
+     "constraint_in_plan": true,
+     "rows": 500000,
+     "bytes": 20880843.0,
+     "splits": 1,
+     "scan_wall_s": 2.36,
+     "start": 1797320559.032774,
+     "end": 1797320561.453
+    },
+    {
+     "stage": "20261215_074238_00560_5xccg.9",
+     "pushed_range": [
+      1500001,
+      2000000
+     ],
+     "constraint_in_plan": true,
+     "rows": 500000,
+     "bytes": 20878822.0,
+     "splits": 1,
+     "scan_wall_s": 2.4,
+     "start": 1797320559.034983,
+     "end": 1797320561.495
+    }
+   ],
+   "overlap": {
+    "scans_with_times": 4,
+    "latest_start_before_earliest_end": true,
+    "span_all_scans_s": 2.46,
+    "sum_of_scan_durations_s": 8.66
+   },
+   "oracle_cpu_pct_one_core_max": 73.39,
+   "host_cpu_pct_max": 66
+  },
+  {
+   "label": "D3, parallel Oracle read",
+   "query_id": "20261215_074242_00561_5xccg",
+   "wall_s": 2.85,
+   "rows": 316,
+   "elapsed_s": 2.7,
+   "trino_cpu_s": 35.78,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "t0": 1797320562,
+   "t1": 1797320565,
+   "n": 4,
+   "run": 4,
+   "checksum_equal": true,
+   "oracle_scans": [
+    {
+     "stage": "20261215_074242_00561_5xccg.6",
+     "pushed_range": [
+      1,
+      500000
+     ],
+     "constraint_in_plan": true,
+     "rows": 500000,
+     "bytes": 20880364.0,
+     "splits": 1,
+     "scan_wall_s": 1.28,
+     "start": 1797320562.663839,
+     "end": 1797320563.995
+    },
+    {
+     "stage": "20261215_074242_00561_5xccg.7",
+     "pushed_range": [
+      500001,
+      1000000
+     ],
+     "constraint_in_plan": true,
+     "rows": 500000,
+     "bytes": 20878993.0,
+     "splits": 1,
+     "scan_wall_s": 1.62,
+     "start": 1797320562.667928,
+     "end": 1797320564.342
+    },
+    {
+     "stage": "20261215_074242_00561_5xccg.8",
+     "pushed_range": [
+      1000001,
+      1500000
+     ],
+     "constraint_in_plan": true,
+     "rows": 500000,
+     "bytes": 20880843.0,
+     "splits": 1,
+     "scan_wall_s": 1.64,
+     "start": 1797320562.66437,
+     "end": 1797320564.355
+    },
+    {
+     "stage": "20261215_074242_00561_5xccg.9",
+     "pushed_range": [
+      1500001,
+      2000000
+     ],
+     "constraint_in_plan": true,
+     "rows": 500000,
+     "bytes": 20878822.0,
+     "splits": 1,
+     "scan_wall_s": 1.37,
+     "start": 1797320562.66527,
+     "end": 1797320564.092
+    }
+   ],
+   "overlap": {
+    "scans_with_times": 4,
+    "latest_start_before_earliest_end": true,
+    "span_all_scans_s": 1.69,
+    "sum_of_scan_durations_s": 6.12
+   },
+   "oracle_cpu_pct_one_core_max": 4.69,
+   "host_cpu_pct_max": 71
+  },
+  {
+   "label": "D3, parallel Oracle read",
+   "query_id": "20261215_074246_00562_5xccg",
+   "wall_s": 2.93,
+   "rows": 316,
+   "elapsed_s": 2.76,
+   "trino_cpu_s": 36.87,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "t0": 1797320565,
+   "t1": 1797320569,
+   "n": 8,
+   "run": 1,
+   "checksum_equal": true,
+   "oracle_scans": [
+    {
+     "stage": "20261215_074246_00562_5xccg.6",
+     "pushed_range": [
+      1,
+      250000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10440188.0,
+     "splits": 1,
+     "scan_wall_s": 2.31,
+     "start": 1797320566.317118,
+     "end": 1797320568.661
+    },
+    {
+     "stage": "20261215_074246_00562_5xccg.7",
+     "pushed_range": [
+      250001,
+      500000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10440176.0,
+     "splits": 1,
+     "scan_wall_s": 2.27,
+     "start": 1797320566.314727,
+     "end": 1797320568.615
+    },
+    {
+     "stage": "20261215_074246_00562_5xccg.8",
+     "pushed_range": [
+      500001,
+      750000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10438465.0,
+     "splits": 1,
+     "scan_wall_s": 2.26,
+     "start": 1797320566.315439,
+     "end": 1797320568.608
+    },
+    {
+     "stage": "20261215_074246_00562_5xccg.9",
+     "pushed_range": [
+      750001,
+      1000000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10440528.0,
+     "splits": 1,
+     "scan_wall_s": 2.25,
+     "start": 1797320566.31659,
+     "end": 1797320568.596
+    },
+    {
+     "stage": "20261215_074246_00562_5xccg.10",
+     "pushed_range": [
+      1000001,
+      1250000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10441879.0,
+     "splits": 1,
+     "scan_wall_s": 2.21,
+     "start": 1797320566.317311,
+     "end": 1797320568.561
+    },
+    {
+     "stage": "20261215_074246_00562_5xccg.11",
+     "pushed_range": [
+      1250001,
+      1500000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10438964.0,
+     "splits": 1,
+     "scan_wall_s": 2.13,
+     "start": 1797320566.317295,
+     "end": 1797320568.478
+    },
+    {
+     "stage": "20261215_074246_00562_5xccg.12",
+     "pushed_range": [
+      1500001,
+      1750000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10438904.0,
+     "splits": 1,
+     "scan_wall_s": 2.24,
+     "start": 1797320566.316759,
+     "end": 1797320568.589
+    },
+    {
+     "stage": "20261215_074246_00562_5xccg.13",
+     "pushed_range": [
+      1750001,
+      2000000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10439918.0,
+     "splits": 1,
+     "scan_wall_s": 2.17,
+     "start": 1797320566.316372,
+     "end": 1797320568.518
+    }
+   ],
+   "overlap": {
+    "scans_with_times": 8,
+    "latest_start_before_earliest_end": true,
+    "span_all_scans_s": 2.35,
+    "sum_of_scan_durations_s": 18.09
+   },
+   "oracle_cpu_pct_one_core_max": 186.6,
+   "host_cpu_pct_max": 101
+  },
+  {
+   "label": "D3, parallel Oracle read",
+   "query_id": "20261215_074249_00563_5xccg",
+   "wall_s": 3.08,
+   "rows": 316,
+   "elapsed_s": 2.75,
+   "trino_cpu_s": 36.38,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "t0": 1797320569,
+   "t1": 1797320573,
+   "n": 8,
+   "run": 2,
+   "checksum_equal": true,
+   "oracle_scans": [
+    {
+     "stage": "20261215_074249_00563_5xccg.6",
+     "pushed_range": [
+      1,
+      250000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10440188.0,
+     "splits": 1,
+     "scan_wall_s": 2.12,
+     "start": 1797320570.294846,
+     "end": 1797320572.45
+    },
+    {
+     "stage": "20261215_074249_00563_5xccg.7",
+     "pushed_range": [
+      250001,
+      500000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10440176.0,
+     "splits": 1,
+     "scan_wall_s": 2.06,
+     "start": 1797320570.29539,
+     "end": 1797320572.388
+    },
+    {
+     "stage": "20261215_074249_00563_5xccg.8",
+     "pushed_range": [
+      500001,
+      750000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10438465.0,
+     "splits": 1,
+     "scan_wall_s": 2.1,
+     "start": 1797320570.295523,
+     "end": 1797320572.425
+    },
+    {
+     "stage": "20261215_074249_00563_5xccg.9",
+     "pushed_range": [
+      750001,
+      1000000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10440528.0,
+     "splits": 1,
+     "scan_wall_s": 2.12,
+     "start": 1797320570.296504,
+     "end": 1797320572.452
+    },
+    {
+     "stage": "20261215_074249_00563_5xccg.10",
+     "pushed_range": [
+      1000001,
+      1250000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10441879.0,
+     "splits": 1,
+     "scan_wall_s": 2.02,
+     "start": 1797320570.297198,
+     "end": 1797320572.341
+    },
+    {
+     "stage": "20261215_074249_00563_5xccg.11",
+     "pushed_range": [
+      1250001,
+      1500000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10438964.0,
+     "splits": 1,
+     "scan_wall_s": 2.09,
+     "start": 1797320570.295728,
+     "end": 1797320572.42
+    },
+    {
+     "stage": "20261215_074249_00563_5xccg.12",
+     "pushed_range": [
+      1500001,
+      1750000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10438904.0,
+     "splits": 1,
+     "scan_wall_s": 2.12,
+     "start": 1797320570.297458,
+     "end": 1797320572.445
+    },
+    {
+     "stage": "20261215_074249_00563_5xccg.13",
+     "pushed_range": [
+      1750001,
+      2000000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10439918.0,
+     "splits": 1,
+     "scan_wall_s": 1.9,
+     "start": 1797320570.29809,
+     "end": 1797320572.226
+    }
+   ],
+   "overlap": {
+    "scans_with_times": 8,
+    "latest_start_before_earliest_end": true,
+    "span_all_scans_s": 2.16,
+    "sum_of_scan_durations_s": 16.78
+   },
+   "oracle_cpu_pct_one_core_max": 186.6,
+   "host_cpu_pct_max": 100
+  },
+  {
+   "label": "D3, parallel Oracle read",
+   "query_id": "20261215_074254_00564_5xccg",
+   "wall_s": 2.89,
+   "rows": 316,
+   "elapsed_s": 2.74,
+   "trino_cpu_s": 36.3,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "t0": 1797320573,
+   "t1": 1797320576,
+   "n": 8,
+   "run": 3,
+   "checksum_equal": true,
+   "oracle_scans": [
+    {
+     "stage": "20261215_074254_00564_5xccg.6",
+     "pushed_range": [
+      1,
+      250000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10440188.0,
+     "splits": 1,
+     "scan_wall_s": 2.12,
+     "start": 1797320574.211221,
+     "end": 1797320576.365
+    },
+    {
+     "stage": "20261215_074254_00564_5xccg.7",
+     "pushed_range": [
+      250001,
+      500000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10440176.0,
+     "splits": 1,
+     "scan_wall_s": 2.24,
+     "start": 1797320574.210235,
+     "end": 1797320576.486
+    },
+    {
+     "stage": "20261215_074254_00564_5xccg.8",
+     "pushed_range": [
+      500001,
+      750000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10438465.0,
+     "splits": 1,
+     "scan_wall_s": 2.03,
+     "start": 1797320574.21042,
+     "end": 1797320576.281
+    },
+    {
+     "stage": "20261215_074254_00564_5xccg.9",
+     "pushed_range": [
+      750001,
+      1000000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10440528.0,
+     "splits": 1,
+     "scan_wall_s": 1.96,
+     "start": 1797320574.213367,
+     "end": 1797320576.203
+    },
+    {
+     "stage": "20261215_074254_00564_5xccg.10",
+     "pushed_range": [
+      1000001,
+      1250000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10441879.0,
+     "splits": 1,
+     "scan_wall_s": 2.26,
+     "start": 1797320574.210691,
+     "end": 1797320576.502
+    },
+    {
+     "stage": "20261215_074254_00564_5xccg.11",
+     "pushed_range": [
+      1250001,
+      1500000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10438964.0,
+     "splits": 1,
+     "scan_wall_s": 2.24,
+     "start": 1797320574.211449,
+     "end": 1797320576.486
+    },
+    {
+     "stage": "20261215_074254_00564_5xccg.12",
+     "pushed_range": [
+      1500001,
+      1750000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10438904.0,
+     "splits": 1,
+     "scan_wall_s": 1.95,
+     "start": 1797320574.211723,
+     "end": 1797320576.196
+    },
+    {
+     "stage": "20261215_074254_00564_5xccg.13",
+     "pushed_range": [
+      1750001,
+      2000000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10439918.0,
+     "splits": 1,
+     "scan_wall_s": 2.11,
+     "start": 1797320574.213422,
+     "end": 1797320576.35
+    }
+   ],
+   "overlap": {
+    "scans_with_times": 8,
+    "latest_start_before_earliest_end": true,
+    "span_all_scans_s": 2.29,
+    "sum_of_scan_durations_s": 17.18
+   },
+   "oracle_cpu_pct_one_core_max": 90.36,
+   "host_cpu_pct_max": 101
+  },
+  {
+   "label": "D3, parallel Oracle read",
+   "query_id": "20261215_074257_00565_5xccg",
+   "wall_s": 2.84,
+   "rows": 316,
+   "elapsed_s": 2.71,
+   "trino_cpu_s": 36.44,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "t0": 1797320577,
+   "t1": 1797320580,
+   "n": 8,
+   "run": 4,
+   "checksum_equal": true,
+   "oracle_scans": [
+    {
+     "stage": "20261215_074257_00565_5xccg.6",
+     "pushed_range": [
+      1,
+      250000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10440188.0,
+     "splits": 1,
+     "scan_wall_s": 1.93,
+     "start": 1797320577.958065,
+     "end": 1797320579.922
+    },
+    {
+     "stage": "20261215_074257_00565_5xccg.7",
+     "pushed_range": [
+      250001,
+      500000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10440176.0,
+     "splits": 1,
+     "scan_wall_s": 1.86,
+     "start": 1797320577.958785,
+     "end": 1797320579.854
+    },
+    {
+     "stage": "20261215_074257_00565_5xccg.8",
+     "pushed_range": [
+      500001,
+      750000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10438465.0,
+     "splits": 1,
+     "scan_wall_s": 1.93,
+     "start": 1797320577.958663,
+     "end": 1797320579.923
+    },
+    {
+     "stage": "20261215_074257_00565_5xccg.9",
+     "pushed_range": [
+      750001,
+      1000000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10440528.0,
+     "splits": 1,
+     "scan_wall_s": 1.93,
+     "start": 1797320577.95856,
+     "end": 1797320579.919
+    },
+    {
+     "stage": "20261215_074257_00565_5xccg.10",
+     "pushed_range": [
+      1000001,
+      1250000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10441879.0,
+     "splits": 1,
+     "scan_wall_s": 1.95,
+     "start": 1797320577.960127,
+     "end": 1797320579.944
+    },
+    {
+     "stage": "20261215_074257_00565_5xccg.11",
+     "pushed_range": [
+      1250001,
+      1500000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10438964.0,
+     "splits": 1,
+     "scan_wall_s": 1.98,
+     "start": 1797320577.958954,
+     "end": 1797320579.972
+    },
+    {
+     "stage": "20261215_074257_00565_5xccg.12",
+     "pushed_range": [
+      1500001,
+      1750000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10438904.0,
+     "splits": 1,
+     "scan_wall_s": 2.04,
+     "start": 1797320577.960395,
+     "end": 1797320580.03
+    },
+    {
+     "stage": "20261215_074257_00565_5xccg.13",
+     "pushed_range": [
+      1750001,
+      2000000
+     ],
+     "constraint_in_plan": true,
+     "rows": 250000,
+     "bytes": 10439918.0,
+     "splits": 1,
+     "scan_wall_s": 1.91,
+     "start": 1797320577.9597,
+     "end": 1797320579.898
+    }
+   ],
+   "overlap": {
+    "scans_with_times": 8,
+    "latest_start_before_earliest_end": true,
+    "span_all_scans_s": 2.07,
+    "sum_of_scan_durations_s": 15.79
+   },
+   "oracle_cpu_pct_one_core_max": 43.78,
+   "host_cpu_pct_max": 99
+  },
+  {
+   "label": "D3 on the lake copy (floor)",
+   "query_id": "20261215_074301_00566_5xccg",
+   "wall_s": 1.97,
+   "rows": 316,
+   "elapsed_s": 1.84,
+   "trino_cpu_s": 31.74,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "t0": 1797320581,
+   "t1": 1797320583,
+   "n": 0,
+   "run": 1,
+   "checksum_equal": true,
+   "oracle_cpu_pct_one_core_max": 3.35,
+   "host_cpu_pct_max": 12
+  },
+  {
+   "label": "D3 on the lake copy (floor)",
+   "query_id": "20261215_074303_00567_5xccg",
+   "wall_s": 2.44,
+   "rows": 316,
+   "elapsed_s": 2.31,
+   "trino_cpu_s": 31.77,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "t0": 1797320583,
+   "t1": 1797320586,
+   "n": 0,
+   "run": 2,
+   "checksum_equal": true,
+   "oracle_cpu_pct_one_core_max": 3.35,
+   "host_cpu_pct_max": 9
+  },
+  {
+   "label": "D3 on the lake copy (floor)",
+   "query_id": "20261215_074306_00568_5xccg",
+   "wall_s": 1.92,
+   "rows": 316,
+   "elapsed_s": 1.79,
+   "trino_cpu_s": 31.73,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "t0": 1797320586,
+   "t1": 1797320588,
+   "n": 0,
+   "run": 3,
+   "checksum_equal": true,
+   "oracle_cpu_pct_one_core_max": 2.85,
+   "host_cpu_pct_max": 9
+  },
+  {
+   "label": "D3 on the lake copy (floor)",
+   "query_id": "20261215_074309_00569_5xccg",
+   "wall_s": 2.02,
+   "rows": 316,
+   "elapsed_s": 1.89,
+   "trino_cpu_s": 32.57,
+   "checksum": {
+    "rows": 316,
+    "customers": 1591359,
+    "txns": 20805082,
+    "spend_90d": 139966112066.0,
+    "avg_categories_used": 849.0
+   },
+   "t0": 1797320588,
+   "t1": 1797320591,
+   "n": 0,
+   "run": 4,
+   "checksum_equal": true,
+   "oracle_cpu_pct_one_core_max": 2.96,
+   "host_cpu_pct_max": 10
+  }
+ ],
+ "summary": [
+  {
+   "variant": "D3 tuned, single Oracle read",
+   "n": 1,
+   "wall_median_s": 4.29,
+   "cold_s": 4.31,
+   "warm_min_s": 3.84,
+   "warm_max_s": 4.57,
+   "live_read_cost_s": 2.27,
+   "oracle_scan_span_median_s": 3.6,
+   "oracle_branch_scan_median_s": 3.4,
+   "oracle_cpu_peak_pct_one_core": 73.41,
+   "oracle_cpu_peak_pct_host": 36.7,
+   "host_cpu_peak_pct": 30,
+   "trino_cpu_median_s": 36.0,
+   "checksum_equal": true
+  },
+  {
+   "variant": "D3, parallel Oracle read",
+   "n": 2,
+   "wall_median_s": 2.91,
+   "cold_s": 3.0,
+   "warm_min_s": 2.87,
+   "warm_max_s": 2.94,
+   "live_read_cost_s": 0.89,
+   "oracle_scan_span_median_s": 2.12,
+   "oracle_branch_scan_median_s": 2.0,
+   "oracle_cpu_peak_pct_one_core": 77.26,
+   "oracle_cpu_peak_pct_host": 38.6,
+   "host_cpu_peak_pct": 48,
+   "trino_cpu_median_s": 35.8,
+   "checksum_equal": true
+  },
+  {
+   "variant": "D3, parallel Oracle read",
+   "n": 4,
+   "wall_median_s": 2.85,
+   "cold_s": 2.93,
+   "warm_min_s": 2.84,
+   "warm_max_s": 2.91,
+   "live_read_cost_s": 0.83,
+   "oracle_scan_span_median_s": 1.69,
+   "oracle_branch_scan_median_s": 1.6,
+   "oracle_cpu_peak_pct_one_core": 155.71,
+   "oracle_cpu_peak_pct_host": 77.9,
+   "host_cpu_peak_pct": 81,
+   "trino_cpu_median_s": 36.1,
+   "checksum_equal": true
+  },
+  {
+   "variant": "D3, parallel Oracle read",
+   "n": 8,
+   "wall_median_s": 2.89,
+   "cold_s": 2.93,
+   "warm_min_s": 2.84,
+   "warm_max_s": 3.08,
+   "live_read_cost_s": 0.87,
+   "oracle_scan_span_median_s": 2.16,
+   "oracle_branch_scan_median_s": 2.04,
+   "oracle_cpu_peak_pct_one_core": 186.6,
+   "oracle_cpu_peak_pct_host": 93.3,
+   "host_cpu_peak_pct": 101,
+   "trino_cpu_median_s": 36.4,
+   "checksum_equal": true
+  },
+  {
+   "variant": "D3 on the lake copy (floor)",
+   "n": "-",
+   "wall_median_s": 2.02,
+   "cold_s": 1.97,
+   "warm_min_s": 1.92,
+   "warm_max_s": 2.44,
+   "live_read_cost_s": null,
+   "oracle_scan_span_median_s": null,
+   "oracle_branch_scan_median_s": null,
+   "oracle_cpu_peak_pct_one_core": 3.35,
+   "oracle_cpu_peak_pct_host": 1.7,
+   "host_cpu_peak_pct": 12,
+   "trino_cpu_median_s": 31.8,
+   "checksum_equal": true
+  }
+ ]
+}

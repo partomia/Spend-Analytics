@@ -80,10 +80,22 @@ def queries() -> dict[str, list[dict]]:
                   "UNION ALL SELECT 'oracle customer_profile', count(*) FROM oracle.fed_demo.customer_profile\n"
                   "UNION ALL SELECT 'mysql merchant_master', count(*) FROM mysql.fed_demo.merchant_master\n"
                   "UNION ALL SELECT 'mysql crm_interactions', count(*) FROM mysql.fed_demo.crm_interactions")
+    pf = sorted(EV.glob("d3_parallel_oracle_2*.json"))[-1]
+    pd = json.loads(pf.read_text())
+    sm = {(x["variant"], x["n"]): x for x in pd["summary"]}
+    bestp = min((x for x in pd["summary"] if isinstance(x["n"], int) and x["n"] > 1), key=lambda x: x["wall_median_s"])
+    import d3_parallel_oracle as dpo
+    par = {"n": bestp["n"], "sql": dpo.d3p(bestp["n"]), "wall_median_s": bestp["wall_median_s"], "cold_s": bestp["cold_s"],
+           "single_s": sm[("D3 tuned, single Oracle read", 1)]["wall_median_s"], "lake_s": sm[("D3 on the lake copy (floor)", "-")]["wall_median_s"],
+           "file": pf.name}
     T = [
         ("D3 federated - BEFORE", rb.D3, f"RFD UC2 / D3 (default SQL). Expected {d3x}. BEFORE at 32 vCPU: {timing(tb, 'd3')}"),
         ("D3 federated - AFTER", tr.D3T, f"RFD UC2 / D3, tuned SQL (anchored window). Expected {d3x}. Production size (federal-trino, 10 workers): {timing(pt, 'd3')}"),
         ("D3 - Trino lake copy", tr.SQL[("trino", "d3lake", "tuned")], f"D3 reading the Iceberg copy of the customer master instead of Oracle (engine speed without the Oracle hop). Expected {d3x}. Production size: {timing(pt, 'd3lake')}"),
+        (f"D3 federated - parallel Oracle read (N={par['n']})", par["sql"],
+         f"RFD UC2 / D3, tuned SQL with the Oracle read split into {par['n']} customer_id ranges (UNION ALL; each range pushed down, "
+         f"the {par['n']} JDBC reads run in parallel). Expected {d3x}. Federal-trino, 10 workers: warm median {par['wall_median_s']:.2f} s, "
+         f"cold {par['cold_s']:.2f} s; single Oracle read {par['single_s']:.2f} s, lake copy {par['lake_s']:.2f} s ({par['file']})"),
         ("D4 heavy - BEFORE", rb.D4, f"RFD UC3 / D4 (default). Expected {d4x}. BEFORE at 32 vCPU: {timing(tb, 'd4')}"),
         ("D4 heavy - AFTER", rb.D4, f"RFD UC3 / D4. No Trino session property was kept by the tuning, so AFTER = the same SQL and defaults. Expected {d4x}. Production size: {timing(pt, 'd4')}"),
         ("D4 on the materialized view (pre-aggregation, labelled)", rb.D4_MV, "RFD UC3 / D4 acceleration: reads iceberg.rsingh_spend_anl_fed.mv_d4_monthly (refreshed by run_rfd2b.py mv). Expected 8,640 rows in about 1 s. Not an engine result (rfd2b_bench_20261213_050815.json)"),

@@ -1,0 +1,191 @@
+{
+ "n": 8,
+ "ranges": [
+  [
+   1,
+   250000
+  ],
+  [
+   250001,
+   500000
+  ],
+  [
+   500001,
+   750000
+  ],
+  [
+   750001,
+   1000000
+  ],
+  [
+   1000001,
+   1250000
+  ],
+  [
+   1250001,
+   1500000
+  ],
+  [
+   1500001,
+   1750000
+  ],
+  [
+   1750001,
+   2000000
+  ]
+ ],
+ "manager": {
+  "label": "N=8 manager",
+  "query_id": "20261215_073937_00527_5xccg",
+  "wall_s": 3.75,
+  "rows": 316,
+  "elapsed_s": 3.44,
+  "trino_cpu_s": 47.18,
+  "checksum": {
+   "rows": 316,
+   "customers": 1591359,
+   "txns": 20805082,
+   "spend_90d": 139966112066.0,
+   "avg_categories_used": 849.0
+  },
+  "t0": 1797320376,
+  "t1": 1797320381,
+  "oracle_scans": [
+   {
+    "stage": "20261215_073937_00527_5xccg.6",
+    "pushed_range": [
+     1,
+     250000
+    ],
+    "constraint_in_plan": true,
+    "rows": 250000,
+    "bytes": 10440188.0,
+    "splits": 1,
+    "scan_wall_s": 2.21,
+    "start": 1797320377.639109,
+    "end": 1797320379.917
+   },
+   {
+    "stage": "20261215_073937_00527_5xccg.7",
+    "pushed_range": [
+     250001,
+     500000
+    ],
+    "constraint_in_plan": true,
+    "rows": 250000,
+    "bytes": 10440176.0,
+    "splits": 1,
+    "scan_wall_s": 1.81,
+    "start": 1797320377.639109,
+    "end": 1797320379.518
+   },
+   {
+    "stage": "20261215_073937_00527_5xccg.8",
+    "pushed_range": [
+     500001,
+     750000
+    ],
+    "constraint_in_plan": true,
+    "rows": 250000,
+    "bytes": 10438465.0,
+    "splits": 1,
+    "scan_wall_s": 1.75,
+    "start": 1797320377.638247,
+    "end": 1797320379.453
+   },
+   {
+    "stage": "20261215_073937_00527_5xccg.9",
+    "pushed_range": [
+     750001,
+     1000000
+    ],
+    "constraint_in_plan": true,
+    "rows": 250000,
+    "bytes": 10440528.0,
+    "splits": 1,
+    "scan_wall_s": 2.44,
+    "start": 1797320377.669802,
+    "end": 1797320380.15
+   },
+   {
+    "stage": "20261215_073937_00527_5xccg.10",
+    "pushed_range": [
+     1000001,
+     1250000
+    ],
+    "constraint_in_plan": true,
+    "rows": 250000,
+    "bytes": 10441879.0,
+    "splits": 1,
+    "scan_wall_s": 1.72,
+    "start": 1797320377.640355,
+    "end": 1797320379.421
+   },
+   {
+    "stage": "20261215_073937_00527_5xccg.11",
+    "pushed_range": [
+     1250001,
+     1500000
+    ],
+    "constraint_in_plan": true,
+    "rows": 250000,
+    "bytes": 10438964.0,
+    "splits": 1,
+    "scan_wall_s": 2.19,
+    "start": 1797320377.66626,
+    "end": 1797320379.898
+   },
+   {
+    "stage": "20261215_073937_00527_5xccg.12",
+    "pushed_range": [
+     1500001,
+     1750000
+    ],
+    "constraint_in_plan": true,
+    "rows": 250000,
+    "bytes": 10438904.0,
+    "splits": 1,
+    "scan_wall_s": 2.47,
+    "start": 1797320377.669802,
+    "end": 1797320380.176
+   },
+   {
+    "stage": "20261215_073937_00527_5xccg.13",
+    "pushed_range": [
+     1750001,
+     2000000
+    ],
+    "constraint_in_plan": true,
+    "rows": 250000,
+    "bytes": 10439918.0,
+    "splits": 1,
+    "scan_wall_s": 1.66,
+    "start": 1797320377.641462,
+    "end": 1797320379.34
+   }
+  ],
+  "overlap": {
+   "scans_with_times": 8,
+   "latest_start_before_earliest_end": true,
+   "span_all_scans_s": 2.54,
+   "sum_of_scan_durations_s": 16.67
+  },
+  "checksum_equal": true,
+  "oracle_vsql_delta": [
+   {
+    "sql_id": "0gq373bbs8xbs",
+    "sql": "SELECT \"CUSTOMER_ID\", \"SEGMENT\", \"HOME_STATE\", \"COUNTRY_OF_RESIDENCE\" FROM \"FED_DEMO\".\"CUSTOMER_PROFILE\" WHERE (\"CUSTOMER_ID\" >= :1 AND \"CUSTOMER_ID\" <= :2 )",
+    "executions": 8,
+    "elapsed_us": 9091263,
+    "cpu_us": 3541753,
+    "rows": 2000000,
+    "fetches": 88
+   }
+  ]
+ },
+ "analyst": {
+  "single_rows": 51,
+  "parallel_rows": 51,
+  "checksum_equal_to_single": true
+ }
+}
