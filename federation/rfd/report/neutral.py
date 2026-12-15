@@ -89,6 +89,41 @@ def check(outdir: Path) -> dict:
     return res
 
 
+def check_texts(named: dict[str, str]) -> dict:
+    """The same patterns as check(), on any texts (for other studies that reuse these neutral names)."""
+    saved = texts
+    try:
+        globals()["texts"] = lambda _outdir: named
+        return check(ROOT)
+    finally:
+        globals()["texts"] = saved
+
+
+def file_text(p: Path) -> str:
+    if p.suffix == ".pdf":
+        return subprocess.run(["pdftotext", str(p), "-"], capture_output=True, text=True).stdout
+    if p.suffix == ".docx":
+        with zipfile.ZipFile(p) as z:
+            return " ".join(re.sub(r"<[^>]+>", " ", z.read(n).decode("utf-8", "ignore")) for n in z.namelist() if n.endswith((".xml", ".rels")))
+    return p.read_text(errors="ignore")
+
+
+def _print(r) -> bool:
+    ok = all(v == 0 for k, d in r.items() if not k.startswith("_") for v in d.values())
+    for k, d in r.items():
+        if not k.startswith("_"):
+            print(f"{k:42} " + "  ".join(f"{s}={n}" for s, n in d.items()))
+    for e in r.get("_examples", []):
+        if "EC2 hostname" not in e:
+            print("  hit:", e)
+    print("RESULT:", "PASS (zero hits)" if ok else "FAIL")
+    return ok
+
+
+if __name__ == "__main__" and sys.argv[1:2] == ["check-files"]:
+    #   neutral.py check-files <file> ...   the same check on the given files (md, json, pdf, docx, ...)
+    sys.exit(0 if _print(check_texts({Path(p).name: file_text(Path(p)) for p in sys.argv[2:]})) else 1)
+
 if __name__ == "__main__" and sys.argv[1:] == ["check"]:
     r = check(ROOT / "docs/reports")
     ok = all(v == 0 for k, d in r.items() if not k.startswith("_") for v in d.values())

@@ -44,3 +44,6 @@ artifacts/
 
 # Federation RFD raw run logs (kept local; evidence/ is committed)
 federation/rfd/logs/
+
+# EULA-licensed JDBC drivers (client fetch study): never commit
+drivers/

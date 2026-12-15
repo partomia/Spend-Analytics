@@ -202,3 +202,4 @@ Trino workers).
 | 8 | CDV analyst connection and the analyst dashboard | delete `rsingh-rfd-poc-trino-analyst`, "RFD PoC - Governance (analyst)" and its dataset in CDV |
 | 9 | Durable query log (keep if useful) | `DROP TABLE iceberg.rsingh_spend_anl_fed.trino_query_log` |
 | 10 | Trino warehouse federal-trino-1 (damaged by the connector change, replaced by federal-trino) | **Done**: deleted by Ravi on 2026-12-14 |
+| 11 | Client fetch study tables `iceberg.rsingh_spend_anl_fed.bench_fetch_1m` (1M rows) and `bench_fetch_results` (`federation/client_fetch/`) | `DROP TABLE` both on federal-trino |
