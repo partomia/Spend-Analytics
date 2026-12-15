@@ -1,6 +1,10 @@
 """Add the PoC performance slides (RFD Phase 1 and Phase 2) to the YES BANK sizing deck.
 
-    python federation/rfd/deck/add_poc_slides.py <in.pptx> <out.pptx>
+    python federation/rfd/deck/add_poc_slides.py [<in.pptx> <out.pptx>]
+
+Decks are kept outside the repository, in ~/Downloads/Customers/Yes Bank/PoC Trino/ (DECK_DIR). With no
+arguments the input is DECK_DIR/YesBank_Federation_Compute_Sizing_v2_AWS_Cloudera.pptx and the output
+DECK_DIR/YesBank_Federation_Compute_Sizing_v2_AWS_Cloudera_with_PoC.pptx (an existing output is not overwritten).
 
 Needs python-pptx. Inserts the slides after the "PERFORMANCE METRICS - FROM POC" divider (slide 18), on the
 deck's own content layout, with its table formatting, cards, icons and footnote style. Every figure below
@@ -14,6 +18,7 @@ from __future__ import annotations
 import copy
 import io
 import sys
+from pathlib import Path
 
 from lxml import etree
 from pptx import Presentation
@@ -493,8 +498,20 @@ def build(d: Deck):
                 h=0.5, size=8.5)
 
 
+DECK_DIR = Path("~/Downloads/Customers/Yes Bank/PoC Trino").expanduser()
+DECK_IN = DECK_DIR / "YesBank_Federation_Compute_Sizing_v2_AWS_Cloudera.pptx"
+DECK_OUT = DECK_DIR / "YesBank_Federation_Compute_Sizing_v2_AWS_Cloudera_with_PoC.pptx"
+
+
 def main(argv):
-    src, out = argv[1], argv[2]
+    if len(argv) >= 3:
+        src, out = argv[1], argv[2]
+    else:
+        src, out = DECK_IN, DECK_OUT
+        if not src.exists():
+            raise SystemExit(f"input deck not found: {src}")
+        if out.exists():
+            raise SystemExit(f"output exists, not overwriting: {out}")
     d = Deck(src)
     n_before = len(d.prs.slides)
     divider = next(i for i, s in enumerate(d.prs.slides, 1)
