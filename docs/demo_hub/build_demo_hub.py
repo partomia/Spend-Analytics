@@ -591,15 +591,16 @@ query behind a visual to show it is the same data.</p>
 _pred = (ROOT / "federation" / "rfd" / "api" / "predict.py").read_text()
 API_SQL = "-- the SQL inside predict.py; each ? is a bind parameter (days, zone, categories..., min_spend)\n" + \
     re.search(r'SQL = """\n(.*?)"""', _pred, re.S).group(1).rstrip().replace("{cats}", "?, ?, ?, ?, ?")
-API_CHECK = code("set -a; source .env; set +a\n"
+API_CHECK = code("cd ~/Downloads/py_aws/Spend-Analytics\nset -a; source .env; set +a\n"
                  ".venv/bin/python federation/rfd/api/deploy_api.py --status",
-                 "Terminal, repo root (line 1 loads the keys from .env, nothing is printed). "
+                 "Terminal (line 1 goes to the repo folder, line 2 loads the keys from .env, nothing is printed). "
                  "Expected: the first build listed has a deployment that says deployed")
-API_CALL = code(".venv/bin/python federation/rfd/api/d7_call.py '{\"zone\": \"South\", \"min_spend\": 500}'\n"
+API_CALL = code("cd ~/Downloads/py_aws/Spend-Analytics\n"
+                ".venv/bin/python federation/rfd/api/d7_call.py '{\"zone\": \"South\", \"min_spend\": 500}'\n"
                 ".venv/bin/python federation/rfd/api/d7_call.py '{\"zone\": \"West\", \"min_spend\": 5000}'\n"
                 ".venv/bin/python federation/rfd/api/d7_call.py '{\"zone\": \"South\", \"category\": \"TRAVEL\", \"days\": 30}'",
                 "Terminal: call the API (keys read from .env and the CAI API, never printed)")
-API_CURL = code("set -a; source .env; set +a\n"
+API_CURL = code("cd ~/Downloads/py_aws/Spend-Analytics\nset -a; source .env; set +a\n"
                 "curl -s https://modelservice.<CAI workspace host>/model \\\n"
                 "  -H \"Authorization: Bearer $FED_API_KEY\" \\\n"
                 "  -H \"Content-Type: application/json\" \\\n"

@@ -737,7 +737,8 @@ Any app sends JSON and gets the rows back, plus Trino's own statistics for the c
 </ol>
 
 <h2>Before the demo (T-10 min)</h2>
-<div class="code"><span class="lab">Terminal, repo root (line 1 loads the keys from .env, nothing is printed). Expected: the first build listed has a deployment that says deployed</span><button class="copy" type="button">Copy</button><pre><code><span class="k">set</span> -a; source .env; <span class="k">set</span> +a
+<div class="code"><span class="lab">Terminal (line 1 goes to the repo folder, line 2 loads the keys from .env, nothing is printed). Expected: the first build listed has a deployment that says deployed</span><button class="copy" type="button">Copy</button><pre><code>cd ~/Downloads/py_aws/Spend-Analytics
+<span class="k">set</span> -a; source .env; <span class="k">set</span> +a
 .venv/bin/python federation/rfd/api/deploy_api.py <span class="c">--status</span></code></pre></div>
 <ul>
  <li>If it is not <i>deployed</i> (for example the cluster window stopped it): CAI → project <code>rsingh-fed-api</code> → Models → <code>fed-spend-api</code> → deploy the latest build (1 replica, 1 vCPU / 2 GB, default resource group); about 25 s. Or rebuild and deploy: <code>.venv/bin/python federation/rfd/api/d7_attempt.py fed</code> (about 2 min).</li>
@@ -753,10 +754,12 @@ Any app sends JSON and gets the rows back, plus Trino's own statistics for the c
  <li><b>Say the identity point</b> (box below): the API runs as one service user.</li>
 </ol>
 <div class="code"><span class="lab">Request body (the same JSON for the script, curl or the model page&#x27;s test box)</span><button class="copy" type="button">Copy</button><pre><code>{&quot;zone&quot;: &quot;South&quot;, &quot;min_spend&quot;: <span class="n">500</span>}</code></pre></div>
-<div class="code"><span class="lab">Terminal: call the API (keys read from .env and the CAI API, never printed)</span><button class="copy" type="button">Copy</button><pre><code>.venv/bin/python federation/rfd/api/d7_call.py <span class="s">&#x27;{&quot;zone&quot;: &quot;South&quot;, &quot;min_spend&quot;: 500}&#x27;</span>
+<div class="code"><span class="lab">Terminal: call the API (keys read from .env and the CAI API, never printed)</span><button class="copy" type="button">Copy</button><pre><code>cd ~/Downloads/py_aws/Spend-Analytics
+.venv/bin/python federation/rfd/api/d7_call.py <span class="s">&#x27;{&quot;zone&quot;: &quot;South&quot;, &quot;min_spend&quot;: 500}&#x27;</span>
 .venv/bin/python federation/rfd/api/d7_call.py <span class="s">&#x27;{&quot;zone&quot;: &quot;West&quot;, &quot;min_spend&quot;: 5000}&#x27;</span>
 .venv/bin/python federation/rfd/api/d7_call.py <span class="s">&#x27;{&quot;zone&quot;: &quot;South&quot;, &quot;category&quot;: &quot;TRAVEL&quot;, &quot;days&quot;: 30}&#x27;</span></code></pre></div>
-<div class="code"><span class="lab">curl (what an application sends)</span><button class="copy" type="button">Copy</button><pre><code><span class="k">set</span> -a; source .env; <span class="k">set</span> +a
+<div class="code"><span class="lab">curl (what an application sends)</span><button class="copy" type="button">Copy</button><pre><code>cd ~/Downloads/py_aws/Spend-Analytics
+<span class="k">set</span> -a; source .env; <span class="k">set</span> +a
 curl -s https://modelservice.&lt;CAI workspace host&gt;/model \
   -H &quot;Authorization: Bearer $FED_API_KEY&quot; \
   -H &quot;Content-Type: application/json&quot; \
