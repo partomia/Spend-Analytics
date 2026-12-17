@@ -117,19 +117,26 @@ Trino, what tuning was done and why it worked. Every number was measured; the ev
   <div class="stat"><b>15 / 15</b><span>governance checks passed: same masks and row filter on every engine</span></div>
 </div>
 
-<h2>The demo in order</h2>
-{table(["#", "Step", "Query (Hue folder <i>RFD PoC</i>)", "Engines", "What it proves"], [
- ["1", "UC1 sources", '<a href="#q-validate">Validation counts</a>', chips("trino"), "Lake, Oracle and MySQL in one Trino session"],
- ["2", "UC2 / D3", '<a href="#q-d3-before">D3 federated - BEFORE</a> then <a href="#q-d3-after">AFTER</a>', chips("trino", "impala", "hive"), "A live federated join (lake + Oracle), same answer as the direct engines"],
- ["3", "UC2 / D3", '<a href="#q-d3-lake">D3 - Trino lake copy</a>', chips("trino"), "Engine speed without the Oracle hop"],
- ["4", "UC2 / D3", '<a href="#q-d3-parallel">D3 - parallel Oracle read (N=4)</a>', chips("trino"), "How to make a live read faster when the source is the limit"],
- ["5", "UC2", '<a href="#q-uc2">UC2 four-source federation</a>', chips("trino"), "Hive + Oracle + Iceberg + MySQL in one query"],
- ["6", "UC3 / D4", '<a href="#q-d4">D4 heavy - BEFORE / AFTER</a>', chips("trino", "impala", "hive"), "5-way join and window functions on 1.37B rows"],
- ["7", "UC3 / D4", '<a href="#q-d4-mv">D4 on the materialized view</a>', chips("trino"), "Pre-aggregation: the only route to 10x (labelled)"],
- ["8", "UC3 / D6", '<a href="#q-d6">D6 consumption per user</a>', chips("trino"), "Per-user CPU, memory and data read"],
- ["9", "UC6", '<a href="#q-gov">Governance queries</a>', chips("trino", "impala"), "Masking and row filter, analyst vs manager"],
- ["10", "UC7", '<a href="#q-stories">Data stories 1-3</a>', chips("trino"), "The planted business stories behind the dashboards"],
+<h2>Use cases: what the RFD asks and where it is shown</h2>
+{table(["Use case", "What the RFD asks", "Demo steps (in order)", "Where", "Status"], [
+ ["<b>UC1</b> Sources", "Connect the lake, Oracle and MySQL; query them without copying",
+  '<a href="#q-validate">Validation counts</a>', "Hue " + chips("trino"), "shown"],
+ ["<b>UC2</b> Federated query (D3)", "One query joining the lake with the live Oracle customer master; same answer as the direct engines",
+  '<a href="#q-d3-before">D3 BEFORE</a> → <a href="#q-d3-after">D3 AFTER</a> → <a href="#q-d3-lake">lake copy</a> → <a href="#q-d3-parallel">parallel Oracle read</a> → <a href="#q-uc2">four-source federation</a>',
+  "Hue " + chips("trino", "impala", "hive"), "shown"],
+ ["<b>UC3</b> Heavy query, benchmark, consumption (D4-D6)", "D4 heavy analytics; D5 Trino vs Hive vs Impala benchmark; D6 consumption per query and per user",
+  '<a href="#q-d4">D4 BEFORE / AFTER</a> → <a href="#q-d4-mv">D4 on the MV</a> → <a href="#scores">D5 benchmark scoreboard</a> (+ <a href="#warmcold">warm vs cold</a>) → <a href="#q-d6">D6 per user</a>',
+  "Hue " + chips("trino", "impala", "hive"), "shown"],
+ ["<b>UC4</b> REST API (D7)", "Expose the federated query as a parameterised REST API for applications",
+  '<a href="#q-api">D7 API on Cloudera AI</a>', "terminal / CAI model page", "shown (model deployed)"],
+ ["<b>UC5</b> AI / NL-to-SQL", "-", "-", "-", "out of scope (agreed)"],
+ ["<b>UC6</b> Governance", "RBAC, masking and row filter, the same on every engine and path",
+  '<a href="#q-gov">Governance: manager vs analyst</a>', "Hue (2 windows) " + chips("trino", "impala"), "shown"],
+ ["<b>UC7</b> BI", "Dashboards on the federated data",
+  '<a href="#q-bi">Dashboards on Cloudera Data Visualization</a> → <a href="#q-stories">data stories</a>', "CDV, Hue", "shown"],
+ ["<b>UC8</b> BCM, DR, audit, migration, limits", "-", "-", "-", "out of scope (agreed)"],
 ], num_from=-1)}
+<p class="note">Use the left menu in the same order: every page has <i>Previous</i> / <i>Next</i> links at the bottom.</p>
 
 <h2>Words used on every page</h2>
 {table(["Term", "Meaning here"], [
@@ -227,7 +234,8 @@ So all numbers are "cache on", and the cache-off passes for Hive and Impala were
 
 # ---- Method / scoreboard
 page("scores", "Start", "Scoreboard", f"""
-<h1>Scoreboard: the numbers to quote</h1>
+<h1>UC3 / D5 benchmark: the numbers to quote</h1>
+<p class="meta">UC3 · D5 Trino vs Hive vs Impala · the method behind cold and warm: <a href="#warmcold">Warm vs cold</a></p>
 <h2>Equal compute (32 vCPU each), tuned vs tuned, warm median</h2>
 {table(["Query", "Hive", "Impala", "Trino", "Trino vs Hive", "Trino vs Impala"], [
  ["D3 federated (Trino reads Oracle live)", "22.9 s", "2.9 s", "6.5 s", "<b>3.5x faster</b>", "0.45x (Impala 2.2x faster)"],
@@ -539,6 +547,16 @@ hashed email and name, last-4 card, year-only onboard date, and a row filter tha
  <li>In D3 the analyst gets 51 rows and 21,810 US customers on every engine; the manager 316 rows.</li>
  <li>RBAC: the analyst selecting a MySQL table outside the policy gets Access Denied.</li>
 </ul>
+<h2>Demo steps in Hue (manager and analyst side by side)</h2>
+<ol class="steps">
+ <li><b>Window 1, manager:</b> Hue on federal-trino as <code>rsingh</code>. <b>Window 2, analyst:</b> a private window, sign in to CDP as <code>federal02</code>, open Hue on federal-trino.</li>
+ <li>In <b>each</b> window run <code>SELECT current_user</code> first. A reused sign-in session runs as the admin and shows no masks.</li>
+ <li>Run the two queries above in both windows, <b>one statement at a time</b> (Hue sends the whole editor as one statement unless each ends with <code>;</code>).</li>
+ <li>Row filter in one number, both windows: <code>SELECT count(*) FROM oracle.fed_demo.customer_profile</code> → manager 2,000,000, analyst 25,579 (US only).</li>
+ <li>RBAC denial, analyst only: <code>SELECT count(*) FROM mysql.fed_demo.crm_interactions</code> → <i>Access Denied</i>. Run it on its own: a statement that touches a denied table fails as a whole (so the analyst cannot run <i>Validation counts</i> or <i>UC2 four-source</i>).</li>
+</ol>
+{box("tip", "Fallback without Hue", "<p><code>.venv/bin/python federation/rfd/governance/masking_test.py after</code> runs the same queries as both users; <code>.venv/bin/python federation/rfd/d3_by_user.py</code> shows D3 per user (manager 316 rows, analyst 51) on every engine.</p>")}
+{box("warn", "Why federal02 needed extra Ranger grants for Hue (2026-12-17)", "<p>Hue opens each session with <code>USE &quot;hive&quot;.&quot;default&quot;</code> and lists schemas through <code>information_schema</code>; Trino's hive and iceberg catalogs also ask cm_hive for <code>read</code> to list schemas and tables. The admin passes these through the Ranger admin group; the analyst got metadata-only policies 15-17 (GOVERNANCE.md section 2). No data access was added.</p>")}
 {ev("governance_after_federal_trino_20261214_230312.json", "d3_by_user_20261214T063123Z.json", "GOVERNANCE.md")}
 """)
 
@@ -567,6 +585,151 @@ page("q-stories", "Queries", "Data stories 1-3", f"""
 <p>The data is synthetic; three business stories were planted so the dashboards have something real to find. Run the
 query behind a visual to show it is the same data.</p>
 """ + "".join(f"<h2>{i}. {html.escape(t)}</h2>{code(s, 'Trino')}" for i, (s, t) in enumerate(st, 1)) + ev("DATA_STORIES.md"))
+
+
+# ---- UC4: D7 REST API on Cloudera AI
+_pred = (ROOT / "federation" / "rfd" / "api" / "predict.py").read_text()
+API_SQL = "-- the SQL inside predict.py; each ? is a bind parameter (days, zone, categories..., min_spend)\n" + \
+    re.search(r'SQL = """\n(.*?)"""', _pred, re.S).group(1).rstrip().replace("{cats}", "?, ?, ?, ?, ?")
+API_CHECK = code("set -a; source .env; set +a            # loads the keys; nothing is printed\n"
+                 ".venv/bin/python federation/rfd/api/deploy_api.py --status\n"
+                 "# the latest fed-spend-api deployment must say: deployed", "Terminal, repo root")
+API_CALL = code(".venv/bin/python federation/rfd/api/d7_call.py '{\"zone\": \"South\", \"min_spend\": 500}'\n"
+                ".venv/bin/python federation/rfd/api/d7_call.py '{\"zone\": \"West\", \"min_spend\": 5000}'\n"
+                ".venv/bin/python federation/rfd/api/d7_call.py '{\"zone\": \"South\", \"category\": \"TRAVEL\", \"days\": 30}'",
+                "Terminal: call the API (keys read from .env and the CAI API, never printed)")
+API_CURL = code("set -a; source .env; set +a\n"
+                "curl -s https://modelservice.<CAI workspace host>/model \\\n"
+                "  -H \"Authorization: Bearer $FED_API_KEY\" \\\n"
+                "  -H \"Content-Type: application/json\" \\\n"
+                "  -d '{\"accessKey\": \"<model access key from the model page>\",\n"
+                "       \"request\": {\"zone\": \"South\", \"min_spend\": 500}}'", "curl (what an application sends)")
+API_REQ = code('{"zone": "South", "min_spend": 500}', "Request body (the same JSON for the script, curl or the model page's test box)")
+API_RESP = code("""{
+  "params": {"zone": "South", "category": ["GROCERY", "DINING", "TRAVEL", "ELECTRONICS", "APPAREL"],
+             "days": 90, "min_spend": 500},
+  "trino_query_id": "20261217_081735_00294_5xccg",
+  "trino_user": "rsingh",
+  "server": {"elapsed_ms": 8937, "queued_ms": 0, "cpu_ms": 215756,
+             "processed_rows": 2095923362, "processed_bytes": 3142756839},
+  "model_wall_ms": 9405,
+  "columns": ["tier", "segment", "home_state", "residence", "customers", "txns",
+              "spend_90d", "avg_spend_per_customer", "avg_categories_used"],
+  "row_count": 316,
+  "rows": [["GOLD", "AFFLUENT", "Andhra Pradesh", "RESIDENT", 7763, 264221, 2954194323.8, 380548.03, 4.97],
+           ["GOLD", "AFFLUENT", "Assam", "RESIDENT", 32, 88, 9698452.59, 303076.64, 2.25],
+           "... 314 more rows"]
+}""", "Response (abridged: 2026-12-17 live call; the first rows come from the 2026-12-14 run of the same request)")
+
+API_IDENT = box("warn", "Identity: the caller does not reach Ranger",
+"<p>CAI authenticates the caller (API key + model access key). Inside, the model logs in to Trino as one service user "
+"(<code>trino_user</code> = <code>rsingh</code> in every response), so Ranger applies that user's policies: clear values, all rows. "
+"The analyst's US-only filter does not apply through this API. Production options: a least-privilege service user "
+"per API, or Trino impersonation of the caller's identity (an impersonation policy is the pattern already used for "
+"<code>federal02</code>).</p>")
+API_FAIL = box("tip", "If something fails",
+"<ul><li><b>HTTP 403</b> \"not authorized\": usually no replica is running; check the status, then the key.</li>"
+"<li><b>HTTP 500</b> right after deploying: the replica is not ready yet; wait 30 s.</li>"
+"<li><b>HTTP 500 under load:</b> the 30 s gateway deadline; add replicas.</li>"
+"<li><b>Stuck in \"deploying\":</b> read the replica log on the model page. In the PoC, attempts 1-9 failed because the model file's local-test block also ran inside the CAI kernel (<code>JSONDecodeError</code>); fixed by skipping it when <code>ipykernel</code> is loaded.</li>"
+"<li><b>Fallback:</b> run the same function locally: <code>set -a; source .env; set +a; .venv/bin/python federation/rfd/api/predict.py '{\"zone\": \"South\"}'</code>.</li></ul>")
+
+page("q-api", "UC4", "D7 REST API on Cloudera AI", f"""
+<h1>UC4 / D7: the federated query as a REST API {chips("trino")}</h1>
+<p class="meta">UC4 · Cloudera AI (CAI) project <code>rsingh-fed-api</code>, model <code>fed-spend-api</code> · 1 replica, 1 vCPU / 2 GB · left deployed for the demo</p>
+<h2>Purpose</h2>
+<p>An application should not need a SQL client or a JDBC driver to use federated data. D7 publishes D3 (lake
+<code>txn_fact</code> joined with the live Oracle customer master through Trino) as an HTTPS endpoint with parameters.
+Any app sends JSON and gets the rows back, plus Trino's own statistics for the call.</p>
+
+<h2>How it works</h2>
+<ol class="steps">
+ <li><b>Client</b> (an app, curl, or the demo script) POSTs JSON to the CAI model endpoint with two keys: a CAI API key (header) and the model's access key (body).</li>
+ <li><b>CAI model</b> <code>fed-spend-api</code> runs <code>federation/rfd/api/predict.py</code>: it validates the request (zone list, category names, 1-365 days, spend ≥ 0).</li>
+ <li><b>Bind parameters, not string-pasting:</b> the values go to Trino as a prepared statement (<code>EXECUTE ... USING</code>), so a request cannot inject SQL.</li>
+ <li><b>Trino</b> (<code>federal-trino</code>) runs D3: Iceberg <code>txn_fact</code> (2B rows) + Oracle <code>customer_profile</code> live, on every call.</li>
+ <li><b>Response:</b> rows and columns, the Trino query id and user, Trino elapsed / queued / CPU ms, rows and bytes processed, and the model's wall time.</li>
+</ol>
+
+<h2>Before the demo (T-10 min)</h2>
+{API_CHECK}
+<ul>
+ <li>If it is not <i>deployed</i> (for example the cluster window stopped it): CAI → project <code>rsingh-fed-api</code> → Models → <code>fed-spend-api</code> → deploy the latest build (1 replica, 1 vCPU / 2 GB, default resource group); about 25 s. Or rebuild and deploy: <code>.venv/bin/python federation/rfd/api/d7_attempt.py fed</code> (about 2 min).</li>
+ <li>Then one warm-up call (below). A call within 10-30 s of "deployed" can return HTTP 500: wait 30 s and call again.</li>
+</ul>
+
+<h2>Demo steps</h2>
+<ol class="steps">
+ <li><b>Show the model in CAI:</b> project <code>rsingh-fed-api</code> → Models → <code>fed-spend-api</code>: status <i>Deployed</i>, 1 replica. Open the model's code (<code>predict.py</code>): the SQL, the parameter checks and the bind parameters.</li>
+ <li><b>Call it from the model page (no terminal, optional):</b> if the model's overview page shows a <i>Test model</i> box, paste the request body below and run it; the result shows <code>row_count</code> 316 and the Trino query id. (Check before the demo that the box is there; otherwise use step 3.)</li>
+ <li><b>Call it from a terminal, as an app would:</b> the first command below. Then change the parameters (second and third commands): the payload changes (West / 5,000: 297 rows, 774,336 customers).</li>
+ <li><b>Follow the call into Trino:</b> paste the returned <code>trino_query_id</code> into the Trino UI, or look in the durable query log (<a href="#q-d6">D6</a>): the source is <code>rsingh-fed-api</code>.</li>
+ <li><b>Say the identity point</b> (box below): the API runs as one service user.</li>
+</ol>
+{API_REQ}
+{API_CALL}
+{API_CURL}
+<h2>Parameters</h2>
+{table(["Parameter", "Meaning", "Default", "Allowed"], [
+ ["<code>zone</code>", "zone of the transactions", "South", "North, South, East, West, Central, North-East"],
+ ["<code>category</code>", "one category or a list", "D3's five (GROCERY, DINING, TRAVEL, ELECTRONICS, APPAREL)", "1-20 upper-case names"],
+ ["<code>min_spend</code>", "minimum 90-day spend per customer, INR", "0", "0 or more"],
+ ["<code>days</code>", "window length ending at the newest transaction", "90", "1-365"],
+], num_from=-1)}
+<h2>Response</h2>
+{API_RESP}
+<h2>The SQL behind the endpoint</h2>
+{code(API_SQL, "predict.py (Trino)")}
+
+<h2>Measured</h2>
+{table(["Call", "HTTP", "Rows", "Customers", "Trino elapsed s", "Trino CPU s", "Client s"], [
+ ["South, min_spend 500 (2026-12-14)", "200", "316", "1,516,098", "4.1", "65", "6.9"],
+ ["West, min_spend 5,000 (2026-12-14)", "200", "297", "774,336", "3.9", "58", "5.4"],
+ ["South, min_spend 500 (2026-12-17, first call of the day)", "200", "316", "-", "8.9", "216", "10.0"],
+], num_from=1)}
+<p><b>Why the client sees about 2-3 s more than Trino:</b> the gateway, a new Trino connection per call, and JSON for 316 rows
+on a 1-vCPU replica. <b>Why the 17 Dec call was slower:</b> it was the first query after hours idle (cold Trino workers
+and Oracle), and its CPU was 3x higher; a second call is expected near the 14 Dec numbers.
+<b>Why not 4.2 s like D3 AFTER in Hue:</b> the API keeps D3's original rolling window (it reads <code>max(txn_date)</code>
+first, the BEFORE form), so the window always ends at the newest data; anchoring it is possible but changes what the API means.</p>
+<h2>Load (20 calls per level, 1 replica of 1 vCPU)</h2>
+{table(["Concurrency", "OK", "Errors", "p50 s", "p95 s", "Max s"], [
+ ["2", "20", "0", "7.76", "9.21", "9.79"],
+ ["4", "19", "1 (HTTP 500)", "13.92", "21.01", "24.72"],
+], num_from=0)}
+<p>One replica queues requests: at concurrency 4 the median doubles, and one call hit the gateway's 30 s deadline. More
+concurrency needs more replicas (a deployment setting), not a different query.</p>
+
+{API_IDENT}
+{API_FAIL}
+{ev("D7_API.md", "d7_deployed_20261214T190931Z.json", "d7_params_local_20261214T064250Z.json", "federation/rfd/api/predict.py")}
+""")
+
+
+# ---- UC7: BI on Cloudera Data Visualization
+page("q-bi", "UC7", "Dashboards on CDV", f"""
+<h1>UC7: BI on Cloudera Data Visualization {chips("trino")}</h1>
+<p class="meta">UC7 · CDV workspace <b>RFD PoC</b> · connection <code>rsingh-rfd-poc-trino</code> (manager) and <code>rsingh-rfd-poc-trino-analyst</code> (logs in as <code>federal02</code>)</p>
+<h2>Purpose</h2>
+<p>Business users see federated data in dashboards, without SQL. The dashboards query Trino live (lake + Oracle), and the
+same Ranger policies apply: the analyst's dashboard is masked and US-only through its own connection.</p>
+<h2>Dashboards and what to show</h2>
+{table(["Dashboard", "Show", "Expected"], [
+ ["RFD PoC - Executive", "Spend KPIs and trends (D4-style aggregates)", "Spend 2026 INR 239,298.9 crore; loads in about 1 s (warm)"],
+ ["RFD PoC - Customer tiering", "D3 tiers by segment and state", "PLATINUM 108,985 customers"],
+ ["RFD PoC - Operations", "The planted stories (UPI outage etc.)", "UPI outage, Maharashtra, Aug-2025"],
+ ["RFD PoC - Governance / Governance (analyst)", "Side by side: manager vs analyst", "1,248,869 vs 15,825 customers; clear vs hashed email and last-4 card"],
+], num_from=-1)}
+<h2>Demo steps</h2>
+<ol class="steps">
+ <li>Warm-up before the demo: <code>.venv/bin/python dataviz/build_rfd_dashboards.py --verify</code> (22 "ok" lines; fills CDV's result cache).</li>
+ <li>Open Executive, then Customer tiering, then Operations. For one visual, show the query behind it with the matching <a href="#q-stories">data story</a> query in Hue: same numbers.</li>
+ <li>Open Governance and Governance (analyst) side by side: same visuals, different connection, masked and filtered for the analyst.</li>
+</ol>
+{box("warn", "If asked: why 21,810 US customers in D3 but 15,825 on the Governance dashboard",
+"<p>Both are correct US-only counts for different questions. D3 counts customers with successful purchases in 5 categories in the South zone over 90 days; the dashboard KPI counts customers active on one day (31-Dec-2026), any status, zone or category. There are 25,579 US customers in all.</p>")}
+{ev("rfd_cdv_load_times_invoker_*.json", "rfd_cdv_governance_analyst_20261214_114844.json", "GOVERNANCE.md section 5", "DEMO_RUNBOOK.md UC7")}
+""")
 
 
 # ---------------------------------------------------------------------------------------------- shell
@@ -623,9 +786,10 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .bv{font-size:12px;color:var(--mut);white-space:nowrap}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
 .dot.trino{background:var(--trino)}.dot.impala{background:var(--impala)}.dot.hive{background:var(--hive)}
 .menu{display:none}
+.pn{display:flex;justify-content:space-between;gap:12px;margin-top:36px;padding-top:14px;border-top:1px solid var(--line);font-size:14px}.pn a{text-decoration:none}
 @media (max-width:860px){.app{grid-template-columns:minmax(0,1fr)}nav{position:static;height:auto;display:none}nav.open{display:block}
 .menu{display:block;margin:12px 16px 0;padding:6px 12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px}
-main{padding:16px}.grid3,.why,.diff{grid-template-columns:1fr}.br{grid-template-columns:1fr}}
+main{padding:16px}.pn{flex-direction:column}.grid3,.why,.diff{grid-template-columns:1fr}.br{grid-template-columns:1fr}}
 """
 
 JS = """
@@ -645,18 +809,40 @@ try{const t=localStorage.getItem('rfd-hub-theme');if(t)document.documentElement.
 """
 
 
+# Navigation in demo order, grouped by the RFD use cases (UC5 and UC8 are out of scope).
+NAV = [
+    ("Start", [("home", "Overview: use cases"), ("warmcold", "Warm vs cold, and caches")]),
+    ("UC1 · Sources", [("q-validate", "Validation counts")]),
+    ("UC2 · Federated query (D3)", [("q-d3-before", "D3 BEFORE (original)"), ("q-d3-after", "D3 AFTER (tuned)"),
+                                    ("q-d3-lake", "D3 on the lake copy"), ("q-d3-parallel", "D3 parallel Oracle read"),
+                                    ("q-uc2", "Four-source federation")]),
+    ("UC3 · Heavy query, benchmark, consumption", [("q-d4", "D4 heavy BEFORE / AFTER"), ("q-d4-mv", "D4 on the materialized view"),
+                                                  ("scores", "D5 benchmark scoreboard"), ("q-d6", "D6 consumption per user")]),
+    ("UC4 · REST API (D7)", [("q-api", "D7 API on Cloudera AI")]),
+    ("UC6 · Governance", [("q-gov", "Manager vs analyst")]),
+    ("UC7 · BI", [("q-bi", "Dashboards on CDV"), ("q-stories", "Data stories 1-3")]),
+]
+
+
 def build() -> str:
-    nav, grp = ['<div class="brand">RFD PoC demo hub</div>'], None
-    for pid, g, title, _ in PAGES:
-        if g != grp:
-            nav.append(f'<div class="grp">{g}</div>')
-            grp = g
-        nav.append(f'<a href="#{pid}">{html.escape(title)}</a>')
+    body = {pid: h for pid, _, _, h in PAGES}
+    order = [(pid, t, g) for g, items in NAV for pid, t in items]
+    assert sorted(p for p, _, _ in order) == sorted(body), "every page must be in NAV exactly once"
+    nav = ['<div class="brand">RFD PoC demo hub</div>']
+    for g, items in NAV:
+        nav.append(f'<div class="grp">{html.escape(g)}</div>')
+        nav += [f'<a href="#{pid}">{html.escape(t)}</a>' for pid, t in items]
     nav.append('<button class="theme" type="button">Light / dark</button>')
+    pages = []
+    for i, (pid, t, g) in enumerate(order):
+        prv = f'<a href="#{order[i-1][0]}">← {html.escape(order[i-1][1])}</a>' if i else "<span></span>"
+        nxt = (f'<a href="#{order[i+1][0]}">{html.escape(order[i+1][2].split(" · ")[0])}: {html.escape(order[i+1][1])} →</a>'
+               if i + 1 < len(order) else "<span></span>")
+        pages.append(body[pid].replace("</section>", f'<div class="pn">{prv}{nxt}</div></section>'))
     return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>RFD Demo Hub</title><style>{CSS}</style></head><body>'
             f'<button class="menu" type="button">Menu</button><div class="app"><nav>{"".join(nav)}</nav>'
-            f'<main>{"".join(p[3] for p in PAGES)}</main></div><script>{JS}</script></body></html>')
+            f'<main>{"".join(pages)}</main></div><script>{JS}</script></body></html>')
 
 
 if __name__ == "__main__":

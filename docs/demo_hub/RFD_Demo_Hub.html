@@ -51,10 +51,11 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .bv{font-size:12px;color:var(--mut);white-space:nowrap}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
 .dot.trino{background:var(--trino)}.dot.impala{background:var(--impala)}.dot.hive{background:var(--hive)}
 .menu{display:none}
+.pn{display:flex;justify-content:space-between;gap:12px;margin-top:36px;padding-top:14px;border-top:1px solid var(--line);font-size:14px}.pn a{text-decoration:none}
 @media (max-width:860px){.app{grid-template-columns:minmax(0,1fr)}nav{position:static;height:auto;display:none}nav.open{display:block}
 .menu{display:block;margin:12px 16px 0;padding:6px 12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px}
-main{padding:16px}.grid3,.why,.diff{grid-template-columns:1fr}.br{grid-template-columns:1fr}}
-</style></head><body><button class="menu" type="button">Menu</button><div class="app"><nav><div class="brand">RFD PoC demo hub</div><div class="grp">Start</div><a href="#home">Overview</a><a href="#warmcold">Warm vs cold, and caches</a><a href="#scores">Scoreboard</a><div class="grp">Queries</div><a href="#q-validate">Validation counts</a><a href="#q-d3-before">D3 federated - BEFORE</a><a href="#q-d3-after">D3 federated - AFTER (tuned)</a><a href="#q-d3-lake">D3 - Trino lake copy</a><a href="#q-d3-parallel">D3 - parallel Oracle read (N=4)</a><a href="#q-uc2">UC2 four-source federation</a><a href="#q-d4">D4 heavy - BEFORE / AFTER</a><a href="#q-d4-mv">D4 on the materialized view</a><a href="#q-gov">Governance (UC6)</a><a href="#q-d6">D6 consumption per user</a><a href="#q-stories">Data stories 1-3</a><button class="theme" type="button">Light / dark</button></nav><main><section id="p-home" class="page" hidden>
+main{padding:16px}.pn{flex-direction:column}.grid3,.why,.diff{grid-template-columns:1fr}.br{grid-template-columns:1fr}}
+</style></head><body><button class="menu" type="button">Menu</button><div class="app"><nav><div class="brand">RFD PoC demo hub</div><div class="grp">Start</div><a href="#home">Overview: use cases</a><a href="#warmcold">Warm vs cold, and caches</a><div class="grp">UC1 · Sources</div><a href="#q-validate">Validation counts</a><div class="grp">UC2 · Federated query (D3)</div><a href="#q-d3-before">D3 BEFORE (original)</a><a href="#q-d3-after">D3 AFTER (tuned)</a><a href="#q-d3-lake">D3 on the lake copy</a><a href="#q-d3-parallel">D3 parallel Oracle read</a><a href="#q-uc2">Four-source federation</a><div class="grp">UC3 · Heavy query, benchmark, consumption</div><a href="#q-d4">D4 heavy BEFORE / AFTER</a><a href="#q-d4-mv">D4 on the materialized view</a><a href="#scores">D5 benchmark scoreboard</a><a href="#q-d6">D6 consumption per user</a><div class="grp">UC4 · REST API (D7)</div><a href="#q-api">D7 API on Cloudera AI</a><div class="grp">UC6 · Governance</div><a href="#q-gov">Manager vs analyst</a><div class="grp">UC7 · BI</div><a href="#q-bi">Dashboards on CDV</a><a href="#q-stories">Data stories 1-3</a><button class="theme" type="button">Light / dark</button></nav><main><section id="p-home" class="page" hidden>
 <h1>RFD PoC demo hub</h1>
 <p class="lede">The demo queries, what each one proves, how the answer and the time differ on Hive, Impala and
 Trino, what tuning was done and why it worked. Every number was measured; the evidence file is named under each table.</p>
@@ -65,15 +66,16 @@ Trino, what tuning was done and why it worked. Every number was measured; the ev
   <div class="stat"><b>15 / 15</b><span>governance checks passed: same masks and row filter on every engine</span></div>
 </div>
 
-<h2>The demo in order</h2>
-<div class="tw"><table class=""><thead><tr><th>#</th><th>Step</th><th>Query (Hue folder <i>RFD PoC</i>)</th><th>Engines</th><th>What it proves</th></tr></thead><tbody><tr><td>1</td><td>UC1 sources</td><td><a href="#q-validate">Validation counts</a></td><td><span class="chip trino">Trino</span></td><td>Lake, Oracle and MySQL in one Trino session</td></tr><tr><td>2</td><td>UC2 / D3</td><td><a href="#q-d3-before">D3 federated - BEFORE</a> then <a href="#q-d3-after">AFTER</a></td><td><span class="chip trino">Trino</span><span class="chip impala">Impala</span><span class="chip hive">Hive</span></td><td>A live federated join (lake + Oracle), same answer as the direct engines</td></tr><tr><td>3</td><td>UC2 / D3</td><td><a href="#q-d3-lake">D3 - Trino lake copy</a></td><td><span class="chip trino">Trino</span></td><td>Engine speed without the Oracle hop</td></tr><tr><td>4</td><td>UC2 / D3</td><td><a href="#q-d3-parallel">D3 - parallel Oracle read (N=4)</a></td><td><span class="chip trino">Trino</span></td><td>How to make a live read faster when the source is the limit</td></tr><tr><td>5</td><td>UC2</td><td><a href="#q-uc2">UC2 four-source federation</a></td><td><span class="chip trino">Trino</span></td><td>Hive + Oracle + Iceberg + MySQL in one query</td></tr><tr><td>6</td><td>UC3 / D4</td><td><a href="#q-d4">D4 heavy - BEFORE / AFTER</a></td><td><span class="chip trino">Trino</span><span class="chip impala">Impala</span><span class="chip hive">Hive</span></td><td>5-way join and window functions on 1.37B rows</td></tr><tr><td>7</td><td>UC3 / D4</td><td><a href="#q-d4-mv">D4 on the materialized view</a></td><td><span class="chip trino">Trino</span></td><td>Pre-aggregation: the only route to 10x (labelled)</td></tr><tr><td>8</td><td>UC3 / D6</td><td><a href="#q-d6">D6 consumption per user</a></td><td><span class="chip trino">Trino</span></td><td>Per-user CPU, memory and data read</td></tr><tr><td>9</td><td>UC6</td><td><a href="#q-gov">Governance queries</a></td><td><span class="chip trino">Trino</span><span class="chip impala">Impala</span></td><td>Masking and row filter, analyst vs manager</td></tr><tr><td>10</td><td>UC7</td><td><a href="#q-stories">Data stories 1-3</a></td><td><span class="chip trino">Trino</span></td><td>The planted business stories behind the dashboards</td></tr></tbody></table></div>
+<h2>Use cases: what the RFD asks and where it is shown</h2>
+<div class="tw"><table class=""><thead><tr><th>Use case</th><th>What the RFD asks</th><th>Demo steps (in order)</th><th>Where</th><th>Status</th></tr></thead><tbody><tr><td><b>UC1</b> Sources</td><td>Connect the lake, Oracle and MySQL; query them without copying</td><td><a href="#q-validate">Validation counts</a></td><td>Hue <span class="chip trino">Trino</span></td><td>shown</td></tr><tr><td><b>UC2</b> Federated query (D3)</td><td>One query joining the lake with the live Oracle customer master; same answer as the direct engines</td><td><a href="#q-d3-before">D3 BEFORE</a> → <a href="#q-d3-after">D3 AFTER</a> → <a href="#q-d3-lake">lake copy</a> → <a href="#q-d3-parallel">parallel Oracle read</a> → <a href="#q-uc2">four-source federation</a></td><td>Hue <span class="chip trino">Trino</span><span class="chip impala">Impala</span><span class="chip hive">Hive</span></td><td>shown</td></tr><tr><td><b>UC3</b> Heavy query, benchmark, consumption (D4-D6)</td><td>D4 heavy analytics; D5 Trino vs Hive vs Impala benchmark; D6 consumption per query and per user</td><td><a href="#q-d4">D4 BEFORE / AFTER</a> → <a href="#q-d4-mv">D4 on the MV</a> → <a href="#scores">D5 benchmark scoreboard</a> (+ <a href="#warmcold">warm vs cold</a>) → <a href="#q-d6">D6 per user</a></td><td>Hue <span class="chip trino">Trino</span><span class="chip impala">Impala</span><span class="chip hive">Hive</span></td><td>shown</td></tr><tr><td><b>UC4</b> REST API (D7)</td><td>Expose the federated query as a parameterised REST API for applications</td><td><a href="#q-api">D7 API on Cloudera AI</a></td><td>terminal / CAI model page</td><td>shown (model deployed)</td></tr><tr><td><b>UC5</b> AI / NL-to-SQL</td><td>-</td><td>-</td><td>-</td><td>out of scope (agreed)</td></tr><tr><td><b>UC6</b> Governance</td><td>RBAC, masking and row filter, the same on every engine and path</td><td><a href="#q-gov">Governance: manager vs analyst</a></td><td>Hue (2 windows) <span class="chip trino">Trino</span><span class="chip impala">Impala</span></td><td>shown</td></tr><tr><td><b>UC7</b> BI</td><td>Dashboards on the federated data</td><td><a href="#q-bi">Dashboards on Cloudera Data Visualization</a> → <a href="#q-stories">data stories</a></td><td>CDV, Hue</td><td>shown</td></tr><tr><td><b>UC8</b> BCM, DR, audit, migration, limits</td><td>-</td><td>-</td><td>-</td><td>out of scope (agreed)</td></tr></tbody></table></div>
+<p class="note">Use the left menu in the same order: every page has <i>Previous</i> / <i>Next</i> links at the bottom.</p>
 
 <h2>Words used on every page</h2>
 <div class="tw"><table class=""><thead><tr><th>Term</th><th>Meaning here</th></tr></thead><tbody><tr><td><b>Cold</b></td><td>Run 1 right after the warehouse was suspended and started (caches emptied where the engine allows it). See <a href='#warmcold'>Warm vs cold</a>.</td></tr><tr><td><b>Warm</b></td><td>Runs 2-3 (or 2-4) straight after, same SQL. <b>Warm median</b> is the number quoted.</td></tr><tr><td><b>Equal compute</b></td><td>Each engine on 2 workers / executors of r5d.4xlarge = 32 vCPU. The fair engine comparison.</td></tr><tr><td><b>Production size</b></td><td>Trino 10 workers (160 vCPU for one query) vs Impala 10 executors (one query uses one 2-executor group = 32 vCPU). Shows scaling, not equal compute.</td></tr><tr><td><b>BEFORE / AFTER</b></td><td>Untuned / tuned, measured the same day by the same method (2026-12-14).</td></tr><tr><td><b>Checksum</b></td><td>Row count plus summed columns. Every run of every engine matched: D3 316 rows, spend 139,966,112,066; D4 8,640 rows, total 4,592,296,344,207.</td></tr><tr><td><b>Lake copy</b></td><td><code>customer_dim</code>: the Iceberg copy of the Oracle customer master (same 2M rows). Hive and Impala use it because they cannot reach Oracle.</td></tr></tbody></table></div>
 
 <h2>Warehouses</h2>
 <div class="tw"><table class=""><thead><tr><th>Engine</th><th>Warehouse</th><th>Equal-compute runs</th><th>Production-size runs</th><th>Benchmark switches</th></tr></thead><tbody><tr><td><span class="chip trino">Trino</span></td><td><code>federal-trino</code> (replaced federal-trino-1 on 2026-12-14)</td><td>2 workers, 32 vCPU</td><td>10 workers, 160 vCPU per query</td><td>none (no result cache exists)</td></tr><tr><td><span class="chip impala">Impala</span></td><td><code>federal-impala-1</code></td><td>2 executors, 32 vCPU</td><td>10 executors = 5 groups; one query = 32 vCPU</td><td><code>SET ENABLE_TUPLE_CACHE=0</code>; tuned: <code>SET MT_DOP=16</code></td></tr><tr><td><span class="chip hive">Hive</span></td><td><code>federal-hive-1</code> (LLAP)</td><td>2 daemons, 32 vCPU</td><td>not run</td><td><code>SET hive.query.results.cache.enabled=false</code></td></tr></tbody></table></div>
-</section><section id="p-warmcold" class="page" hidden>
+<div class="pn"><span></span><a href="#warmcold">Start: Warm vs cold, and caches →</a></div></section><section id="p-warmcold" class="page" hidden>
 <h1>Warm vs cold: what it means and why the numbers differ</h1>
 <p class="lede">A query is never just "the engine". Its time is the work plus whatever has to be fetched or prepared
 the first time. Cold vs warm separates the two.</p>
@@ -130,25 +132,7 @@ the coordinator crash-looped and <code>federal-trino-1</code> went to Error; it 
 So all numbers are "cache on", and the cache-off passes for Hive and Impala were dropped by decision. The working set
 (at most about 15 GB for D4) fits every engine's cache, so cache size limits no run.</p>
 <p class="ev">Evidence: <code>TUNING.md (caching session C1)</code>, <code>trino_incident_coordinator_errors_20261214.txt</code></p>
-</section><section id="p-scores" class="page" hidden>
-<h1>Scoreboard: the numbers to quote</h1>
-<h2>Equal compute (32 vCPU each), tuned vs tuned, warm median</h2>
-<div class="tw"><table class=""><thead><tr><th>Query</th><th class=num>Hive</th><th class=num>Impala</th><th class=num>Trino</th><th class=num>Trino vs Hive</th><th class=num>Trino vs Impala</th></tr></thead><tbody><tr><td>D3 federated (Trino reads Oracle live)</td><td class=num>22.9 s</td><td class=num>2.9 s</td><td class=num>6.5 s</td><td class=num><b>3.5x faster</b></td><td class=num>0.45x (Impala 2.2x faster)</td></tr><tr><td>D4 heavy</td><td class=num>186.1 s</td><td class=num>34.1 s</td><td class=num>81.6 s</td><td class=num><b>2.3x faster</b></td><td class=num>0.42x (Impala 2.4x faster)</td></tr></tbody></table></div>
-<h2>Untuned (2026-12-12, the original benchmark), median</h2>
-<div class="tw"><table class=""><thead><tr><th>Query</th><th class=num>Hive</th><th class=num>Impala (tuple cache off)</th><th class=num>Trino</th><th class=num>Trino vs Hive</th><th class=num>Trino vs Impala</th></tr></thead><tbody><tr><td>D3</td><td class=num>74.6 s</td><td class=num>16.3 s</td><td class=num>8.9 s</td><td class=num>8.4x</td><td class=num>1.8x</td></tr><tr><td>D4</td><td class=num>188.9 s</td><td class=num>229.3 s</td><td class=num>80.0 s</td><td class=num>2.4x</td><td class=num>2.9x</td></tr></tbody></table></div>
-<p>Tuning helped the direct engines more: the anchored window gave Hive and Impala partition pruning they lacked, and
-<code>MT_DOP=16</code> gave Impala the multi-threaded joins Trino already had. So the gap closed.</p>
-
-<h2>Production size (2026-12-14), warm median</h2>
-<div class="tw"><table class=""><thead><tr><th>Query</th><th class=num>Trino, 160 vCPU per query</th><th class=num>Impala, 32 vCPU per query (one group)</th><th class=num>Trino CPU s</th><th class=num>Impala CPU s</th></tr></thead><tbody><tr><td>D3</td><td class=num>4.2 s (cold 5.6)</td><td class=num>3.5 s (cold 6.1)</td><td class=num>36</td><td class=num>17</td></tr><tr><td>D4</td><td class=num>19.1 s (cold 20.5)</td><td class=num>47.7 s (cold 38.9; range 38.8-48.2)</td><td class=num>2,378</td><td class=num>902</td></tr><tr><td>D3 lake copy</td><td class=num>2.1 s (cold 2.4)</td><td class=num>-</td><td class=num>34</td><td class=num>-</td></tr></tbody></table></div>
-<p><b>Scaling behaviour:</b> Trino spreads one query over all workers: D4 81.6 s at 32 vCPU to 19.1 s at 160 vCPU,
-4.3x faster for 5x compute, same CPU seconds. Impala scales concurrency: more executors form more groups for more
-simultaneous queries; one query keeps one 32-vCPU group. Not an equal-compute result.</p>
-
-<h2>Is 10x reached?</h2>
-<div class="tw"><table class=""><thead><tr><th>Comparison</th><th>Factor</th><th>Verdict</th></tr></thead><tbody><tr><td>Tuned Trino D3 vs untuned Hive D3</td><td>11.8x</td><td>only against an untuned engine</td></tr><tr><td>Tuned vs tuned, any engine</td><td>0.42x - 3.5x</td><td>not reached</td></tr><tr><td>D3 against Hive without the Oracle hop (lake copy)</td><td>17.9x</td><td>no longer a federated query</td></tr><tr><td>D4 on the materialized view</td><td>328x vs Hive, 398x vs Impala</td><td>pre-aggregation, labelled, not the engine</td></tr></tbody></table></div>
-<p class="ev">Evidence: <code>BENCHMARK.md</code>, <code>TUNING.md</code>, <code>prodsize_trino_cell_20261214T173545Z.json</code>, <code>prodsize_impala_cell_20261214T174036Z.json</code></p>
-</section><section id="p-q-validate" class="page" hidden>
+<div class="pn"><a href="#home">← Overview: use cases</a><a href="#q-validate">UC1: Validation counts →</a></div></section><section id="p-q-validate" class="page" hidden>
 <h1>Validation counts <span class="chip trino">Trino</span></h1>
 <p class="meta">UC1 · Hue: <i>Validation counts</i> · 0.9 s, 4 rows</p>
 <h2>Purpose</h2>
@@ -165,7 +149,7 @@ It is the opening of the demo and also a health check (runbook step 8).</p>
 2,000,000,002. Hive and Impala have no Oracle or MySQL connector, so the other three rows exist only on Trino. That is
 the point of federation.</p>
 <p class="ev">Evidence: <code>rfd2b_validate_trino_*.json</code>, <code>rfd2b_validate_impala_*.json</code>, <code>rfd2b_validate_hive_*.json</code></p>
-</section><section id="p-q-d3-before" class="page" hidden>
+<div class="pn"><a href="#warmcold">← Warm vs cold, and caches</a><a href="#q-d3-before">UC2: D3 BEFORE (original) →</a></div></section><section id="p-q-d3-before" class="page" hidden>
 <h1>D3 federated join, BEFORE (original SQL) <span class="chip trino">Trino</span><span class="chip impala">Impala</span><span class="chip hive">Hive</span></h1>
 <p class="meta">UC2 / D3 · Hue: <i>D3 federated - BEFORE</i> (Trino), <i>D3 direct - BEFORE</i> (Impala, Hive)</p>
 <h2>Purpose</h2>
@@ -307,7 +291,7 @@ and Impala read a copy that someone must load and keep fresh. So Hive and Impala
 after a scan, so <b>no engine can prune partitions at planning time</b>: every engine reads the date column across all
 36 months, and computing the max is itself a scan of 2B rows. That is what the <a href="#q-d3-after">AFTER</a> version fixes.</p>
 <p class="ev">Evidence: <code>tuning_*_cell_20261214T1*.json (BEFORE cells)</code>, <code>rfd2b_checksums_20261213_060038.json</code></p>
-</section><section id="p-q-d3-after" class="page" hidden>
+<div class="pn"><a href="#q-validate">← Validation counts</a><a href="#q-d3-after">UC2: D3 AFTER (tuned) →</a></div></section><section id="p-q-d3-after" class="page" hidden>
 <h1>D3 federated join, AFTER (tuned) <span class="chip trino">Trino</span><span class="chip impala">Impala</span><span class="chip hive">Hive</span></h1>
 <p class="meta">UC2 / D3 · Hue: <i>D3 federated - AFTER</i> (Trino), <i>D3 direct - AFTER</i> (Impala, Hive)</p>
 <h2>Purpose</h2>
@@ -441,7 +425,7 @@ date window does not touch: on the lake copy the same tuned query takes 2.9 s wa
 <h2>At production size</h2>
 <p>Trino 10 workers (160 vCPU): cold 5.6 s, warm 4.2 s. Impala one group (32 vCPU): cold 6.1 s, warm 3.5 s.</p>
 <p class="ev">Evidence: <code>grid_20261214T130925Z.json</code>, <code>tuning_trino_cell_20261214T111415Z.json</code>, <code>tuning_impala_cell_20261214T130211Z.json</code>, <code>tuning_hive_cell_20261214T120935Z.json</code>, <code>prodsize_*_cell_*.json</code></p>
-</section><section id="p-q-d3-lake" class="page" hidden>
+<div class="pn"><a href="#q-d3-before">← D3 BEFORE (original)</a><a href="#q-d3-lake">UC2: D3 on the lake copy →</a></div></section><section id="p-q-d3-lake" class="page" hidden>
 <h1>D3 on the lake copy <span class="chip trino">Trino</span></h1>
 <p class="meta">UC2 · Hue: <i>D3 - Trino lake copy</i> · run right after D3 - AFTER</p>
 <h2>Purpose</h2>
@@ -491,7 +475,7 @@ tiered <span class="k">AS</span> (
 <div class="tw"><table class=""><thead><tr><th>Part of the live read</th><th class=num>Seconds</th><th class=num>How we know</th></tr></thead><tbody><tr><td>Trino scan of customer_profile (2M rows, 84 MB)</td><td class=num>3.71</td><td class=num>Trino operator stats, mean of 3 warm runs</td></tr><tr><td>Oracle execution</td><td class=num>1.29 (35%)</td><td class=num>Oracle V$SQL; CPU 0.78 s, at most 35% of one core</td></tr><tr><td>Network round trips (81 fetches)</td><td class=num>~0.1</td><td class=num>inferred: ~1 ms per round trip in one region</td></tr><tr><td>Remainder: one connection, rows read and decoded serially</td><td class=num>~2.4</td><td class=num>inferred: Trino reads a JDBC table as one split</td></tr></tbody></table></div>
 <p>Oracle's CPU was not the limit. The limit is that the whole table comes over <b>one connection</b>. Next page fixes that.</p>
 <p class="ev">Evidence: <code>nocache_trino_cell_20261214T135116Z.json</code>, <code>prodsize_trino_cell_20261214T173545Z.json</code>, <code>source_diag_20261214T180203Z.json</code></p>
-</section><section id="p-q-d3-parallel" class="page" hidden>
+<div class="pn"><a href="#q-d3-after">← D3 AFTER (tuned)</a><a href="#q-d3-parallel">UC2: D3 parallel Oracle read →</a></div></section><section id="p-q-d3-parallel" class="page" hidden>
 <h1>D3 with a parallel Oracle read (N=4) <span class="chip trino">Trino</span></h1>
 <p class="meta">UC2 · Hue: <i>D3 federated - parallel Oracle read (N=4)</i> · a federation technique, not an engine comparison</p>
 <h2>Purpose</h2>
@@ -559,7 +543,7 @@ warehouse.</b> On production sources run it off-peak or against a read replica.<
 <h2>On Hive and Impala</h2>
 <p>Not applicable: they cannot read Oracle. They read the lake copy (2.0 s on Trino is the same floor).</p>
 <p class="ev">Evidence: <code>d3_parallel_oracle_20261215T074313Z.json</code>, <code>d3_parallel_oracle_prove_N4_*.json</code></p>
-</section><section id="p-q-uc2" class="page" hidden>
+<div class="pn"><a href="#q-d3-lake">← D3 on the lake copy</a><a href="#q-uc2">UC2: Four-source federation →</a></div></section><section id="p-q-uc2" class="page" hidden>
 <h1>UC2 four-source federation <span class="chip trino">Trino</span></h1>
 <p class="meta">UC2 · Hue: <i>UC2 four-source federation</i> · 4.6 s, 84 rows (Hue test 2026-12-14)</p>
 <h2>Purpose</h2>
@@ -618,7 +602,7 @@ open_tickets <span class="k">AS</span> (                                  <span 
 <h2>On Hive and Impala</h2>
 <p>Not possible as one query: they reach neither Oracle nor MySQL. The equivalent needs two copy pipelines first.</p>
 <p class="ev">Evidence: <code>source_diag_20261214T180203Z.json</code>, <code>hue_saved_queries_test_*.json</code>, <code>rows_uc2_four_source.csv</code></p>
-</section><section id="p-q-d4" class="page" hidden>
+<div class="pn"><a href="#q-d3-parallel">← D3 parallel Oracle read</a><a href="#q-d4">UC3: D4 heavy BEFORE / AFTER →</a></div></section><section id="p-q-d4" class="page" hidden>
 <h1>D4 heavy query <span class="chip trino">Trino</span><span class="chip impala">Impala</span><span class="chip hive">Hive</span></h1>
 <p class="meta">UC3 / D4-D5 · Hue: <i>D4 heavy - BEFORE / AFTER</i> (Trino), <i>D4 direct - BEFORE / AFTER</i> (Impala, Hive)</p>
 <h2>Purpose</h2>
@@ -683,7 +667,7 @@ so the fact can only be pre-grouped by customer, city, category, merchant type a
 Impala keeps one 32-vCPU group per query: 47.7 s warm (runs 38.8-48.2 s). Trino scales one query; Impala scales
 concurrency.</p>
 <p class="ev">Evidence: <code>grid_20261214T130925Z.json</code>, <code>tuning_trino_single_20261214T110314Z.json</code>, <code>trino_explain_analyze_d4_2b.txt</code>, <code>prodsize_*_cell_*.json</code></p>
-</section><section id="p-q-d4-mv" class="page" hidden>
+<div class="pn"><a href="#q-uc2">← Four-source federation</a><a href="#q-d4-mv">UC3: D4 on the materialized view →</a></div></section><section id="p-q-d4-mv" class="page" hidden>
 <h1>D4 on the materialized view <span class="chip trino">Trino</span></h1>
 <p class="meta">UC3 · Hue: <i>D4 on the materialized view (pre-aggregation, labelled)</i> · 1.6 s in Hue; 0.6 s warm in the benchmark</p>
 <h2>Purpose</h2>
@@ -700,7 +684,159 @@ concurrency.</p>
 <div class="tw"><table class=""><thead><tr><th></th><th class=num>Cold s</th><th class=num>Warm s</th><th class=num>vs Hive D4</th><th class=num>vs Impala D4</th></tr></thead><tbody><tr><td>D4 on the MV (2 workers, 2026-12-12)</td><td class=num>0.8</td><td class=num>0.6</td><td class=num>328x</td><td class=num>398x</td></tr></tbody></table></div>
 <div class="box warn"><div class="bh">Always label it</div><p>It is acceleration by pre-aggregation, not engine speed. The view took 81.2 s to refresh and is only as fresh as its last refresh, so it must be refreshed after each load. Impala's tuple cache gives a similar effect on a repeat (1.3 s).</p></div>
 <p class="ev">Evidence: <code>rfd2b_bench_20261213_050815.json</code></p>
-</section><section id="p-q-gov" class="page" hidden>
+<div class="pn"><a href="#q-d4">← D4 heavy BEFORE / AFTER</a><a href="#scores">UC3: D5 benchmark scoreboard →</a></div></section><section id="p-scores" class="page" hidden>
+<h1>UC3 / D5 benchmark: the numbers to quote</h1>
+<p class="meta">UC3 · D5 Trino vs Hive vs Impala · the method behind cold and warm: <a href="#warmcold">Warm vs cold</a></p>
+<h2>Equal compute (32 vCPU each), tuned vs tuned, warm median</h2>
+<div class="tw"><table class=""><thead><tr><th>Query</th><th class=num>Hive</th><th class=num>Impala</th><th class=num>Trino</th><th class=num>Trino vs Hive</th><th class=num>Trino vs Impala</th></tr></thead><tbody><tr><td>D3 federated (Trino reads Oracle live)</td><td class=num>22.9 s</td><td class=num>2.9 s</td><td class=num>6.5 s</td><td class=num><b>3.5x faster</b></td><td class=num>0.45x (Impala 2.2x faster)</td></tr><tr><td>D4 heavy</td><td class=num>186.1 s</td><td class=num>34.1 s</td><td class=num>81.6 s</td><td class=num><b>2.3x faster</b></td><td class=num>0.42x (Impala 2.4x faster)</td></tr></tbody></table></div>
+<h2>Untuned (2026-12-12, the original benchmark), median</h2>
+<div class="tw"><table class=""><thead><tr><th>Query</th><th class=num>Hive</th><th class=num>Impala (tuple cache off)</th><th class=num>Trino</th><th class=num>Trino vs Hive</th><th class=num>Trino vs Impala</th></tr></thead><tbody><tr><td>D3</td><td class=num>74.6 s</td><td class=num>16.3 s</td><td class=num>8.9 s</td><td class=num>8.4x</td><td class=num>1.8x</td></tr><tr><td>D4</td><td class=num>188.9 s</td><td class=num>229.3 s</td><td class=num>80.0 s</td><td class=num>2.4x</td><td class=num>2.9x</td></tr></tbody></table></div>
+<p>Tuning helped the direct engines more: the anchored window gave Hive and Impala partition pruning they lacked, and
+<code>MT_DOP=16</code> gave Impala the multi-threaded joins Trino already had. So the gap closed.</p>
+
+<h2>Production size (2026-12-14), warm median</h2>
+<div class="tw"><table class=""><thead><tr><th>Query</th><th class=num>Trino, 160 vCPU per query</th><th class=num>Impala, 32 vCPU per query (one group)</th><th class=num>Trino CPU s</th><th class=num>Impala CPU s</th></tr></thead><tbody><tr><td>D3</td><td class=num>4.2 s (cold 5.6)</td><td class=num>3.5 s (cold 6.1)</td><td class=num>36</td><td class=num>17</td></tr><tr><td>D4</td><td class=num>19.1 s (cold 20.5)</td><td class=num>47.7 s (cold 38.9; range 38.8-48.2)</td><td class=num>2,378</td><td class=num>902</td></tr><tr><td>D3 lake copy</td><td class=num>2.1 s (cold 2.4)</td><td class=num>-</td><td class=num>34</td><td class=num>-</td></tr></tbody></table></div>
+<p><b>Scaling behaviour:</b> Trino spreads one query over all workers: D4 81.6 s at 32 vCPU to 19.1 s at 160 vCPU,
+4.3x faster for 5x compute, same CPU seconds. Impala scales concurrency: more executors form more groups for more
+simultaneous queries; one query keeps one 32-vCPU group. Not an equal-compute result.</p>
+
+<h2>Is 10x reached?</h2>
+<div class="tw"><table class=""><thead><tr><th>Comparison</th><th>Factor</th><th>Verdict</th></tr></thead><tbody><tr><td>Tuned Trino D3 vs untuned Hive D3</td><td>11.8x</td><td>only against an untuned engine</td></tr><tr><td>Tuned vs tuned, any engine</td><td>0.42x - 3.5x</td><td>not reached</td></tr><tr><td>D3 against Hive without the Oracle hop (lake copy)</td><td>17.9x</td><td>no longer a federated query</td></tr><tr><td>D4 on the materialized view</td><td>328x vs Hive, 398x vs Impala</td><td>pre-aggregation, labelled, not the engine</td></tr></tbody></table></div>
+<p class="ev">Evidence: <code>BENCHMARK.md</code>, <code>TUNING.md</code>, <code>prodsize_trino_cell_20261214T173545Z.json</code>, <code>prodsize_impala_cell_20261214T174036Z.json</code></p>
+<div class="pn"><a href="#q-d4-mv">← D4 on the materialized view</a><a href="#q-d6">UC3: D6 consumption per user →</a></div></section><section id="p-q-d6" class="page" hidden>
+<h1>D6 consumption per user <span class="chip trino">Trino</span></h1>
+<p class="meta">UC3 / D6 · Hue: <i>D6 consumption per user (durable query log)</i> · 0.8 s · run <code>capture_query_log.py</code> first</p>
+<h2>Purpose</h2>
+<p>Who used how much: queries, wall time, CPU seconds, peak memory and data read per user and source. Trino's
+coordinator forgets history on restart, so the PoC copies it into an Iceberg table (<code>trino_query_log</code>).</p>
+<div class="code"><span class="lab">Trino</span><button class="copy" type="button">Copy</button><pre><code><span class="k">SELECT</span> query_user, coalesce(source, <span class="s">&#x27;&#x27;</span>) <span class="k">AS</span> source, <span class="k">count</span>(*) <span class="k">AS</span> queries, <span class="k">round</span>(<span class="k">sum</span>(wall_ms) / 1e3, <span class="n">1</span>) <span class="k">AS</span> wall_s,
+       <span class="k">round</span>(<span class="k">sum</span>(cpu_ms) / 1e3, <span class="n">1</span>) <span class="k">AS</span> cpu_s, <span class="k">round</span>(<span class="k">max</span>(peak_user_memory_bytes) / 1e9, <span class="n">3</span>) <span class="k">AS</span> peak_mem_gb,
+       <span class="k">round</span>(<span class="k">sum</span>(physical_input_bytes) / 1e9, <span class="n">2</span>) <span class="k">AS</span> read_gb
+<span class="k">FROM</span> iceberg.rsingh_spend_anl_fed.trino_query_log <span class="k">GROUP</span> <span class="k">BY</span> <span class="n">1</span>, <span class="n">2</span> <span class="k">ORDER</span> <span class="k">BY</span> <span class="n">1</span>, <span class="n">2</span></code></pre></div>
+<h2>Per query, the heavy one</h2>
+<p>Trino D4: 2,369 CPU s, 3.94 GB peak memory, 15.0 GB read (2 workers, 2026-12-12).</p>
+<h2>On Impala and Hive</h2>
+<p>Impala: <code>sys.impala_query_log</code> gives per-node peak memory and bytes read; CPU only in the profile. Hive
+(LLAP): CPU and bytes read from Tez counters; per-query memory is not measurable in LLAP mode.</p>
+<p class="ev">Evidence: <code>d6_per_user_20261214T054814Z.json</code>, <code>federation/rfd/d6_consumption.sql</code></p>
+<div class="pn"><a href="#scores">← D5 benchmark scoreboard</a><a href="#q-api">UC4: D7 API on Cloudera AI →</a></div></section><section id="p-q-api" class="page" hidden>
+<h1>UC4 / D7: the federated query as a REST API <span class="chip trino">Trino</span></h1>
+<p class="meta">UC4 · Cloudera AI (CAI) project <code>rsingh-fed-api</code>, model <code>fed-spend-api</code> · 1 replica, 1 vCPU / 2 GB · left deployed for the demo</p>
+<h2>Purpose</h2>
+<p>An application should not need a SQL client or a JDBC driver to use federated data. D7 publishes D3 (lake
+<code>txn_fact</code> joined with the live Oracle customer master through Trino) as an HTTPS endpoint with parameters.
+Any app sends JSON and gets the rows back, plus Trino's own statistics for the call.</p>
+
+<h2>How it works</h2>
+<ol class="steps">
+ <li><b>Client</b> (an app, curl, or the demo script) POSTs JSON to the CAI model endpoint with two keys: a CAI API key (header) and the model's access key (body).</li>
+ <li><b>CAI model</b> <code>fed-spend-api</code> runs <code>federation/rfd/api/predict.py</code>: it validates the request (zone list, category names, 1-365 days, spend ≥ 0).</li>
+ <li><b>Bind parameters, not string-pasting:</b> the values go to Trino as a prepared statement (<code>EXECUTE ... USING</code>), so a request cannot inject SQL.</li>
+ <li><b>Trino</b> (<code>federal-trino</code>) runs D3: Iceberg <code>txn_fact</code> (2B rows) + Oracle <code>customer_profile</code> live, on every call.</li>
+ <li><b>Response:</b> rows and columns, the Trino query id and user, Trino elapsed / queued / CPU ms, rows and bytes processed, and the model's wall time.</li>
+</ol>
+
+<h2>Before the demo (T-10 min)</h2>
+<div class="code"><span class="lab">Terminal, repo root</span><button class="copy" type="button">Copy</button><pre><code><span class="k">set</span> -a; source .env; <span class="k">set</span> +a            # loads the keys; nothing <span class="k">is</span> printed
+.venv/bin/python federation/rfd/api/deploy_api.py <span class="c">--status</span>
+# the latest fed-spend-api deployment must say: deployed</code></pre></div>
+<ul>
+ <li>If it is not <i>deployed</i> (for example the cluster window stopped it): CAI → project <code>rsingh-fed-api</code> → Models → <code>fed-spend-api</code> → deploy the latest build (1 replica, 1 vCPU / 2 GB, default resource group); about 25 s. Or rebuild and deploy: <code>.venv/bin/python federation/rfd/api/d7_attempt.py fed</code> (about 2 min).</li>
+ <li>Then one warm-up call (below). A call within 10-30 s of "deployed" can return HTTP 500: wait 30 s and call again.</li>
+</ul>
+
+<h2>Demo steps</h2>
+<ol class="steps">
+ <li><b>Show the model in CAI:</b> project <code>rsingh-fed-api</code> → Models → <code>fed-spend-api</code>: status <i>Deployed</i>, 1 replica. Open the model's code (<code>predict.py</code>): the SQL, the parameter checks and the bind parameters.</li>
+ <li><b>Call it from the model page (no terminal, optional):</b> if the model's overview page shows a <i>Test model</i> box, paste the request body below and run it; the result shows <code>row_count</code> 316 and the Trino query id. (Check before the demo that the box is there; otherwise use step 3.)</li>
+ <li><b>Call it from a terminal, as an app would:</b> the first command below. Then change the parameters (second and third commands): the payload changes (West / 5,000: 297 rows, 774,336 customers).</li>
+ <li><b>Follow the call into Trino:</b> paste the returned <code>trino_query_id</code> into the Trino UI, or look in the durable query log (<a href="#q-d6">D6</a>): the source is <code>rsingh-fed-api</code>.</li>
+ <li><b>Say the identity point</b> (box below): the API runs as one service user.</li>
+</ol>
+<div class="code"><span class="lab">Request body (the same JSON for the script, curl or the model page&#x27;s test box)</span><button class="copy" type="button">Copy</button><pre><code>{&quot;zone&quot;: &quot;South&quot;, &quot;min_spend&quot;: <span class="n">500</span>}</code></pre></div>
+<div class="code"><span class="lab">Terminal: call the API (keys read from .env and the CAI API, never printed)</span><button class="copy" type="button">Copy</button><pre><code>.venv/bin/python federation/rfd/api/d7_call.py <span class="s">&#x27;{&quot;zone&quot;: &quot;South&quot;, &quot;min_spend&quot;: 500}&#x27;</span>
+.venv/bin/python federation/rfd/api/d7_call.py <span class="s">&#x27;{&quot;zone&quot;: &quot;West&quot;, &quot;min_spend&quot;: 5000}&#x27;</span>
+.venv/bin/python federation/rfd/api/d7_call.py <span class="s">&#x27;{&quot;zone&quot;: &quot;South&quot;, &quot;category&quot;: &quot;TRAVEL&quot;, &quot;days&quot;: 30}&#x27;</span></code></pre></div>
+<div class="code"><span class="lab">curl (what an application sends)</span><button class="copy" type="button">Copy</button><pre><code><span class="k">set</span> -a; source .env; <span class="k">set</span> +a
+curl -s https://modelservice.&lt;CAI workspace host&gt;/model \
+  -H &quot;Authorization: Bearer $FED_API_KEY&quot; \
+  -H &quot;Content-Type: application/json&quot; \
+  -d <span class="s">&#x27;{&quot;accessKey&quot;: &quot;&lt;model access key from the model page&gt;&quot;,
+       &quot;request&quot;: {&quot;zone&quot;: &quot;South&quot;, &quot;min_spend&quot;: 500}}&#x27;</span></code></pre></div>
+<h2>Parameters</h2>
+<div class="tw"><table class=""><thead><tr><th>Parameter</th><th>Meaning</th><th>Default</th><th>Allowed</th></tr></thead><tbody><tr><td><code>zone</code></td><td>zone of the transactions</td><td>South</td><td>North, South, East, West, Central, North-East</td></tr><tr><td><code>category</code></td><td>one category or a list</td><td>D3's five (GROCERY, DINING, TRAVEL, ELECTRONICS, APPAREL)</td><td>1-20 upper-case names</td></tr><tr><td><code>min_spend</code></td><td>minimum 90-day spend per customer, INR</td><td>0</td><td>0 or more</td></tr><tr><td><code>days</code></td><td>window length ending at the newest transaction</td><td>90</td><td>1-365</td></tr></tbody></table></div>
+<h2>Response</h2>
+<div class="code"><span class="lab">Response (abridged: 2026-12-17 live call; the first rows come from the 2026-12-14 run of the same request)</span><button class="copy" type="button">Copy</button><pre><code>{
+  &quot;params&quot;: {&quot;zone&quot;: &quot;South&quot;, &quot;category&quot;: [&quot;GROCERY&quot;, &quot;DINING&quot;, &quot;TRAVEL&quot;, &quot;ELECTRONICS&quot;, &quot;APPAREL&quot;],
+             &quot;days&quot;: <span class="n">90</span>, &quot;min_spend&quot;: <span class="n">500</span>},
+  &quot;trino_query_id&quot;: &quot;20261217_081735_00294_5xccg&quot;,
+  &quot;trino_user&quot;: &quot;rsingh&quot;,
+  &quot;server&quot;: {&quot;elapsed_ms&quot;: <span class="n">8937</span>, &quot;queued_ms&quot;: <span class="n">0</span>, &quot;cpu_ms&quot;: <span class="n">215756</span>,
+             &quot;processed_rows&quot;: <span class="n">2095923362</span>, &quot;processed_bytes&quot;: <span class="n">3142756839</span>},
+  &quot;model_wall_ms&quot;: <span class="n">9405</span>,
+  &quot;columns&quot;: [&quot;tier&quot;, &quot;segment&quot;, &quot;home_state&quot;, &quot;residence&quot;, &quot;customers&quot;, &quot;txns&quot;,
+              &quot;spend_90d&quot;, &quot;avg_spend_per_customer&quot;, &quot;avg_categories_used&quot;],
+  &quot;row_count&quot;: <span class="n">316</span>,
+  &quot;<span class="k">rows</span>&quot;: [[&quot;GOLD&quot;, &quot;AFFLUENT&quot;, &quot;Andhra Pradesh&quot;, &quot;RESIDENT&quot;, <span class="n">7763</span>, <span class="n">264221</span>, <span class="n">2954194323.8</span>, <span class="n">380548.03</span>, <span class="n">4.97</span>],
+           [&quot;GOLD&quot;, &quot;AFFLUENT&quot;, &quot;Assam&quot;, &quot;RESIDENT&quot;, <span class="n">32</span>, <span class="n">88</span>, <span class="n">9698452.59</span>, <span class="n">303076.64</span>, <span class="n">2.25</span>],
+           &quot;... <span class="n">314</span> more <span class="k">rows</span>&quot;]
+}</code></pre></div>
+<h2>The SQL behind the endpoint</h2>
+<div class="code"><span class="lab">predict.py (Trino)</span><button class="copy" type="button">Copy</button><pre><code><span class="c">-- the SQL inside predict.py; each ? is a bind parameter (days, zone, categories..., min_spend)</span>
+<span class="k">WITH</span> bounds <span class="k">AS</span> (
+    <span class="k">SELECT</span> <span class="k">max</span>(txn_date) <span class="k">AS</span> max_d <span class="k">FROM</span> iceberg.rsingh_spend_anl_fed.txn_fact
+),
+cust <span class="k">AS</span> (
+    <span class="k">SELECT</span> t.customer_id,
+           <span class="k">sum</span>(t.amount_inr)          <span class="k">AS</span> spend_90d,
+           <span class="k">count</span>(*)                   <span class="k">AS</span> txn_90d,
+           <span class="k">count</span>(<span class="k">DISTINCT</span> t.category) <span class="k">AS</span> categories_used
+    <span class="k">FROM</span> iceberg.rsingh_spend_anl_fed.txn_fact t
+    <span class="k">CROSS</span> <span class="k">JOIN</span> bounds b
+    <span class="k">WHERE</span> t.txn_date &gt; date_add(<span class="s">&#x27;day&#x27;</span>, -<span class="k">CAST</span>(? <span class="k">AS</span> integer), b.max_d)
+      <span class="k">AND</span> t.txn_date &lt;= b.max_d
+      <span class="k">AND</span> t.status = <span class="s">&#x27;SUCCESS&#x27;</span>
+      <span class="k">AND</span> t.zone = ?
+      <span class="k">AND</span> t.category <span class="k">IN</span> (?, ?, ?, ?, ?)
+    <span class="k">GROUP</span> <span class="k">BY</span> t.customer_id
+    <span class="k">HAVING</span> <span class="k">sum</span>(t.amount_inr) &gt;= <span class="k">CAST</span>(? <span class="k">AS</span> double)
+),
+tiered <span class="k">AS</span> (
+    <span class="k">SELECT</span> customer_id, spend_90d, txn_90d, categories_used,
+           <span class="k">CASE</span> <span class="k">WHEN</span> spend_90d &gt;= <span class="n">600000</span> <span class="k">THEN</span> <span class="s">&#x27;PLATINUM&#x27;</span>
+                <span class="k">WHEN</span> spend_90d &gt;= <span class="n">210000</span> <span class="k">THEN</span> <span class="s">&#x27;GOLD&#x27;</span>
+                <span class="k">ELSE</span> <span class="s">&#x27;SILVER&#x27;</span> <span class="k">END</span> <span class="k">AS</span> tier
+    <span class="k">FROM</span> cust
+)
+<span class="k">SELECT</span> t.tier, p.segment, p.home_state,
+       <span class="k">CASE</span> <span class="k">WHEN</span> p.country_of_residence = <span class="s">&#x27;IN&#x27;</span> <span class="k">THEN</span> <span class="s">&#x27;RESIDENT&#x27;</span> <span class="k">ELSE</span> <span class="s">&#x27;NRI&#x27;</span> <span class="k">END</span> <span class="k">AS</span> residence,
+       <span class="k">count</span>(*)                         <span class="k">AS</span> customers,
+       <span class="k">sum</span>(t.txn_90d)                   <span class="k">AS</span> txns,
+       <span class="k">round</span>(<span class="k">sum</span>(t.spend_90d), <span class="n">2</span>)       <span class="k">AS</span> spend_90d,
+       <span class="k">round</span>(<span class="k">avg</span>(t.spend_90d), <span class="n">2</span>)       <span class="k">AS</span> avg_spend_per_customer,
+       <span class="k">round</span>(<span class="k">avg</span>(t.categories_used), <span class="n">2</span>) <span class="k">AS</span> avg_categories_used
+<span class="k">FROM</span> tiered t
+<span class="k">JOIN</span> oracle.fed_demo.customer_profile p <span class="k">ON</span> p.customer_id = t.customer_id
+<span class="k">GROUP</span> <span class="k">BY</span> t.tier, p.segment, p.home_state,
+         <span class="k">CASE</span> <span class="k">WHEN</span> p.country_of_residence = <span class="s">&#x27;IN&#x27;</span> <span class="k">THEN</span> <span class="s">&#x27;RESIDENT&#x27;</span> <span class="k">ELSE</span> <span class="s">&#x27;NRI&#x27;</span> <span class="k">END</span>
+<span class="k">ORDER</span> <span class="k">BY</span> t.tier, p.segment, p.home_state, residence</code></pre></div>
+
+<h2>Measured</h2>
+<div class="tw"><table class=""><thead><tr><th>Call</th><th class=num>HTTP</th><th class=num>Rows</th><th class=num>Customers</th><th class=num>Trino elapsed s</th><th class=num>Trino CPU s</th><th class=num>Client s</th></tr></thead><tbody><tr><td>South, min_spend 500 (2026-12-14)</td><td class=num>200</td><td class=num>316</td><td class=num>1,516,098</td><td class=num>4.1</td><td class=num>65</td><td class=num>6.9</td></tr><tr><td>West, min_spend 5,000 (2026-12-14)</td><td class=num>200</td><td class=num>297</td><td class=num>774,336</td><td class=num>3.9</td><td class=num>58</td><td class=num>5.4</td></tr><tr><td>South, min_spend 500 (2026-12-17, first call of the day)</td><td class=num>200</td><td class=num>316</td><td class=num>-</td><td class=num>8.9</td><td class=num>216</td><td class=num>10.0</td></tr></tbody></table></div>
+<p><b>Why the client sees about 2-3 s more than Trino:</b> the gateway, a new Trino connection per call, and JSON for 316 rows
+on a 1-vCPU replica. <b>Why the 17 Dec call was slower:</b> it was the first query after hours idle (cold Trino workers
+and Oracle), and its CPU was 3x higher; a second call is expected near the 14 Dec numbers.
+<b>Why not 4.2 s like D3 AFTER in Hue:</b> the API keeps D3's original rolling window (it reads <code>max(txn_date)</code>
+first, the BEFORE form), so the window always ends at the newest data; anchoring it is possible but changes what the API means.</p>
+<h2>Load (20 calls per level, 1 replica of 1 vCPU)</h2>
+<div class="tw"><table class=""><thead><tr><th class=num>Concurrency</th><th class=num>OK</th><th class=num>Errors</th><th class=num>p50 s</th><th class=num>p95 s</th><th class=num>Max s</th></tr></thead><tbody><tr><td class=num>2</td><td class=num>20</td><td class=num>0</td><td class=num>7.76</td><td class=num>9.21</td><td class=num>9.79</td></tr><tr><td class=num>4</td><td class=num>19</td><td class=num>1 (HTTP 500)</td><td class=num>13.92</td><td class=num>21.01</td><td class=num>24.72</td></tr></tbody></table></div>
+<p>One replica queues requests: at concurrency 4 the median doubles, and one call hit the gateway's 30 s deadline. More
+concurrency needs more replicas (a deployment setting), not a different query.</p>
+
+<div class="box warn"><div class="bh">Identity: the caller does not reach Ranger</div><p>CAI authenticates the caller (API key + model access key). Inside, the model logs in to Trino as one service user (<code>trino_user</code> = <code>rsingh</code> in every response), so Ranger applies that user's policies: clear values, all rows. The analyst's US-only filter does not apply through this API. Production options: a least-privilege service user per API, or Trino impersonation of the caller's identity (an impersonation policy is the pattern already used for <code>federal02</code>).</p></div>
+<div class="box tip"><div class="bh">If something fails</div><ul><li><b>HTTP 403</b> "not authorized": usually no replica is running; check the status, then the key.</li><li><b>HTTP 500</b> right after deploying: the replica is not ready yet; wait 30 s.</li><li><b>HTTP 500 under load:</b> the 30 s gateway deadline; add replicas.</li><li><b>Stuck in "deploying":</b> read the replica log on the model page. In the PoC, attempts 1-9 failed because the model file's local-test block also ran inside the CAI kernel (<code>JSONDecodeError</code>); fixed by skipping it when <code>ipykernel</code> is loaded.</li><li><b>Fallback:</b> run the same function locally: <code>set -a; source .env; set +a; .venv/bin/python federation/rfd/api/predict.py '{"zone": "South"}'</code>.</li></ul></div>
+<p class="ev">Evidence: <code>D7_API.md</code>, <code>d7_deployed_20261214T190931Z.json</code>, <code>d7_params_local_20261214T064250Z.json</code>, <code>federation/rfd/api/predict.py</code></p>
+<div class="pn"><a href="#q-d6">← D6 consumption per user</a><a href="#q-gov">UC6: Manager vs analyst →</a></div></section><section id="p-q-gov" class="page" hidden>
 <h1>Governance: masking and row filter <span class="chip trino">Trino</span><span class="chip impala">Impala</span></h1>
 <p class="meta">UC6 · run each query once as the analyst (<code>federal02</code>, private window) and once as the manager</p>
 <h2>Purpose</h2>
@@ -717,29 +853,39 @@ hashed email and name, last-4 card, year-only onboard date, and a row filter tha
  <li>In D3 the analyst gets 51 rows and 21,810 US customers on every engine; the manager 316 rows.</li>
  <li>RBAC: the analyst selecting a MySQL table outside the policy gets Access Denied.</li>
 </ul>
+<h2>Demo steps in Hue (manager and analyst side by side)</h2>
+<ol class="steps">
+ <li><b>Window 1, manager:</b> Hue on federal-trino as <code>rsingh</code>. <b>Window 2, analyst:</b> a private window, sign in to CDP as <code>federal02</code>, open Hue on federal-trino.</li>
+ <li>In <b>each</b> window run <code>SELECT current_user</code> first. A reused sign-in session runs as the admin and shows no masks.</li>
+ <li>Run the two queries above in both windows, <b>one statement at a time</b> (Hue sends the whole editor as one statement unless each ends with <code>;</code>).</li>
+ <li>Row filter in one number, both windows: <code>SELECT count(*) FROM oracle.fed_demo.customer_profile</code> → manager 2,000,000, analyst 25,579 (US only).</li>
+ <li>RBAC denial, analyst only: <code>SELECT count(*) FROM mysql.fed_demo.crm_interactions</code> → <i>Access Denied</i>. Run it on its own: a statement that touches a denied table fails as a whole (so the analyst cannot run <i>Validation counts</i> or <i>UC2 four-source</i>).</li>
+</ol>
+<div class="box tip"><div class="bh">Fallback without Hue</div><p><code>.venv/bin/python federation/rfd/governance/masking_test.py after</code> runs the same queries as both users; <code>.venv/bin/python federation/rfd/d3_by_user.py</code> shows D3 per user (manager 316 rows, analyst 51) on every engine.</p></div>
+<div class="box warn"><div class="bh">Why federal02 needed extra Ranger grants for Hue (2026-12-17)</div><p>Hue opens each session with <code>USE &quot;hive&quot;.&quot;default&quot;</code> and lists schemas through <code>information_schema</code>; Trino's hive and iceberg catalogs also ask cm_hive for <code>read</code> to list schemas and tables. The admin passes these through the Ranger admin group; the analyst got metadata-only policies 15-17 (GOVERNANCE.md section 2). No data access was added.</p></div>
 <p class="ev">Evidence: <code>governance_after_federal_trino_20261214_230312.json</code>, <code>d3_by_user_20261214T063123Z.json</code>, <code>GOVERNANCE.md</code></p>
-</section><section id="p-q-d6" class="page" hidden>
-<h1>D6 consumption per user <span class="chip trino">Trino</span></h1>
-<p class="meta">UC3 / D6 · Hue: <i>D6 consumption per user (durable query log)</i> · 0.8 s · run <code>capture_query_log.py</code> first</p>
+<div class="pn"><a href="#q-api">← D7 API on Cloudera AI</a><a href="#q-bi">UC7: Dashboards on CDV →</a></div></section><section id="p-q-bi" class="page" hidden>
+<h1>UC7: BI on Cloudera Data Visualization <span class="chip trino">Trino</span></h1>
+<p class="meta">UC7 · CDV workspace <b>RFD PoC</b> · connection <code>rsingh-rfd-poc-trino</code> (manager) and <code>rsingh-rfd-poc-trino-analyst</code> (logs in as <code>federal02</code>)</p>
 <h2>Purpose</h2>
-<p>Who used how much: queries, wall time, CPU seconds, peak memory and data read per user and source. Trino's
-coordinator forgets history on restart, so the PoC copies it into an Iceberg table (<code>trino_query_log</code>).</p>
-<div class="code"><span class="lab">Trino</span><button class="copy" type="button">Copy</button><pre><code><span class="k">SELECT</span> query_user, coalesce(source, <span class="s">&#x27;&#x27;</span>) <span class="k">AS</span> source, <span class="k">count</span>(*) <span class="k">AS</span> queries, <span class="k">round</span>(<span class="k">sum</span>(wall_ms) / 1e3, <span class="n">1</span>) <span class="k">AS</span> wall_s,
-       <span class="k">round</span>(<span class="k">sum</span>(cpu_ms) / 1e3, <span class="n">1</span>) <span class="k">AS</span> cpu_s, <span class="k">round</span>(<span class="k">max</span>(peak_user_memory_bytes) / 1e9, <span class="n">3</span>) <span class="k">AS</span> peak_mem_gb,
-       <span class="k">round</span>(<span class="k">sum</span>(physical_input_bytes) / 1e9, <span class="n">2</span>) <span class="k">AS</span> read_gb
-<span class="k">FROM</span> iceberg.rsingh_spend_anl_fed.trino_query_log <span class="k">GROUP</span> <span class="k">BY</span> <span class="n">1</span>, <span class="n">2</span> <span class="k">ORDER</span> <span class="k">BY</span> <span class="n">1</span>, <span class="n">2</span></code></pre></div>
-<h2>Per query, the heavy one</h2>
-<p>Trino D4: 2,369 CPU s, 3.94 GB peak memory, 15.0 GB read (2 workers, 2026-12-12).</p>
-<h2>On Impala and Hive</h2>
-<p>Impala: <code>sys.impala_query_log</code> gives per-node peak memory and bytes read; CPU only in the profile. Hive
-(LLAP): CPU and bytes read from Tez counters; per-query memory is not measurable in LLAP mode.</p>
-<p class="ev">Evidence: <code>d6_per_user_20261214T054814Z.json</code>, <code>federation/rfd/d6_consumption.sql</code></p>
-</section><section id="p-q-stories" class="page" hidden>
+<p>Business users see federated data in dashboards, without SQL. The dashboards query Trino live (lake + Oracle), and the
+same Ranger policies apply: the analyst's dashboard is masked and US-only through its own connection.</p>
+<h2>Dashboards and what to show</h2>
+<div class="tw"><table class=""><thead><tr><th>Dashboard</th><th>Show</th><th>Expected</th></tr></thead><tbody><tr><td>RFD PoC - Executive</td><td>Spend KPIs and trends (D4-style aggregates)</td><td>Spend 2026 INR 239,298.9 crore; loads in about 1 s (warm)</td></tr><tr><td>RFD PoC - Customer tiering</td><td>D3 tiers by segment and state</td><td>PLATINUM 108,985 customers</td></tr><tr><td>RFD PoC - Operations</td><td>The planted stories (UPI outage etc.)</td><td>UPI outage, Maharashtra, Aug-2025</td></tr><tr><td>RFD PoC - Governance / Governance (analyst)</td><td>Side by side: manager vs analyst</td><td>1,248,869 vs 15,825 customers; clear vs hashed email and last-4 card</td></tr></tbody></table></div>
+<h2>Demo steps</h2>
+<ol class="steps">
+ <li>Warm-up before the demo: <code>.venv/bin/python dataviz/build_rfd_dashboards.py --verify</code> (22 "ok" lines; fills CDV's result cache).</li>
+ <li>Open Executive, then Customer tiering, then Operations. For one visual, show the query behind it with the matching <a href="#q-stories">data story</a> query in Hue: same numbers.</li>
+ <li>Open Governance and Governance (analyst) side by side: same visuals, different connection, masked and filtered for the analyst.</li>
+</ol>
+<div class="box warn"><div class="bh">If asked: why 21,810 US customers in D3 but 15,825 on the Governance dashboard</div><p>Both are correct US-only counts for different questions. D3 counts customers with successful purchases in 5 categories in the South zone over 90 days; the dashboard KPI counts customers active on one day (31-Dec-2026), any status, zone or category. There are 25,579 US customers in all.</p></div>
+<p class="ev">Evidence: <code>rfd_cdv_load_times_invoker_*.json</code>, <code>rfd_cdv_governance_analyst_20261214_114844.json</code>, <code>GOVERNANCE.md section 5</code>, <code>DEMO_RUNBOOK.md UC7</code></p>
+<div class="pn"><a href="#q-gov">← Manager vs analyst</a><a href="#q-stories">UC7: Data stories 1-3 →</a></div></section><section id="p-q-stories" class="page" hidden>
 <h1>Data stories <span class="chip trino">Trino</span></h1>
 <p class="meta">UC7 · Hue: <i>Data story 1-3</i> · 0.9 s, 1.1 s, 1.5 s</p>
 <p>The data is synthetic; three business stories were planted so the dashboards have something real to find. Run the
 query behind a visual to show it is the same data.</p>
-<h2>1. UPI outage: failure rate 9% (normal ~2%), Maharashtra, Aug-2025</h2><div class="code"><span class="lab">Trino</span><button class="copy" type="button">Copy</button><pre><code><span class="k">SELECT</span> state, date_trunc(<span class="s">&#x27;month&#x27;</span>, txn_date) m, <span class="k">avg</span>(<span class="k">CASE</span> <span class="k">WHEN</span> status=<span class="s">&#x27;FAILED&#x27;</span> <span class="k">THEN</span> <span class="k">CAST</span>(<span class="n">1</span> <span class="k">AS</span> DOUBLE) <span class="k">ELSE</span> <span class="n">0</span> <span class="k">END</span>) <span class="k">FROM</span> iceberg.rsingh_spend_anl_fed.txn_fact <span class="k">WHERE</span> channel <span class="k">LIKE</span> <span class="s">&#x27;UPI%&#x27;</span> <span class="k">AND</span> txn_date <span class="k">BETWEEN</span> <span class="k">DATE</span> <span class="s">&#x27;2025-06-01&#x27;</span> <span class="k">AND</span> <span class="k">DATE</span> <span class="s">&#x27;2025-10-31&#x27;</span> <span class="k">GROUP</span> <span class="k">BY</span> <span class="n">1</span>, <span class="n">2</span> <span class="k">ORDER</span> <span class="k">BY</span> <span class="n">3</span> <span class="k">DESC</span> <span class="k">LIMIT</span> <span class="n">5</span></code></pre></div><h2>2. Festive travel surge: TRAVEL share x2.5, South zone, Oct-Nov</h2><div class="code"><span class="lab">Trino</span><button class="copy" type="button">Copy</button><pre><code><span class="k">SELECT</span> zone, month(txn_date) mo, <span class="k">sum</span>(<span class="k">CASE</span> <span class="k">WHEN</span> category=<span class="s">&#x27;TRAVEL&#x27;</span> <span class="k">THEN</span> <span class="n">1</span> <span class="k">ELSE</span> <span class="n">0</span> <span class="k">END</span>) * <span class="n">100.0</span> / <span class="k">count</span>(*) <span class="k">FROM</span> iceberg.rsingh_spend_anl_fed.txn_fact <span class="k">WHERE</span> txn_date <span class="k">BETWEEN</span> <span class="k">DATE</span> <span class="s">&#x27;2025-08-01&#x27;</span> <span class="k">AND</span> <span class="k">DATE</span> <span class="s">&#x27;2025-12-31&#x27;</span> <span class="k">GROUP</span> <span class="k">BY</span> <span class="n">1</span>, <span class="n">2</span> <span class="k">ORDER</span> <span class="k">BY</span> <span class="n">1</span>, <span class="n">2</span></code></pre></div><h2>3. ATM decline: cash withdrawals fall to 45% of their Jan-2024 share by Dec-2026</h2><div class="code"><span class="lab">Trino</span><button class="copy" type="button">Copy</button><pre><code><span class="k">SELECT</span> date_trunc(<span class="s">&#x27;month&#x27;</span>, txn_date) m, <span class="k">sum</span>(<span class="k">CASE</span> <span class="k">WHEN</span> channel=<span class="s">&#x27;ATM&#x27;</span> <span class="k">THEN</span> <span class="n">1</span> <span class="k">ELSE</span> <span class="n">0</span> <span class="k">END</span>) * <span class="n">100.0</span> / <span class="k">count</span>(*) <span class="k">FROM</span> iceberg.rsingh_spend_anl_fed.txn_fact <span class="k">GROUP</span> <span class="k">BY</span> <span class="n">1</span> <span class="k">ORDER</span> <span class="k">BY</span> <span class="n">1</span></code></pre></div><p class="ev">Evidence: <code>DATA_STORIES.md</code></p></section></main></div><script>
+<h2>1. UPI outage: failure rate 9% (normal ~2%), Maharashtra, Aug-2025</h2><div class="code"><span class="lab">Trino</span><button class="copy" type="button">Copy</button><pre><code><span class="k">SELECT</span> state, date_trunc(<span class="s">&#x27;month&#x27;</span>, txn_date) m, <span class="k">avg</span>(<span class="k">CASE</span> <span class="k">WHEN</span> status=<span class="s">&#x27;FAILED&#x27;</span> <span class="k">THEN</span> <span class="k">CAST</span>(<span class="n">1</span> <span class="k">AS</span> DOUBLE) <span class="k">ELSE</span> <span class="n">0</span> <span class="k">END</span>) <span class="k">FROM</span> iceberg.rsingh_spend_anl_fed.txn_fact <span class="k">WHERE</span> channel <span class="k">LIKE</span> <span class="s">&#x27;UPI%&#x27;</span> <span class="k">AND</span> txn_date <span class="k">BETWEEN</span> <span class="k">DATE</span> <span class="s">&#x27;2025-06-01&#x27;</span> <span class="k">AND</span> <span class="k">DATE</span> <span class="s">&#x27;2025-10-31&#x27;</span> <span class="k">GROUP</span> <span class="k">BY</span> <span class="n">1</span>, <span class="n">2</span> <span class="k">ORDER</span> <span class="k">BY</span> <span class="n">3</span> <span class="k">DESC</span> <span class="k">LIMIT</span> <span class="n">5</span></code></pre></div><h2>2. Festive travel surge: TRAVEL share x2.5, South zone, Oct-Nov</h2><div class="code"><span class="lab">Trino</span><button class="copy" type="button">Copy</button><pre><code><span class="k">SELECT</span> zone, month(txn_date) mo, <span class="k">sum</span>(<span class="k">CASE</span> <span class="k">WHEN</span> category=<span class="s">&#x27;TRAVEL&#x27;</span> <span class="k">THEN</span> <span class="n">1</span> <span class="k">ELSE</span> <span class="n">0</span> <span class="k">END</span>) * <span class="n">100.0</span> / <span class="k">count</span>(*) <span class="k">FROM</span> iceberg.rsingh_spend_anl_fed.txn_fact <span class="k">WHERE</span> txn_date <span class="k">BETWEEN</span> <span class="k">DATE</span> <span class="s">&#x27;2025-08-01&#x27;</span> <span class="k">AND</span> <span class="k">DATE</span> <span class="s">&#x27;2025-12-31&#x27;</span> <span class="k">GROUP</span> <span class="k">BY</span> <span class="n">1</span>, <span class="n">2</span> <span class="k">ORDER</span> <span class="k">BY</span> <span class="n">1</span>, <span class="n">2</span></code></pre></div><h2>3. ATM decline: cash withdrawals fall to 45% of their Jan-2024 share by Dec-2026</h2><div class="code"><span class="lab">Trino</span><button class="copy" type="button">Copy</button><pre><code><span class="k">SELECT</span> date_trunc(<span class="s">&#x27;month&#x27;</span>, txn_date) m, <span class="k">sum</span>(<span class="k">CASE</span> <span class="k">WHEN</span> channel=<span class="s">&#x27;ATM&#x27;</span> <span class="k">THEN</span> <span class="n">1</span> <span class="k">ELSE</span> <span class="n">0</span> <span class="k">END</span>) * <span class="n">100.0</span> / <span class="k">count</span>(*) <span class="k">FROM</span> iceberg.rsingh_spend_anl_fed.txn_fact <span class="k">GROUP</span> <span class="k">BY</span> <span class="n">1</span> <span class="k">ORDER</span> <span class="k">BY</span> <span class="n">1</span></code></pre></div><p class="ev">Evidence: <code>DATA_STORIES.md</code></p><div class="pn"><a href="#q-bi">← Dashboards on CDV</a><span></span></div></section></main></div><script>
 const pages=[...document.querySelectorAll('.page')],links=[...document.querySelectorAll('nav a')];
 function show(){const id=(location.hash||'#home').slice(1);const p=document.getElementById('p-'+id)||document.getElementById('p-home');
 pages.forEach(x=>x.hidden=x!==p);links.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+p.id.slice(2)));
