@@ -23,3 +23,20 @@
 ## Identity through an API
 - A model/API that logs in to Trino as one service user applies that user's policies, not the caller's. Production
   design: a least-privilege service user, or per-caller impersonation (an impersonation policy can be prepared).
+
+## A non-admin user in Hue on Trino (needs more than JDBC)
+A user who can query over JDBC can still fail every Hue run, because Hue runs metadata calls first and
+admins pass them silently through the Ranger admin group in the shared `all - ...` policies. Before
+the demo, sign in to Hue as the test user and run `SELECT current_user` (a reused browser SSO session
+quietly runs as the admin). Then grant, metadata only:
+- cm_trino `use, show` on the `hive` catalog and `hive.default`: Hue opens with `USE "hive"."default"`;
+  without it Hue sends `USE "default"` and every run fails with `MISSING_CATALOG_NAME`.
+- cm_trino `select, show` on `<catalog>.information_schema.*.*` for each catalog (`SHOW SCHEMAS` reads
+  `information_schema.schemata`).
+- cm_hive `read` on databases `global` (ShowSchemas) and the lake schema (ShowTables): Trino's hive and
+  iceberg catalogs check cm_hive at database level with action read, and `select` does not satisfy it.
+Diagnose with Trino `system.runtime.queries` (what Hue actually sent, per user) and the Ranger audit API
+`/service/assets/accessAudit?requestUser=<u>&accessResult=0` (service, resource and action denied).
+Re-check masks, row filters and deliberate denials after each grant. Hue also sends the whole editor
+buffer as one statement when statements lack `;` (SYNTAX_ERROR). Worked example: GOVERNANCE.md
+policies 15-17 in this PoC.
