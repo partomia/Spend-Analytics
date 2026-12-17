@@ -637,11 +637,11 @@ total as window functions. Plain ANSI SQL that runs <b>unchanged</b> on all thre
            <span class="k">COUNT</span>(*)                                     <span class="k">AS</span> txn_cnt,
            <span class="k">SUM</span>(t.cashback_inr)                          <span class="k">AS</span> cashback_amt,
            <span class="k">AVG</span>(t.risk_score)                            <span class="k">AS</span> avg_risk
-    <span class="k">FROM</span> rsingh_spend_anl_fed.txn_fact t
-    <span class="k">JOIN</span> rsingh_spend_anl_fed.customer_dim c   <span class="k">ON</span> c.customer_id = t.customer_id
-    <span class="k">JOIN</span> rsingh_spend_anl_fed.geo_dim g        <span class="k">ON</span> g.state = t.state <span class="k">AND</span> g.city = t.city
-    <span class="k">JOIN</span> rsingh_spend_anl_fed.category_dim cd  <span class="k">ON</span> cd.category = t.category
-    <span class="k">LEFT</span> <span class="k">JOIN</span> rsingh_spend_anl_fed.merchant_dim m <span class="k">ON</span> m.merchant_id = t.merchant_id
+    <span class="k">FROM</span> iceberg.rsingh_spend_anl_fed.txn_fact t
+    <span class="k">JOIN</span> iceberg.rsingh_spend_anl_fed.customer_dim c   <span class="k">ON</span> c.customer_id = t.customer_id
+    <span class="k">JOIN</span> iceberg.rsingh_spend_anl_fed.geo_dim g        <span class="k">ON</span> g.state = t.state <span class="k">AND</span> g.city = t.city
+    <span class="k">JOIN</span> iceberg.rsingh_spend_anl_fed.category_dim cd  <span class="k">ON</span> cd.category = t.category
+    <span class="k">LEFT</span> <span class="k">JOIN</span> iceberg.rsingh_spend_anl_fed.merchant_dim m <span class="k">ON</span> m.merchant_id = t.merchant_id
     <span class="k">WHERE</span> t.status = <span class="s">&#x27;SUCCESS&#x27;</span>
       <span class="k">AND</span> t.txn_date &gt;= <span class="k">DATE</span> <span class="s">&#x27;2025-01-01&#x27;</span> <span class="k">AND</span> t.txn_date &lt; <span class="k">DATE</span> <span class="s">&#x27;2027-01-01&#x27;</span>
     <span class="k">GROUP</span> <span class="k">BY</span> g.zone, cd.category_group, c.segment,

@@ -12,11 +12,11 @@ WITH monthly AS (
            COUNT(*)                                     AS txn_cnt,
            SUM(t.cashback_inr)                          AS cashback_amt,
            AVG(t.risk_score)                            AS avg_risk
-    FROM rsingh_spend_anl_fed.txn_fact t
-    JOIN rsingh_spend_anl_fed.customer_dim c   ON c.customer_id = t.customer_id
-    JOIN rsingh_spend_anl_fed.geo_dim g        ON g.state = t.state AND g.city = t.city
-    JOIN rsingh_spend_anl_fed.category_dim cd  ON cd.category = t.category
-    LEFT JOIN rsingh_spend_anl_fed.merchant_dim m ON m.merchant_id = t.merchant_id
+    FROM iceberg.rsingh_spend_anl_fed.txn_fact t
+    JOIN iceberg.rsingh_spend_anl_fed.customer_dim c   ON c.customer_id = t.customer_id
+    JOIN iceberg.rsingh_spend_anl_fed.geo_dim g        ON g.state = t.state AND g.city = t.city
+    JOIN iceberg.rsingh_spend_anl_fed.category_dim cd  ON cd.category = t.category
+    LEFT JOIN iceberg.rsingh_spend_anl_fed.merchant_dim m ON m.merchant_id = t.merchant_id
     WHERE t.status = 'SUCCESS'
       AND t.txn_date >= DATE '2025-01-01' AND t.txn_date < DATE '2027-01-01'
     GROUP BY g.zone, cd.category_group, c.segment,

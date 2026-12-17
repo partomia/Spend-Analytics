@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import sys
 import uuid
 from pathlib import Path
@@ -65,6 +66,9 @@ def queries() -> dict[str, list[dict]]:
     tb = json.loads((EV / before["trino"]["file"]).read_text()) | {"file": before["trino"]["file"]}
     ref = tr.reference()
     d3x = f"316 rows; customers {ref['d3']['customers']:,}; spend {ref['d3']['spend_90d']:,.0f}"
+    # Hue on Trino opens every session with USE "hive"."default": unqualified lake tables would resolve to the
+    # hive catalog, which cannot read Iceberg (UNSUPPORTED_TABLE_TYPE). Name the iceberg catalog explicitly.
+    d4_trino = re.sub(r"(FROM|JOIN)(\s+)rsingh_spend_anl_fed\.", r"\1\2iceberg.rsingh_spend_anl_fed.", rb.D4)
     d4x = f"8,640 rows; transactions {ref['d4']['txn_cnt']:,}; total {ref['d4']['total_amt']:,.0f}"
     uc2 = rb.statements(RFD / "uc2_federated.sql")["uc2_four_source"]
     stories = [ln for ln in (RFD / "DATA_STORIES.md").read_text().splitlines() if ln.startswith("| ") and "SELECT" in ln]
@@ -96,8 +100,8 @@ def queries() -> dict[str, list[dict]]:
          f"RFD UC2 / D3, tuned SQL with the Oracle read split into {par['n']} customer_id ranges (UNION ALL; each range pushed down, "
          f"the {par['n']} JDBC reads run in parallel). Expected {d3x}. Federal-trino, 10 workers: warm median {par['wall_median_s']:.2f} s, "
          f"cold {par['cold_s']:.2f} s; single Oracle read {par['single_s']:.2f} s, lake copy {par['lake_s']:.2f} s ({par['file']})"),
-        ("D4 heavy - BEFORE", rb.D4, f"RFD UC3 / D4 (default). Expected {d4x}. BEFORE at 32 vCPU: {timing(tb, 'd4')}"),
-        ("D4 heavy - AFTER", rb.D4, f"RFD UC3 / D4. No Trino session property was kept by the tuning, so AFTER = the same SQL and defaults. Expected {d4x}. Production size: {timing(pt, 'd4')}"),
+        ("D4 heavy - BEFORE", d4_trino, f"RFD UC3 / D4 (default). Expected {d4x}. BEFORE at 32 vCPU: {timing(tb, 'd4')}"),
+        ("D4 heavy - AFTER", d4_trino, f"RFD UC3 / D4. No Trino session property was kept by the tuning, so AFTER = the same SQL and defaults. Expected {d4x}. Production size: {timing(pt, 'd4')}"),
         ("D4 on the materialized view (pre-aggregation, labelled)", rb.D4_MV, "RFD UC3 / D4 acceleration: reads iceberg.rsingh_spend_anl_fed.mv_d4_monthly (refreshed by run_rfd2b.py mv). Expected 8,640 rows in about 1 s. Not an engine result (rfd2b_bench_20261213_050815.json)"),
         ("UC2 four-source federation", uc2, "RFD UC2 Phase 1: Hive + Oracle + Iceberg gold + MySQL in one query (rows_uc2_four_source.csv, BENCHMARK Phase 1)"),
         ("Governance - Oracle customer_profile (run as analyst and manager)", gov_oracle, "RFD UC6: analyst sees email hashed, card last 4, only customer 51 (US); manager sees clear values, 6 customers (governance_after_federal_trino_20261214_230312.json)"),
