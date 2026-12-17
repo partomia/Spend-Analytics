@@ -737,9 +737,8 @@ Any app sends JSON and gets the rows back, plus Trino's own statistics for the c
 </ol>
 
 <h2>Before the demo (T-10 min)</h2>
-<div class="code"><span class="lab">Terminal, repo root</span><button class="copy" type="button">Copy</button><pre><code><span class="k">set</span> -a; source .env; <span class="k">set</span> +a            # loads the keys; nothing <span class="k">is</span> printed
-.venv/bin/python federation/rfd/api/deploy_api.py <span class="c">--status</span>
-# the latest fed-spend-api deployment must say: deployed</code></pre></div>
+<div class="code"><span class="lab">Terminal, repo root (line 1 loads the keys from .env, nothing is printed). Expected: the first build listed has a deployment that says deployed</span><button class="copy" type="button">Copy</button><pre><code><span class="k">set</span> -a; source .env; <span class="k">set</span> +a
+.venv/bin/python federation/rfd/api/deploy_api.py <span class="c">--status</span></code></pre></div>
 <ul>
  <li>If it is not <i>deployed</i> (for example the cluster window stopped it): CAI → project <code>rsingh-fed-api</code> → Models → <code>fed-spend-api</code> → deploy the latest build (1 replica, 1 vCPU / 2 GB, default resource group); about 25 s. Or rebuild and deploy: <code>.venv/bin/python federation/rfd/api/d7_attempt.py fed</code> (about 2 min).</li>
  <li>Then one warm-up call (below). A call within 10-30 s of "deployed" can return HTTP 500: wait 30 s and call again.</li>

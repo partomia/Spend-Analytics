@@ -591,9 +591,10 @@ query behind a visual to show it is the same data.</p>
 _pred = (ROOT / "federation" / "rfd" / "api" / "predict.py").read_text()
 API_SQL = "-- the SQL inside predict.py; each ? is a bind parameter (days, zone, categories..., min_spend)\n" + \
     re.search(r'SQL = """\n(.*?)"""', _pred, re.S).group(1).rstrip().replace("{cats}", "?, ?, ?, ?, ?")
-API_CHECK = code("set -a; source .env; set +a            # loads the keys; nothing is printed\n"
-                 ".venv/bin/python federation/rfd/api/deploy_api.py --status\n"
-                 "# the latest fed-spend-api deployment must say: deployed", "Terminal, repo root")
+API_CHECK = code("set -a; source .env; set +a\n"
+                 ".venv/bin/python federation/rfd/api/deploy_api.py --status",
+                 "Terminal, repo root (line 1 loads the keys from .env, nothing is printed). "
+                 "Expected: the first build listed has a deployment that says deployed")
 API_CALL = code(".venv/bin/python federation/rfd/api/d7_call.py '{\"zone\": \"South\", \"min_spend\": 500}'\n"
                 ".venv/bin/python federation/rfd/api/d7_call.py '{\"zone\": \"West\", \"min_spend\": 5000}'\n"
                 ".venv/bin/python federation/rfd/api/d7_call.py '{\"zone\": \"South\", \"category\": \"TRAVEL\", \"days\": 30}'",
