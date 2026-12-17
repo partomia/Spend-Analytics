@@ -47,3 +47,4 @@ federation/rfd/logs/
 
 # EULA-licensed JDBC drivers (client fetch study): never commit
 drivers/
+federation/rfd/api/products_registry.json

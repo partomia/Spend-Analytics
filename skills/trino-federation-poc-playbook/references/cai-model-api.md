@@ -37,3 +37,19 @@
 - Small load test: N calls at concurrency 2 and 4; p50/p95/errors. One 1-vCPU replica queued at concurrency 4
   (p50 doubled); production uses more replicas or autoscaling.
 - Every call runs as the service user (check `trino_user` in the response) - document the identity caveat.
+
+## Three ways to expose federated data over HTTP (pick by who must reach Ranger)
+
+| Option | Caller identity at Trino/Ranger | Interface | PoC file |
+|---|---|---|---|
+| CAI model (D7) | one service user for everyone | fixed, parameterised POST | `federation/rfd/api/predict.py` |
+| Trino client protocol | the caller (basic auth / JWT) | free SQL: POST `/v1/statement`, then GET each `nextUri` until absent | `federation/rfd/api/trino_rest.sh` |
+| Data product gateway (FastAPI) | the caller (HTTP Basic forwarded to Trino) | REST resources: GET products/data, PUT/DELETE product definitions, POST async query (202 + Location), GET/DELETE query | `federation/rfd/api/dataproduct_api.py`, `dataproduct_demo.sh` |
+
+Lessons from building the gateway:
+- Bind parameters (`:name` -> `?`, typed) so callers never paste SQL; `LIMIT ?` works in Trino 481.
+- `EXPLAIN (TYPE VALIDATE)` does not accept bind parameters ("Incorrect number of parameters: expected 2 but found 0"); validate a PUT definition with `SELECT * FROM (<sql>) LIMIT 0` and its defaults instead, run as the caller.
+- Oracle NUMBER keys arrive as `Decimal` (51.0 in JSON); emit integral decimals as int.
+- Map Trino errors: "Invalid credentials" -> 401 (check before "Access Denied", which both carry), PERMISSION_DENIED -> 403.
+- Reads stay read-only by allowing only one SELECT/WITH statement; PUT writes only the gateway's own registry file (gitignored).
+- After idle time the warehouse workers scale to zero: `/v1/info` answers but queries sit in `WAITING_FOR_RESOURCES` (148 s on 2026-12-17). Look at `/v1/query` states before suspecting the client; warm up before a demo.

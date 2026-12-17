@@ -643,6 +643,42 @@ federation/rfd/api/trino_rest.sh analyst "SELECT customer_id, full_name, email, 
 federation/rfd/api/trino_rest.sh analyst "SELECT count(*) FROM mysql.fed_demo.crm_interactions\"""",
   "The whole exchange in one command (submit + follow nextUri), as the manager and as the analyst")
 
+DP_START = code("""cd ~/Downloads/py_aws/Spend-Analytics
+set -a; source .env; set +a
+.venv/bin/uvicorn --app-dir federation/rfd/api dataproduct_api:app --host 127.0.0.1 --port 8088""",
+  "Terminal 1: start the gateway (leave it running; Ctrl+C stops it). Swagger UI: http://127.0.0.1:8088/docs")
+DP_CALLS = code("""cd ~/Downloads/py_aws/Spend-Analytics
+set -a; source .env; set +a
+A=http://127.0.0.1:8088
+curl -s -K <(printf 'user = "%s:%s"\\n' "$TRINO_USER" "$TRINO_PASSWORD") $A/v1/products | jq -r '.[].name'
+curl -s -K <(printf 'user = "%s:%s"\\n' "$TRINO_USER" "$TRINO_PASSWORD") $A/v1/customers/51 | jq -c .customer
+curl -s -K <(printf 'user = "%s:%s"\\n' "$FED_ANALYST_USER" "$FED_ANALYST_WORKLOAD_PASSWORD") $A/v1/customers/51 | jq -c .customer
+curl -s -K <(printf 'user = "%s:%s"\\n' "$FED_ANALYST_USER" "$FED_ANALYST_WORKLOAD_PASSWORD") "$A/v1/products/customers-by-state/data?state=Maharashtra&limit=3" | jq -r '.rows[] | @tsv'""",
+  "Terminal 2: GET a resource and a product, as the manager and as the analyst (same URL, different answer)")
+DP_POST = code("""cd ~/Downloads/py_aws/Spend-Analytics
+set -a; source .env; set +a
+curl -s -i -X POST http://127.0.0.1:8088/v1/queries \\
+  -K <(printf 'user = "%s:%s"\\n' "$FED_ANALYST_USER" "$FED_ANALYST_WORKLOAD_PASSWORD") \\
+  -H 'Content-Type: application/json' \\
+  -d '{"product": "zone-spend-tiers", "params": {"zone": "West"}}'
+curl -s -K <(printf 'user = "%s:%s"\\n' "$FED_ANALYST_USER" "$FED_ANALYST_WORKLOAD_PASSWORD") \\
+  http://127.0.0.1:8088/v1/queries/<id from the Location header> | jq -c '{state, columns, rows}'""",
+  "POST a heavy product as an asynchronous query (202 + Location), then GET it until state is FINISHED")
+DP_PUT = code("""cd ~/Downloads/py_aws/Spend-Analytics
+set -a; source .env; set +a
+curl -s -X PUT http://127.0.0.1:8088/v1/products/merchant-by-category \\
+  -K <(printf 'user = "%s:%s"\\n' "$TRINO_USER" "$TRINO_PASSWORD") \\
+  -H 'Content-Type: application/json' -d '{
+  "description": "Online merchants of one category (MySQL)",
+  "sql": "SELECT merchant_id, name, city, acquirer FROM mysql.fed_demo.merchant_master WHERE category = :category AND is_online = 1 ORDER BY merchant_id LIMIT :limit",
+  "params": {"category": {"type": "varchar", "default": "DINING"}, "limit": {"type": "integer", "default": 5}}}'
+curl -s -X DELETE -w 'HTTP %{http_code}\\n' http://127.0.0.1:8088/v1/products/merchant-by-category \\
+  -K <(printf 'user = "%s:%s"\\n' "$TRINO_USER" "$TRINO_PASSWORD")""",
+  "PUT a new data product (API admin only; SELECT only), then DELETE it")
+DP_SCRIPT = code("""cd ~/Downloads/py_aws/Spend-Analytics
+federation/rfd/api/dataproduct_demo.sh""",
+  "Or the whole walk-through in one command (gateway must be running)")
+
 API_IDENT = box("warn", "Identity: the caller does not reach Ranger",
 "<p>CAI authenticates the caller (API key + model access key). Inside, the model logs in to Trino as one service user "
 "(<code>trino_user</code> = <code>rsingh</code> in every response), so Ranger applies that user's policies: clear values, all rows. "
@@ -743,6 +779,41 @@ analysts; the CAI API (above) suits apps that should only get a fixed, parameter
 ], num_from=-1)}
 <p class="note">Measured 2026-12-17 09:52 UTC with <code>trino_rest.sh</code>: about 0.5 s per query. A JWT (<code>Authorization: Bearer</code>)
 instead of the workload password was not tested on this warehouse; basic auth is what the PoC's clients use.</p>
+
+<h2>Option C: a data product API with GET, PUT, POST and DELETE</h2>
+<p>A small gateway (<code>federation/rfd/api/dataproduct_api.py</code>, FastAPI) turns federated queries into REST
+resources. Callers read <b>named, parameterised data products</b>: they never send SQL to read one. Each request carries the
+caller's own workload login (HTTP Basic); the gateway forwards it to Trino, so <b>Ranger applies per caller</b> like Option B,
+while the interface is fixed like the CAI API. The gateway has no service identity and stores no password.</p>
+{table(["Verb", "Path", "What it does"], [
+ ["GET", "<code>/v1/products</code>", "Catalogue: customer-profile, customers-by-state, merchant, zone-spend-tiers (D3), plus any added with PUT"],
+ ["GET", "<code>/v1/products/{name}</code>", "The definition: description, SQL, parameters"],
+ ["GET", "<code>/v1/products/{name}/data?k=v</code>", "Run it; the parameters go to Trino as bind values"],
+ ["GET", "<code>/v1/customers/{id}</code>", "One customer (Oracle), as the caller may see it; 404 if outside the caller's row filter"],
+ ["PUT", "<code>/v1/products/{name}</code>", "Create or replace a product (API admins only; SELECT/WITH only; checked by Trino as the caller). 201 created, 200 replaced"],
+ ["DELETE", "<code>/v1/products/{name}</code>", "Remove a product added with PUT (204)"],
+ ["POST", "<code>/v1/queries</code>", "Asynchronous run of a product (or SELECT) for heavy work: 202 Accepted + <code>Location</code>"],
+ ["GET", "<code>/v1/queries/{id}</code>", "State (QUEUED, RUNNING, FINISHED, FAILED); columns and rows when finished. Only the submitter sees it"],
+ ["DELETE", "<code>/v1/queries/{id}</code>", "Cancel the Trino query"],
+], num_from=-1)}
+{DP_START}
+{DP_CALLS}
+{DP_POST}
+{DP_PUT}
+{DP_SCRIPT}
+{table(["Call", "manager (<code>rsingh</code>)", "analyst (<code>federal02</code>)"], [
+ ["GET /v1/customers/51", "clear email, card 4012888913678427", "email hashed (SHA-256), card <code>XXXXXXXXXXXX8427</code>"],
+ ["GET /v1/customers/1", "200", "404 (not in the US row filter)"],
+ ["GET customers-by-state (Maharashtra, 3)", "339, 404, 464 (464 is AE)", "339, 404, 6011: US only, emails hashed"],
+ ["PUT merchant-by-category", "201 created; DELETE 204", "403 (not an API admin); may still GET and run it"],
+ ["POST zone-spend-tiers (West)", "-", "202, then FINISHED: 3 tiers, NRI only, Trino 5.6 s"],
+ ["POST SELECT from crm_interactions", "-", "FAILED: PERMISSION_DENIED (Ranger)"],
+ ["POST DELETE FROM ...", "-", "400 before Trino: only SELECT / WITH"],
+ ["wrong password / no login", "401", "401"],
+], num_from=-1)}
+<p class="note">Measured 2026-12-17 11:06 UTC with <code>dataproduct_demo.sh</code> against the gateway on the laptop. After a pause
+the warehouse workers scale to zero: the first query then waits in <code>WAITING_FOR_RESOURCES</code> (148 s today), so run one
+call before the demo. To host it for others, run the same app as a Cloudera AI <b>Application</b> (not done in the PoC).</p>
 
 {API_IDENT}
 {API_FAIL}
