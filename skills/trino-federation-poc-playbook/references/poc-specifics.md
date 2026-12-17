@@ -38,3 +38,13 @@ names (trino-vw, trino-vw-old, impala-vw, hive-vw, poc_admin, analyst01/02, poc_
 - Demo hub: `docs/demo_hub/RFD_Demo_Hub.html` (built by `build_demo_hub.py` from the Hue SQL copies): queries,
   purpose, per-engine output differences, benchmarks, tuning, warm vs cold.
 - Client fetch (side study): 1M rows ~7.1 s on one connection; 1.47 s with 8 parallel connections.
+
+## API studies (2026-12-17)
+- `federation/rfd/api/trino_rest.sh manager|analyst "SQL"`: the native REST exchange in one command.
+- `federation/rfd/api/dataproduct_api.py` (+ `dataproduct_demo.sh`): FastAPI gateway, GET/PUT/POST/DELETE, port 8088.
+- Reports (separate from the benchmark report): `docs/reports/Trino_REST_API_PoC.pdf` (native API, 46 calls; the one
+  the customer can use) and `docs/reports/Trino_Data_Product_API_PoC.pdf` (gateway, 34 calls). Builders
+  `build_trino_rest_report.py`, `build_api_report.py`; captures `capture_trino_rest_evidence.py`,
+  `capture_api_evidence.py`; evidence `federation/rfd/api/evidence/`.
+- Product views in `iceberg.rsingh_spend_anl_fed`: v_customer_spend_360, v_customer_tier_90d, v_zone_category_monthly,
+  v_failure_heatmap, all SECURITY INVOKER. Demo hub UC4 page: Option B (native REST), Option C (gateway).
