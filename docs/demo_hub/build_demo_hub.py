@@ -623,6 +623,26 @@ API_RESP = code("""{
            "... 314 more rows"]
 }""", "Response (abridged: 2026-12-17 live call; the first rows come from the 2026-12-14 run of the same request)")
 
+REST_RAW = code("""cd ~/Downloads/py_aws/Spend-Analytics
+set -a; source .env; set +a
+curl -s -X POST "https://$TRINO_HOST/v1/statement" \\
+  -K <(printf 'user = "%s:%s"\\n' "$TRINO_USER" "$TRINO_PASSWORD") \\
+  -H "X-Trino-User: $TRINO_USER" \\
+  -H "X-Trino-Catalog: iceberg" \\
+  -H "X-Trino-Schema: rsingh_spend_anl_fed" \\
+  -H "X-Trino-Source: rest-demo" \\
+  -d "SELECT current_user" | jq '{id, state: .stats.state, nextUri}'""",
+  "Step 1: submit (the login goes to curl through -K, so it is not on the command line). Answer: a query id, state QUEUED and a nextUri")
+REST_NEXT = code("""curl -s "<nextUri from the previous answer>" \\
+  -K <(printf 'user = "%s:%s"\\n' "$TRINO_USER" "$TRINO_PASSWORD") \\
+  -H "X-Trino-User: $TRINO_USER" | jq '{state: .stats.state, columns: [.columns[]?.name], data, nextUri}'""",
+  "Step 2: GET each nextUri in turn; columns and rows arrive on the way; stop when there is no nextUri")
+REST_SCRIPT = code("""cd ~/Downloads/py_aws/Spend-Analytics
+federation/rfd/api/trino_rest.sh manager "SELECT customer_id, full_name, email, credit_card, country_of_residence FROM oracle.fed_demo.customer_profile WHERE customer_id IN (1, 2, 51) ORDER BY customer_id"
+federation/rfd/api/trino_rest.sh analyst "SELECT customer_id, full_name, email, credit_card, country_of_residence FROM oracle.fed_demo.customer_profile WHERE customer_id IN (1, 2, 51) ORDER BY customer_id"
+federation/rfd/api/trino_rest.sh analyst "SELECT count(*) FROM mysql.fed_demo.crm_interactions\"""",
+  "The whole exchange in one command (submit + follow nextUri), as the manager and as the analyst")
+
 API_IDENT = box("warn", "Identity: the caller does not reach Ranger",
 "<p>CAI authenticates the caller (API key + model access key). Inside, the model logs in to Trino as one service user "
 "(<code>trino_user</code> = <code>rsingh</code> in every response), so Ranger applies that user's policies: clear values, all rows. "
@@ -701,6 +721,28 @@ first, the BEFORE form), so the window always ends at the newest data; anchoring
 ], num_from=0)}
 <p>One replica queues requests: at concurrency 4 the median doubles, and one call hit the gateway's 30 s deadline. More
 concurrency needs more replicas (a deployment setting), not a different query.</p>
+
+<h2>Option B: Trino's own REST API (client protocol)</h2>
+<p>Trino itself speaks HTTP: every client (JDBC, Python, Hue) uses the same REST protocol underneath. Any application
+can call it directly with <code>curl</code>: no CAI model, no driver. Unlike the CAI API, it runs as the <b>caller's own
+user</b>, so that user's Ranger masks, row filter and denials apply. Callers send SQL, so this suits trusted apps and
+analysts; the CAI API (above) suits apps that should only get a fixed, parameterised data product.</p>
+<ol class="steps">
+ <li><b>POST /v1/statement</b> with the SQL as the body and the headers <code>X-Trino-User</code>, <code>X-Trino-Catalog</code>,
+ <code>X-Trino-Schema</code>; log in with the workload user (basic auth over HTTPS, as the CDV and JDBC connections do).</li>
+ <li>The answer is <b>not the rows</b>: it is a query id, a state (QUEUED) and a <code>nextUri</code>.</li>
+ <li><b>GET nextUri</b> again and again: each answer may carry <code>columns</code> and a page of <code>data</code>, and a new
+ <code>nextUri</code>. When there is no <code>nextUri</code>, the query is finished (or failed: <code>error</code>).</li>
+</ol>
+{REST_RAW}
+{REST_NEXT}
+{REST_SCRIPT}
+{table(["Run as", "current_user", "Oracle customer_profile (1, 2, 51)", "crm_interactions"], [
+ ["manager (<code>rsingh</code>)", "rsingh", "3 rows, clear email and card", "-"],
+ ["analyst (<code>federal02</code>)", "federal02", "1 row (51, US), email hashed, card <code>XXXXXXXXXXXX8427</code>", "Access Denied"],
+], num_from=-1)}
+<p class="note">Measured 2026-12-17 09:52 UTC with <code>trino_rest.sh</code>: about 0.5 s per query. A JWT (<code>Authorization: Bearer</code>)
+instead of the workload password was not tested on this warehouse; basic auth is what the PoC's clients use.</p>
 
 {API_IDENT}
 {API_FAIL}
