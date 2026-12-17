@@ -59,7 +59,7 @@ recreate it.
 
 ## 2. New: rsingh-rfd-* Ranger policies (source systems and the analyst's access)
 
-Oracle and MySQL tables are not in Atlas, so no tag can reach them. Fourteen policies in
+Oracle and MySQL tables are not in Atlas, so no tag can reach them. Fifteen policies in
 `federation/rfd/ranger/*.json` (each file names its service), applied by
 `federation/rfd/ranger/apply_policies.py`:
 - dry run by default; `--apply` creates or updates;
@@ -72,7 +72,7 @@ logged in for the first time.
 
 | # | Policy | Service | Type | Resource | Rule (analyst = federal01, federal02) |
 |---|---|---|---|---|---|
-| 1 | rsingh-rfd-analyst-use-catalogs | cm_trino | access | catalogs oracle, mysql, iceberg | use, show |
+| 1 | rsingh-rfd-analyst-use-catalogs | cm_trino | access | catalogs oracle, mysql, iceberg, hive (hive added 2026-12-17) | use, show |
 | 2 | rsingh-rfd-analyst-use-fed-demo | cm_trino | access | oracle/mysql . fed_demo | use, show |
 | 3 | rsingh-rfd-analyst-select-sources | cm_trino | access | customer_profile, merchant_master | select (read-only) |
 | 4 | rsingh-rfd-mask-oracle-email | cm_trino | mask | oracle customer_profile.email | MASK_HASH |
@@ -86,6 +86,7 @@ logged in for the first time.
 | 12 | rsingh-rfd-mask-onboard-year | **cm_hive** | mask | rsingh_spend_anl_fed . customer_dim . onboard_date | CUSTOM `CAST(concat(CAST(year({col}) AS varchar(4)), '-01-01') AS date)` (section 6) |
 | 13 | rsingh-rfd-rowfilter-lake-customer | cm_hive | row filter | rsingh_spend_anl_fed . customer_dim | `country_of_residence = 'US'` (Impala, Hive) |
 | 14 | rsingh-rfd-rowfilter-lake-customer-trino | cm_trino | row filter | hive, iceberg . rsingh_spend_anl_fed . customer_dim | `country_of_residence = 'US'` (Trino) |
+| 15 | rsingh-rfd-analyst-use-hive-default | cm_trino | access | hive . default | use, show (no table access) |
 
 Why 7-11: a CDP user with a workload password still cannot run a Trino query here. In turn, Trino
 refused `federal02` with "cannot become user", "Cannot execute query", "Cannot access catalog
@@ -93,6 +94,14 @@ iceberg" and "Cannot select from columns", and Impala with "does not have privil
 SELECT". The shared defaults grant these to `federal11`/`federal12` by name; they were not edited.
 Policy 8 uses `20*`, not `*`: Ranger allows one policy per resource and the default `all - queryid`
 holds `*`. Trino query ids start with the date (`20261214_...`), so `20*` matches every query.
+
+Why `hive` in 1 and policy 15 (Ravi's go, 2026-12-17 about 06:08 UTC): Hue's Trino editor opens every
+run with `USE "hive"."default"`. Without access to the `hive` catalog, Hue sent `USE "default"`
+for `federal02` and every query failed with `MISSING_CATALOG_NAME` before the SQL was sent. The grant
+is use/show only. Checked as `federal02` after the change: the `USE` succeeds, `SHOW CATALOGS` lists
+hive, iceberg, mysql, oracle; `crm_interactions` is still denied; Oracle and lake masks and the US row
+filter are unchanged. Reading the lake tables through the `hive` catalog fails anyway (they are
+Iceberg tables: `UNSUPPORTED_TABLE_TYPE`).
 
 ## 3. The four shared PII tag policies now include federal02 (Ravi's decision, 2026-12-14)
 

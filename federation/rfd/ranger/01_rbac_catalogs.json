@@ -4,13 +4,14 @@
  "isAuditEnabled": true,
  "name": "rsingh-rfd-analyst-use-catalogs",
  "policyType": 0,
- "description": "RFD PoC: analyst (federal01/federal02) may use the oracle and mysql catalogs, and the iceberg catalog (its tables are authorised by cm_hive)",
+ "description": "RFD PoC: analyst (federal01/federal02) may use the oracle and mysql catalogs, the iceberg catalog (its tables are authorised by cm_hive), and the hive catalog for Hue's session USE \"hive\".\"default\" only",
  "resources": {
   "catalog": {
    "values": [
     "oracle",
     "mysql",
-    "iceberg"
+    "iceberg",
+    "hive"
    ],
    "isExcludes": false,
    "isRecursive": false
