@@ -1,0 +1,4719 @@
+{
+ "collected_at": "2026-12-17T11:40:36+00:00",
+ "trino": {
+  "host": "federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site",
+  "version": "cloudera-0.481.1.2026.0.24.0-37-003aafd"
+ },
+ "client": {
+  "python": "3.11.16",
+  "requests": "2.34.2",
+  "os": "Darwin arm64",
+  "library": "none (plain HTTP)"
+ },
+ "warmup_ms": 300,
+ "cases": [
+  {
+   "case": "server info",
+   "login": null,
+   "method": "GET",
+   "path": "/v1/info",
+   "http_status": 200,
+   "body": {
+    "nodeId": "trino-coordinator-0",
+    "state": "ACTIVE",
+    "nodeVersion": {
+     "version": "cloudera-0.481.1.2026.0.24.0-37-003aafd"
+    },
+    "environment": "production",
+    "coordinator": true,
+    "coordinatorId": "5xccg",
+    "starting": false,
+    "uptime": "2.76d"
+   },
+   "response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "wall_ms": 39,
+   "note": "no login",
+   "at": "2026-12-17T11:40:37+00:00"
+  },
+  {
+   "case": "server state",
+   "login": null,
+   "method": "GET",
+   "path": "/v1/info/state",
+   "http_status": 200,
+   "body": "ACTIVE",
+   "response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "wall_ms": 38,
+   "note": "no login",
+   "at": "2026-12-17T11:40:37+00:00"
+  },
+  {
+   "case": "protocol trace",
+   "login": "manager",
+   "login_user": "rsingh",
+   "x_trino_user": "rsingh",
+   "sql": "SELECT current_user AS who, current_catalog AS catalog, current_schema AS schema, now() AS at",
+   "request_headers": {
+    "X-Trino-User": "rsingh",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 1,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [
+    {
+     "name": "who",
+     "type": "varchar"
+    },
+    {
+     "name": "catalog",
+     "type": "varchar"
+    },
+    {
+     "name": "schema",
+     "type": "varchar"
+    },
+    {
+     "name": "at",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rows": [
+    [
+     "rsingh",
+     "iceberg",
+     "rsingh_spend_anl_fed",
+     "2026-12-17 11:40:37.808 UTC"
+    ]
+   ],
+   "row_count": 1,
+   "pages_with_data": 1,
+   "http_calls": 5,
+   "bytes": 5643,
+   "at": "2026-12-17T11:40:37+00:00",
+   "first_response": {
+    "id": "20261217_114037_00595_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114037_00595_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114037_00595_5xccg/ye50a31fc5743269189f24dbd18a1f9b67bec005a/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114037_00595_5xccg",
+   "trace": [
+    {
+     "id": "20261217_114037_00595_5xccg",
+     "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114037_00595_5xccg",
+     "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114037_00595_5xccg/ye50a31fc5743269189f24dbd18a1f9b67bec005a/1",
+     "stats": {
+      "state": "QUEUED",
+      "queued": true,
+      "scheduled": false,
+      "nodes": 0,
+      "totalSplits": 0,
+      "completedSplits": 0,
+      "elapsedTimeMillis": 0,
+      "queuedTimeMillis": 0,
+      "cpuTimeMillis": 0,
+      "processedRows": 0,
+      "processedBytes": 0,
+      "peakMemoryBytes": 0
+     },
+     "warnings": []
+    },
+    {
+     "id": "20261217_114037_00595_5xccg",
+     "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114037_00595_5xccg",
+     "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114037_00595_5xccg/y6027c8ad9e272f421045058d5dc296795ef1df4c/2",
+     "stats": {
+      "state": "QUEUED",
+      "queued": true,
+      "scheduled": false,
+      "nodes": 0,
+      "totalSplits": 0,
+      "completedSplits": 0,
+      "elapsedTimeMillis": 0,
+      "queuedTimeMillis": 0,
+      "cpuTimeMillis": 0,
+      "processedRows": 0,
+      "processedBytes": 0,
+      "peakMemoryBytes": 0
+     },
+     "warnings": []
+    },
+    {
+     "id": "20261217_114037_00595_5xccg",
+     "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114037_00595_5xccg",
+     "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/executing/20261217_114037_00595_5xccg/yb77b076d3ce1ae034b671af4ca2c02bf714b037e/0",
+     "stats": {
+      "state": "QUEUED",
+      "queued": true,
+      "scheduled": false,
+      "nodes": 0,
+      "totalSplits": 0,
+      "completedSplits": 0,
+      "elapsedTimeMillis": 36,
+      "queuedTimeMillis": 0,
+      "cpuTimeMillis": 0,
+      "processedRows": 0,
+      "processedBytes": 0,
+      "peakMemoryBytes": 0
+     },
+     "warnings": []
+    },
+    {
+     "id": "20261217_114037_00595_5xccg",
+     "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114037_00595_5xccg",
+     "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/executing/20261217_114037_00595_5xccg/y9a1dae4b78cb0e25a74fd11854b98b1c6db71b05/1",
+     "columns": [
+      {
+       "name": "who",
+       "type": "varchar"
+      },
+      {
+       "name": "catalog",
+       "type": "varchar"
+      },
+      {
+       "name": "schema",
+       "type": "varchar"
+      },
+      {
+       "name": "at",
+       "type": "timestamp with time zone"
+      }
+     ],
+     "data": [
+      [
+       "rsingh",
+       "iceberg",
+       "rsingh_spend_anl_fed",
+       "2026-12-17 11:40:37.808 UTC"
+      ]
+     ],
+     "stats": {
+      "state": "FINISHED",
+      "queued": false,
+      "scheduled": true,
+      "nodes": 1,
+      "totalSplits": 1,
+      "completedSplits": 0,
+      "elapsedTimeMillis": 79,
+      "queuedTimeMillis": 0,
+      "cpuTimeMillis": 0,
+      "processedRows": 0,
+      "processedBytes": 0,
+      "peakMemoryBytes": 376
+     },
+     "warnings": []
+    },
+    {
+     "id": "20261217_114037_00595_5xccg",
+     "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114037_00595_5xccg",
+     "columns": [
+      {
+       "name": "who",
+       "type": "varchar"
+      },
+      {
+       "name": "catalog",
+       "type": "varchar"
+      },
+      {
+       "name": "schema",
+       "type": "varchar"
+      },
+      {
+       "name": "at",
+       "type": "timestamp with time zone"
+      }
+     ],
+     "stats": {
+      "state": "FINISHED",
+      "queued": false,
+      "scheduled": true,
+      "nodes": 1,
+      "totalSplits": 1,
+      "completedSplits": 1,
+      "elapsedTimeMillis": 79,
+      "queuedTimeMillis": 0,
+      "cpuTimeMillis": 0,
+      "processedRows": 0,
+      "processedBytes": 0,
+      "peakMemoryBytes": 376
+     },
+     "warnings": []
+    }
+   ],
+   "wall_ms": 195,
+   "final_state": "FINISHED",
+   "final_stats": {
+    "state": "FINISHED",
+    "queued": false,
+    "scheduled": true,
+    "nodes": 1,
+    "totalSplits": 1,
+    "completedSplits": 1,
+    "elapsedTimeMillis": 79,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 0,
+    "processedRows": 0,
+    "processedBytes": 0,
+    "peakMemoryBytes": 376
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "discover catalogs",
+   "login": "analyst",
+   "login_user": "federal02",
+   "x_trino_user": "federal02",
+   "sql": "SHOW CATALOGS",
+   "request_headers": {
+    "X-Trino-User": "federal02",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 4,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [
+    {
+     "name": "Catalog",
+     "type": "varchar(7)"
+    }
+   ],
+   "rows": [
+    [
+     "hive"
+    ],
+    [
+     "iceberg"
+    ],
+    [
+     "mysql"
+    ],
+    [
+     "oracle"
+    ]
+   ],
+   "row_count": 4,
+   "pages_with_data": 1,
+   "http_calls": 5,
+   "bytes": 4881,
+   "at": "2026-12-17T11:40:37+00:00",
+   "first_response": {
+    "id": "20261217_114037_00596_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114037_00596_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114037_00596_5xccg/y347d4fd842b5ab6eb299fa395837e2ea8e0cf783/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114037_00596_5xccg",
+   "wall_ms": 193,
+   "final_state": "FINISHED",
+   "final_stats": {
+    "state": "FINISHED",
+    "queued": false,
+    "scheduled": true,
+    "nodes": 1,
+    "totalSplits": 1,
+    "completedSplits": 1,
+    "elapsedTimeMillis": 81,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 1,
+    "processedRows": 0,
+    "processedBytes": 0,
+    "peakMemoryBytes": 184
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "discover tables",
+   "login": "analyst",
+   "login_user": "federal02",
+   "x_trino_user": "federal02",
+   "sql": "SHOW TABLES FROM iceberg.rsingh_spend_anl_fed LIKE 'v\\_%' ESCAPE '\\'",
+   "request_headers": {
+    "X-Trino-User": "federal02",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 4,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [
+    {
+     "name": "Table",
+     "type": "varchar"
+    }
+   ],
+   "rows": [
+    [
+     "v_customer_spend_360"
+    ],
+    [
+     "v_customer_tier_90d"
+    ],
+    [
+     "v_failure_heatmap"
+    ],
+    [
+     "v_zone_category_monthly"
+    ]
+   ],
+   "row_count": 4,
+   "pages_with_data": 1,
+   "http_calls": 5,
+   "bytes": 5540,
+   "at": "2026-12-17T11:40:37+00:00",
+   "first_response": {
+    "id": "20261217_114038_00597_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114038_00597_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114038_00597_5xccg/ye8aa834d2957b1fcbb8c1730ac1d8da5049bf16d/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114038_00597_5xccg",
+   "wall_ms": 198,
+   "final_state": "FINISHED",
+   "final_stats": {
+    "state": "FINISHED",
+    "queued": false,
+    "scheduled": true,
+    "nodes": 2,
+    "totalSplits": 10,
+    "completedSplits": 10,
+    "elapsedTimeMillis": 84,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 5,
+    "processedRows": 20,
+    "processedBytes": 1038,
+    "peakMemoryBytes": 320
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "discover columns",
+   "login": "analyst",
+   "login_user": "federal02",
+   "x_trino_user": "federal02",
+   "sql": "SELECT column_name, data_type FROM iceberg.information_schema.columns WHERE table_schema = 'rsingh_spend_anl_fed' AND table_name = 'v_customer_tier_90d' ORDER BY ordinal_position",
+   "request_headers": {
+    "X-Trino-User": "federal02",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 9,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [
+    {
+     "name": "column_name",
+     "type": "varchar"
+    },
+    {
+     "name": "data_type",
+     "type": "varchar"
+    }
+   ],
+   "rows": [
+    [
+     "customer_id",
+     "bigint"
+    ],
+    [
+     "tier",
+     "varchar(8)"
+    ],
+    [
+     "spend_90d",
+     "double"
+    ],
+    [
+     "txn_90d",
+     "bigint"
+    ],
+    [
+     "segment",
+     "varchar(12)"
+    ],
+    [
+     "home_zone",
+     "varchar(12)"
+    ],
+    [
+     "home_state",
+     "varchar(40)"
+    ],
+    [
+     "country_of_residence",
+     "varchar(2)"
+    ],
+    [
+     "residence",
+     "varchar(8)"
+    ]
+   ],
+   "row_count": 9,
+   "pages_with_data": 1,
+   "http_calls": 5,
+   "bytes": 5935,
+   "at": "2026-12-17T11:40:37+00:00",
+   "first_response": {
+    "id": "20261217_114038_00598_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114038_00598_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114038_00598_5xccg/y35e4d1b6512e0334050992499105c5da7ca20344/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114038_00598_5xccg",
+   "wall_ms": 186,
+   "final_state": "FINISHED",
+   "final_stats": {
+    "state": "FINISHED",
+    "queued": false,
+    "scheduled": true,
+    "nodes": 2,
+    "totalSplits": 10,
+    "completedSplits": 10,
+    "elapsedTimeMillis": 75,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 4,
+    "processedRows": 9,
+    "processedBytes": 1179,
+    "peakMemoryBytes": 480
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "product definition",
+   "login": "manager",
+   "login_user": "rsingh",
+   "x_trino_user": "rsingh",
+   "sql": "SHOW CREATE VIEW iceberg.rsingh_spend_anl_fed.v_customer_tier_90d",
+   "request_headers": {
+    "X-Trino-User": "rsingh",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 1,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [
+    {
+     "name": "Create View",
+     "type": "varchar(1023)"
+    }
+   ],
+   "rows": [
+    [
+     "CREATE VIEW iceberg.rsingh_spend_anl_fed.v_customer_tier_90d SECURITY INVOKER AS\nWITH\n  bounds AS (\n   SELECT max(txn_date) max_d\n   FROM\n     iceberg.rsingh_spend_anl_fed.txn_fact\n) \n, cust AS (\n   SELECT\n     t.customer_id\n   , sum(t.amount_inr) spend_90d\n   , count(*) txn_90d\n   FROM\n     (iceberg.rsingh_spend_anl_fed.txn_fact t\n   CROSS JOIN bounds b)\n   WHERE ((t.txn_date > (b.max_d - INTERVAL '90' DAY)) AND (t.txn_date <= b.max_d) AND (t.status = 'SUCCESS') AND (t.category IN ('GROCERY', 'DINING', 'TRAVEL', 'ELECTRONICS', 'APPAREL')))\n   GROUP BY t.customer_id\n) \nSELECT\n  c.customer_id\n, (CASE WHEN (c.spend_90d >= 600000) THEN 'PLATINUM' WHEN (c.spend_90d >= 210000) THEN 'GOLD' ELSE 'SILVER' END) tier\n, CAST(c.spend_90d AS double) spend_90d\n, c.txn_90d\n, p.segment\n, p.zone home_zone\n, p.home_state\n, p.country_of_residence\n, (CASE WHEN (p.country_of_residence = 'IN') THEN 'RESIDENT' ELSE 'NRI' END) residence\nFROM\n  (cust c\nINNER JOIN oracle.fed_demo.customer_profile p ON (p.customer_id = c.customer_id))"
+    ]
+   ],
+   "row_count": 1,
+   "pages_with_data": 1,
+   "http_calls": 5,
+   "bytes": 5921,
+   "at": "2026-12-17T11:40:38+00:00",
+   "first_response": {
+    "id": "20261217_114038_00599_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114038_00599_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114038_00599_5xccg/yd8da29a8cfa21f460085f6e79470d0184b456cc0/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114038_00599_5xccg",
+   "wall_ms": 193,
+   "final_state": "FINISHED",
+   "final_stats": {
+    "state": "FINISHED",
+    "queued": false,
+    "scheduled": true,
+    "nodes": 1,
+    "totalSplits": 1,
+    "completedSplits": 1,
+    "elapsedTimeMillis": 78,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 0,
+    "processedRows": 0,
+    "processedBytes": 0,
+    "peakMemoryBytes": 1304
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "governance (source)",
+   "login": "manager",
+   "login_user": "rsingh",
+   "x_trino_user": "rsingh",
+   "sql": "SELECT customer_id, full_name, email, credit_card, country_of_residence FROM oracle.fed_demo.customer_profile WHERE customer_id IN (1, 2, 51) ORDER BY customer_id",
+   "request_headers": {
+    "X-Trino-User": "rsingh",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 3,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [
+    {
+     "name": "customer_id",
+     "type": "decimal(12, 0)"
+    },
+    {
+     "name": "full_name",
+     "type": "varchar(80)"
+    },
+    {
+     "name": "email",
+     "type": "varchar(120)"
+    },
+    {
+     "name": "credit_card",
+     "type": "varchar(16)"
+    },
+    {
+     "name": "country_of_residence",
+     "type": "varchar(2)"
+    }
+   ],
+   "rows": [
+    [
+     "1",
+     "Gurpreet Fernandes",
+     "gurpreet.fernandes.1@example.com",
+     "4012889228163543",
+     "IN"
+    ],
+    [
+     "2",
+     "Suresh Kaur",
+     "suresh.kaur.2@example.com",
+     "4012884485850403",
+     "IN"
+    ],
+    [
+     "51",
+     "Rohan Banerjee",
+     "rohan.banerjee.51@example.com",
+     "4012888913678427",
+     "US"
+    ]
+   ],
+   "row_count": 3,
+   "pages_with_data": 1,
+   "http_calls": 5,
+   "bytes": 6704,
+   "at": "2026-12-17T11:40:38+00:00",
+   "first_response": {
+    "id": "20261217_114038_00600_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114038_00600_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114038_00600_5xccg/y7f8af07c6dda44cd90816c6699137dfe3a9ecd66/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114038_00600_5xccg",
+   "wall_ms": 181,
+   "final_state": "FINISHED",
+   "final_stats": {
+    "state": "FINISHED",
+    "queued": false,
+    "scheduled": true,
+    "nodes": 2,
+    "totalSplits": 10,
+    "completedSplits": 10,
+    "elapsedTimeMillis": 74,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 4,
+    "processedRows": 3,
+    "processedBytes": 398,
+    "peakMemoryBytes": 728
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "governance (source)",
+   "login": "analyst",
+   "login_user": "federal02",
+   "x_trino_user": "federal02",
+   "sql": "SELECT customer_id, full_name, email, credit_card, country_of_residence FROM oracle.fed_demo.customer_profile WHERE customer_id IN (1, 2, 51) ORDER BY customer_id",
+   "request_headers": {
+    "X-Trino-User": "federal02",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 1,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [
+    {
+     "name": "customer_id",
+     "type": "decimal(12, 0)"
+    },
+    {
+     "name": "full_name",
+     "type": "varchar(80)"
+    },
+    {
+     "name": "email",
+     "type": "varchar(120)"
+    },
+    {
+     "name": "credit_card",
+     "type": "varchar(16)"
+    },
+    {
+     "name": "country_of_residence",
+     "type": "varchar(2)"
+    }
+   ],
+   "rows": [
+    [
+     "51",
+     "Rohan Banerjee",
+     "282FA73CFE564309334AD7926E485D278DCEB02E893548DF2B59D82CDD0E715F",
+     "XXXXXXXXXXXX8427",
+     "US"
+    ]
+   ],
+   "row_count": 1,
+   "pages_with_data": 1,
+   "http_calls": 5,
+   "bytes": 6581,
+   "at": "2026-12-17T11:40:38+00:00",
+   "first_response": {
+    "id": "20261217_114038_00601_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114038_00601_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114038_00601_5xccg/y41c2640871573a011b3f76f565494af5fb07942d/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114038_00601_5xccg",
+   "wall_ms": 186,
+   "final_state": "FINISHED",
+   "final_stats": {
+    "state": "FINISHED",
+    "queued": false,
+    "scheduled": true,
+    "nodes": 2,
+    "totalSplits": 10,
+    "completedSplits": 10,
+    "elapsedTimeMillis": 80,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 6,
+    "processedRows": 1,
+    "processedBytes": 263,
+    "peakMemoryBytes": 384
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "data product view",
+   "login": "manager",
+   "login_user": "rsingh",
+   "x_trino_user": "rsingh",
+   "sql": "SELECT * FROM iceberg.rsingh_spend_anl_fed.v_customer_tier_90d WHERE customer_id IN (1, 51, 339) ORDER BY customer_id",
+   "request_headers": {
+    "X-Trino-User": "rsingh",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "RUNNING",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "RUNNING",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "RUNNING",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "RUNNING",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "RUNNING",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 3,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [
+    {
+     "name": "customer_id",
+     "type": "bigint"
+    },
+    {
+     "name": "tier",
+     "type": "varchar(8)"
+    },
+    {
+     "name": "spend_90d",
+     "type": "double"
+    },
+    {
+     "name": "txn_90d",
+     "type": "bigint"
+    },
+    {
+     "name": "segment",
+     "type": "varchar(12)"
+    },
+    {
+     "name": "home_zone",
+     "type": "varchar(12)"
+    },
+    {
+     "name": "home_state",
+     "type": "varchar(40)"
+    },
+    {
+     "name": "country_of_residence",
+     "type": "varchar(2)"
+    },
+    {
+     "name": "residence",
+     "type": "varchar(8)"
+    }
+   ],
+   "rows": [
+    [
+     1,
+     "PLATINUM",
+     3926896.46,
+     587,
+     "SME",
+     "East",
+     "West Bengal",
+     "IN",
+     "RESIDENT"
+    ],
+    [
+     51,
+     "GOLD",
+     531275.91,
+     42,
+     "NRI",
+     "South",
+     "Karnataka",
+     "US",
+     "NRI"
+    ],
+    [
+     339,
+     "PLATINUM",
+     600983.01,
+     41,
+     "NRI",
+     "West",
+     "Maharashtra",
+     "US",
+     "NRI"
+    ]
+   ],
+   "row_count": 3,
+   "pages_with_data": 1,
+   "http_calls": 10,
+   "bytes": 31468,
+   "at": "2026-12-17T11:40:38+00:00",
+   "first_response": {
+    "id": "20261217_114039_00602_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114039_00602_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114039_00602_5xccg/y2d2e66bf8a5f0b86a99458325cba6090c9a45ad2/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114039_00602_5xccg",
+   "wall_ms": 5024,
+   "final_state": "FINISHED",
+   "final_stats": {
+    "state": "FINISHED",
+    "queued": false,
+    "scheduled": true,
+    "nodes": 10,
+    "totalSplits": 956,
+    "completedSplits": 956,
+    "elapsedTimeMillis": 4915,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 34130,
+    "processedRows": 2219794399,
+    "processedBytes": 2866492529,
+    "peakMemoryBytes": 590453922
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "data product view",
+   "login": "analyst",
+   "login_user": "federal02",
+   "x_trino_user": "federal02",
+   "sql": "SELECT * FROM iceberg.rsingh_spend_anl_fed.v_customer_tier_90d WHERE customer_id IN (1, 51, 339) ORDER BY customer_id",
+   "request_headers": {
+    "X-Trino-User": "federal02",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "RUNNING",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 2,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [
+    {
+     "name": "customer_id",
+     "type": "bigint"
+    },
+    {
+     "name": "tier",
+     "type": "varchar(8)"
+    },
+    {
+     "name": "spend_90d",
+     "type": "double"
+    },
+    {
+     "name": "txn_90d",
+     "type": "bigint"
+    },
+    {
+     "name": "segment",
+     "type": "varchar(12)"
+    },
+    {
+     "name": "home_zone",
+     "type": "varchar(12)"
+    },
+    {
+     "name": "home_state",
+     "type": "varchar(40)"
+    },
+    {
+     "name": "country_of_residence",
+     "type": "varchar(2)"
+    },
+    {
+     "name": "residence",
+     "type": "varchar(8)"
+    }
+   ],
+   "rows": [
+    [
+     51,
+     "GOLD",
+     531275.91,
+     42,
+     "NRI",
+     "South",
+     "Karnataka",
+     "US",
+     "NRI"
+    ],
+    [
+     339,
+     "PLATINUM",
+     600983.01,
+     41,
+     "NRI",
+     "West",
+     "Maharashtra",
+     "US",
+     "NRI"
+    ]
+   ],
+   "row_count": 2,
+   "pages_with_data": 1,
+   "http_calls": 6,
+   "bytes": 14444,
+   "at": "2026-12-17T11:40:43+00:00",
+   "first_response": {
+    "id": "20261217_114044_00603_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114044_00603_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114044_00603_5xccg/y2054d87555638de8f5d6831d10ee9e450880c367/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114044_00603_5xccg",
+   "wall_ms": 1240,
+   "final_state": "FINISHED",
+   "final_stats": {
+    "state": "FINISHED",
+    "queued": false,
+    "scheduled": true,
+    "nodes": 10,
+    "totalSplits": 956,
+    "completedSplits": 956,
+    "elapsedTimeMillis": 1129,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 30657,
+    "processedRows": 2217819978,
+    "processedBytes": 2404338756,
+    "peakMemoryBytes": 697592912
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "denied table",
+   "login": "analyst",
+   "login_user": "federal02",
+   "x_trino_user": "federal02",
+   "sql": "SELECT count(*) FROM mysql.fed_demo.crm_interactions",
+   "request_headers": {
+    "X-Trino-User": "federal02",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FAILED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": null,
+   "rows": [],
+   "row_count": 0,
+   "pages_with_data": 0,
+   "http_calls": 3,
+   "bytes": 5152,
+   "at": "2026-12-17T11:40:44+00:00",
+   "first_response": {
+    "id": "20261217_114045_00604_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114045_00604_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114045_00604_5xccg/yee31289dcf02671a047b05fa5f39d0d7957fa200/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114045_00604_5xccg",
+   "error": {
+    "message": "Access Denied: Cannot select from columns [] in table or view crm_interactions",
+    "errorCode": 4,
+    "errorName": "PERMISSION_DENIED",
+    "errorType": "USER_ERROR"
+   },
+   "wall_ms": 108,
+   "final_state": "FAILED",
+   "final_stats": {
+    "state": "FAILED",
+    "queued": false,
+    "scheduled": false,
+    "nodes": 0,
+    "totalSplits": 0,
+    "completedSplits": 0,
+    "elapsedTimeMillis": 21,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 0,
+    "processedRows": 0,
+    "processedBytes": 0,
+    "peakMemoryBytes": 0
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "denied write",
+   "login": "analyst",
+   "login_user": "federal02",
+   "x_trino_user": "federal02",
+   "sql": "CREATE TABLE iceberg.rsingh_spend_anl_fed.rest_api_write_test AS SELECT 1 AS x",
+   "request_headers": {
+    "X-Trino-User": "federal02",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "Ranger is expected to refuse; nothing is written to any source",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FAILED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": null,
+   "rows": [],
+   "row_count": 0,
+   "pages_with_data": 0,
+   "http_calls": 3,
+   "bytes": 5168,
+   "at": "2026-12-17T11:40:45+00:00",
+   "first_response": {
+    "id": "20261217_114045_00605_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114045_00605_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114045_00605_5xccg/y2f054c920e4dfb198f29fa41e9c3fcdaef767876/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114045_00605_5xccg",
+   "error": {
+    "message": "Access Denied: Cannot create table rest_api_write_test",
+    "errorCode": 4,
+    "errorName": "PERMISSION_DENIED",
+    "errorType": "USER_ERROR"
+   },
+   "wall_ms": 106,
+   "final_state": "FAILED",
+   "final_stats": {
+    "state": "FAILED",
+    "queued": false,
+    "scheduled": false,
+    "nodes": 0,
+    "totalSplits": 0,
+    "completedSplits": 0,
+    "elapsedTimeMillis": 15,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 0,
+    "processedRows": 0,
+    "processedBytes": 0,
+    "peakMemoryBytes": 0
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "federated aggregate",
+   "login": "manager",
+   "login_user": "rsingh",
+   "x_trino_user": "rsingh",
+   "sql": "SELECT tier, residence, count(*) AS customers, round(sum(spend_90d)) AS spend_90d FROM iceberg.rsingh_spend_anl_fed.v_customer_tier_90d GROUP BY tier, residence ORDER BY tier, residence",
+   "request_headers": {
+    "X-Trino-User": "rsingh",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "RUNNING",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "RUNNING",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "RUNNING",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 6,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [
+    {
+     "name": "tier",
+     "type": "varchar(8)"
+    },
+    {
+     "name": "residence",
+     "type": "varchar(8)"
+    },
+    {
+     "name": "customers",
+     "type": "bigint"
+    },
+    {
+     "name": "spend_90d",
+     "type": "double"
+    }
+   ],
+   "rows": [
+    [
+     "GOLD",
+     "NRI",
+     39918,
+     17064621552.0
+    ],
+    [
+     "GOLD",
+     "RESIDENT",
+     456635,
+     152524901837.0
+    ],
+    [
+     "PLATINUM",
+     "NRI",
+     34780,
+     30308585060.0
+    ],
+    [
+     "PLATINUM",
+     "RESIDENT",
+     74205,
+     60086820834.0
+    ],
+    [
+     "SILVER",
+     "NRI",
+     10170,
+     1239255886.0
+    ],
+    [
+     "SILVER",
+     "RESIDENT",
+     1384292,
+     149693546769.0
+    ]
+   ],
+   "row_count": 6,
+   "pages_with_data": 1,
+   "http_calls": 8,
+   "bytes": 21573,
+   "at": "2026-12-17T11:40:45+00:00",
+   "first_response": {
+    "id": "20261217_114045_00606_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114045_00606_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114045_00606_5xccg/y57553d561f7c35d594a21c6c073699f001eaf51f/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114045_00606_5xccg",
+   "wall_ms": 2748,
+   "final_state": "FINISHED",
+   "final_stats": {
+    "state": "FINISHED",
+    "queued": false,
+    "scheduled": true,
+    "nodes": 10,
+    "totalSplits": 1116,
+    "completedSplits": 1116,
+    "elapsedTimeMillis": 2636,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 49081,
+    "processedRows": 2219794399,
+    "processedBytes": 3266050135,
+    "peakMemoryBytes": 398714676
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "federated aggregate",
+   "login": "analyst",
+   "login_user": "federal02",
+   "x_trino_user": "federal02",
+   "sql": "SELECT tier, residence, count(*) AS customers, round(sum(spend_90d)) AS spend_90d FROM iceberg.rsingh_spend_anl_fed.v_customer_tier_90d GROUP BY tier, residence ORDER BY tier, residence",
+   "request_headers": {
+    "X-Trino-User": "federal02",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "RUNNING",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "RUNNING",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 3,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [
+    {
+     "name": "tier",
+     "type": "varchar(8)"
+    },
+    {
+     "name": "residence",
+     "type": "varchar(8)"
+    },
+    {
+     "name": "customers",
+     "type": "bigint"
+    },
+    {
+     "name": "spend_90d",
+     "type": "double"
+    }
+   ],
+   "rows": [
+    [
+     "GOLD",
+     "NRI",
+     12197,
+     5230706240.0
+    ],
+    [
+     "PLATINUM",
+     "NRI",
+     10414,
+     9057069544.0
+    ],
+    [
+     "SILVER",
+     "NRI",
+     2968,
+     361729214.0
+    ]
+   ],
+   "row_count": 3,
+   "pages_with_data": 1,
+   "http_calls": 7,
+   "bytes": 17482,
+   "at": "2026-12-17T11:40:47+00:00",
+   "first_response": {
+    "id": "20261217_114048_00607_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114048_00607_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114048_00607_5xccg/yda233c7fdabafc5414e974b9e4b14b6f5b3547b2/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114048_00607_5xccg",
+   "wall_ms": 1622,
+   "final_state": "FINISHED",
+   "final_stats": {
+    "state": "FINISHED",
+    "queued": false,
+    "scheduled": true,
+    "nodes": 10,
+    "totalSplits": 1116,
+    "completedSplits": 1116,
+    "elapsedTimeMillis": 1512,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 33557,
+    "processedRows": 2217819978,
+    "processedBytes": 2824360808,
+    "peakMemoryBytes": 510873881
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "impersonation",
+   "login": "manager",
+   "login_user": "rsingh",
+   "x_trino_user": "federal02",
+   "sql": "SELECT customer_id, full_name, email, credit_card, country_of_residence FROM oracle.fed_demo.customer_profile WHERE customer_id IN (1, 2, 51) ORDER BY customer_id",
+   "request_headers": {
+    "X-Trino-User": "federal02",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "logs in as the manager, X-Trino-User = analyst (Ranger impersonation policy)",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 1,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [
+    {
+     "name": "customer_id",
+     "type": "decimal(12, 0)"
+    },
+    {
+     "name": "full_name",
+     "type": "varchar(80)"
+    },
+    {
+     "name": "email",
+     "type": "varchar(120)"
+    },
+    {
+     "name": "credit_card",
+     "type": "varchar(16)"
+    },
+    {
+     "name": "country_of_residence",
+     "type": "varchar(2)"
+    }
+   ],
+   "rows": [
+    [
+     "51",
+     "Rohan Banerjee",
+     "282FA73CFE564309334AD7926E485D278DCEB02E893548DF2B59D82CDD0E715F",
+     "XXXXXXXXXXXX8427",
+     "US"
+    ]
+   ],
+   "row_count": 1,
+   "pages_with_data": 1,
+   "http_calls": 5,
+   "bytes": 6581,
+   "at": "2026-12-17T11:40:49+00:00",
+   "first_response": {
+    "id": "20261217_114049_00608_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114049_00608_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114049_00608_5xccg/yf3cb2bb7da2bb60df2988476c63948dbf43a22fa/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114049_00608_5xccg",
+   "wall_ms": 192,
+   "final_state": "FINISHED",
+   "final_stats": {
+    "state": "FINISHED",
+    "queued": false,
+    "scheduled": true,
+    "nodes": 2,
+    "totalSplits": 10,
+    "completedSplits": 10,
+    "elapsedTimeMillis": 81,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 6,
+    "processedRows": 1,
+    "processedBytes": 263,
+    "peakMemoryBytes": 384
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "impersonation refused",
+   "login": "analyst",
+   "login_user": "federal02",
+   "x_trino_user": "rsingh",
+   "sql": "SELECT current_user",
+   "request_headers": {
+    "X-Trino-User": "rsingh",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "the analyst tries to act as the manager",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FAILED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": null,
+   "rows": [],
+   "row_count": 0,
+   "pages_with_data": 0,
+   "http_calls": 2,
+   "bytes": 3316,
+   "at": "2026-12-17T11:40:49+00:00",
+   "first_response": {
+    "id": "20261217_114050_00609_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114050_00609_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114050_00609_5xccg/y91c05bb77fcc489b76c34387cbf8a3b2f7bf7dce/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114050_00609_5xccg",
+   "error": {
+    "message": "Access Denied: Principal federal02 cannot become user rsingh",
+    "errorCode": 4,
+    "errorName": "PERMISSION_DENIED",
+    "errorType": "USER_ERROR"
+   },
+   "wall_ms": 71,
+   "final_state": "FAILED",
+   "final_stats": {
+    "state": "FAILED",
+    "queued": false,
+    "scheduled": false,
+    "nodes": 0,
+    "totalSplits": 0,
+    "completedSplits": 0,
+    "elapsedTimeMillis": 0,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 0,
+    "processedRows": 0,
+    "processedBytes": 0,
+    "peakMemoryBytes": 0
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "EXECUTE IMMEDIATE",
+   "login": "analyst",
+   "login_user": "federal02",
+   "x_trino_user": "federal02",
+   "sql": "EXECUTE IMMEDIATE 'SELECT customer_id, email, credit_card FROM oracle.fed_demo.customer_profile WHERE customer_id = ?' USING 51",
+   "request_headers": {
+    "X-Trino-User": "federal02",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 1,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [
+    {
+     "name": "customer_id",
+     "type": "decimal(12, 0)"
+    },
+    {
+     "name": "email",
+     "type": "varchar(120)"
+    },
+    {
+     "name": "credit_card",
+     "type": "varchar(16)"
+    }
+   ],
+   "rows": [
+    [
+     "51",
+     "282FA73CFE564309334AD7926E485D278DCEB02E893548DF2B59D82CDD0E715F",
+     "XXXXXXXXXXXX8427"
+    ]
+   ],
+   "row_count": 1,
+   "pages_with_data": 1,
+   "http_calls": 5,
+   "bytes": 5493,
+   "at": "2026-12-17T11:40:49+00:00",
+   "first_response": {
+    "id": "20261217_114050_00610_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114050_00610_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114050_00610_5xccg/yf4ab1e438cb9ed00cbe58f180b118ad21d07b6c7/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114050_00610_5xccg",
+   "wall_ms": 192,
+   "final_state": "FINISHED",
+   "final_stats": {
+    "state": "FINISHED",
+    "queued": false,
+    "scheduled": true,
+    "nodes": 1,
+    "totalSplits": 1,
+    "completedSplits": 1,
+    "elapsedTimeMillis": 82,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 9,
+    "processedRows": 1,
+    "processedBytes": 0,
+    "peakMemoryBytes": 320
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "PREPARE",
+   "login": "analyst",
+   "login_user": "federal02",
+   "x_trino_user": "federal02",
+   "sql": "PREPARE cust_by_id FROM SELECT customer_id, email, credit_card, country_of_residence FROM oracle.fed_demo.customer_profile WHERE customer_id = ?",
+   "request_headers": {
+    "X-Trino-User": "federal02",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [],
+   "rows": [],
+   "row_count": 0,
+   "pages_with_data": 0,
+   "http_calls": 4,
+   "bytes": 3108,
+   "at": "2026-12-17T11:40:49+00:00",
+   "first_response": {
+    "id": "20261217_114050_00611_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114050_00611_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114050_00611_5xccg/yf8c3fad619e2ebcac2cc25cb94c9336838fba467/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114050_00611_5xccg",
+   "wall_ms": 150,
+   "final_state": "FINISHED",
+   "final_stats": {
+    "state": "FINISHED",
+    "queued": false,
+    "scheduled": false,
+    "nodes": 0,
+    "totalSplits": 0,
+    "completedSplits": 0,
+    "elapsedTimeMillis": 75,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 0,
+    "processedRows": 0,
+    "processedBytes": 0,
+    "peakMemoryBytes": 0
+   },
+   "update_type": "PREPARE",
+   "session_headers_returned": {
+    "x-trino-added-prepare": "cust_by_id=SELECT%0A++customer_id%0A%2C+email%0A%2C+credit_card%0A%2C+country_of_residence%0AFROM%0A++oracle.fed_demo.customer_profile%0AWHERE+%28customer_id+%3D+%3F%29%0A"
+   }
+  },
+  {
+   "case": "EXECUTE (prepared header)",
+   "login": "analyst",
+   "login_user": "federal02",
+   "x_trino_user": "federal02",
+   "sql": "EXECUTE cust_by_id USING 51",
+   "request_headers": {
+    "X-Trino-User": "federal02",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed",
+    "X-Trino-Prepared-Statement": "cust_by_id=SELECT%0A++customer_id%0A%2C+email%0A%2C+credit_card%0A%2C+country_of_residence%0AFROM%0A++oracle.fed_demo.customer_profile%0AWHERE+%28customer_id+%3D+%3F%29%0A"
+   },
+   "note": "the client sends the prepared statement back in X-Trino-Prepared-Statement",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 1,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [
+    {
+     "name": "customer_id",
+     "type": "decimal(12, 0)"
+    },
+    {
+     "name": "email",
+     "type": "varchar(120)"
+    },
+    {
+     "name": "credit_card",
+     "type": "varchar(16)"
+    },
+    {
+     "name": "country_of_residence",
+     "type": "varchar(2)"
+    }
+   ],
+   "rows": [
+    [
+     "51",
+     "282FA73CFE564309334AD7926E485D278DCEB02E893548DF2B59D82CDD0E715F",
+     "XXXXXXXXXXXX8427",
+     "US"
+    ]
+   ],
+   "row_count": 1,
+   "pages_with_data": 1,
+   "http_calls": 5,
+   "bytes": 5756,
+   "at": "2026-12-17T11:40:50+00:00",
+   "first_response": {
+    "id": "20261217_114050_00612_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114050_00612_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114050_00612_5xccg/yc6215e51f11b7037231e29e99a7eb7c0a73e7ced/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114050_00612_5xccg",
+   "wall_ms": 187,
+   "final_state": "FINISHED",
+   "final_stats": {
+    "state": "FINISHED",
+    "queued": false,
+    "scheduled": true,
+    "nodes": 1,
+    "totalSplits": 1,
+    "completedSplits": 1,
+    "elapsedTimeMillis": 77,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 7,
+    "processedRows": 1,
+    "processedBytes": 0,
+    "peakMemoryBytes": 336
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "EXECUTE (prepared header)",
+   "login": "analyst",
+   "login_user": "federal02",
+   "x_trino_user": "federal02",
+   "sql": "EXECUTE cust_by_id USING 1",
+   "request_headers": {
+    "X-Trino-User": "federal02",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed",
+    "X-Trino-Prepared-Statement": "cust_by_id=SELECT%0A++customer_id%0A%2C+email%0A%2C+credit_card%0A%2C+country_of_residence%0AFROM%0A++oracle.fed_demo.customer_profile%0AWHERE+%28customer_id+%3D+%3F%29%0A"
+   },
+   "note": "customer 1 is outside the US row filter",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [
+    {
+     "name": "customer_id",
+     "type": "decimal(12, 0)"
+    },
+    {
+     "name": "email",
+     "type": "varchar(120)"
+    },
+    {
+     "name": "credit_card",
+     "type": "varchar(16)"
+    },
+    {
+     "name": "country_of_residence",
+     "type": "varchar(2)"
+    }
+   ],
+   "rows": [],
+   "row_count": 0,
+   "pages_with_data": 0,
+   "http_calls": 5,
+   "bytes": 5645,
+   "at": "2026-12-17T11:40:50+00:00",
+   "first_response": {
+    "id": "20261217_114050_00613_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114050_00613_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114050_00613_5xccg/y22678ae93518e6e5199b672dc3ccb48642450559/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114050_00613_5xccg",
+   "wall_ms": 187,
+   "final_state": "FINISHED",
+   "final_stats": {
+    "state": "FINISHED",
+    "queued": false,
+    "scheduled": true,
+    "nodes": 1,
+    "totalSplits": 1,
+    "completedSplits": 1,
+    "elapsedTimeMillis": 75,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 3,
+    "processedRows": 0,
+    "processedBytes": 0,
+    "peakMemoryBytes": 0
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "session property",
+   "login": "analyst",
+   "login_user": "federal02",
+   "x_trino_user": "federal02",
+   "sql": "SELECT tier, residence, count(*) AS customers, round(sum(spend_90d)) AS spend_90d FROM iceberg.rsingh_spend_anl_fed.v_customer_tier_90d GROUP BY tier, residence ORDER BY tier, residence",
+   "request_headers": {
+    "X-Trino-User": "federal02",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed",
+    "X-Trino-Session": "query_max_run_time=1s"
+   },
+   "note": "per-call limit set by the client",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FAILED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": null,
+   "rows": [],
+   "row_count": 0,
+   "pages_with_data": 0,
+   "http_calls": 2,
+   "bytes": 3752,
+   "at": "2026-12-17T11:40:50+00:00",
+   "first_response": {
+    "id": "20261217_114050_00614_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114050_00614_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114050_00614_5xccg/y9b2fc39cbaa2a3f0079d93dc2bd490fe4bdb9aec/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114050_00614_5xccg",
+   "error": {
+    "message": "Access Denied: Cannot set system session property query_max_run_time",
+    "errorCode": 4,
+    "errorName": "PERMISSION_DENIED",
+    "errorType": "USER_ERROR"
+   },
+   "wall_ms": 70,
+   "final_state": "FAILED",
+   "final_stats": {
+    "state": "FAILED",
+    "queued": false,
+    "scheduled": false,
+    "nodes": 0,
+    "totalSplits": 0,
+    "completedSplits": 0,
+    "elapsedTimeMillis": 0,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 0,
+    "processedRows": 0,
+    "processedBytes": 0,
+    "peakMemoryBytes": 0
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "session property",
+   "login": "manager",
+   "login_user": "rsingh",
+   "x_trino_user": "rsingh",
+   "sql": "SELECT tier, residence, count(*) AS customers, round(sum(spend_90d)) AS spend_90d FROM iceberg.rsingh_spend_anl_fed.v_customer_tier_90d GROUP BY tier, residence ORDER BY tier, residence",
+   "request_headers": {
+    "X-Trino-User": "rsingh",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed",
+    "X-Trino-Session": "query_max_run_time=1s"
+   },
+   "note": "the same limit set by a user allowed to set it",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "RUNNING",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "RUNNING",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FAILED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [
+    {
+     "name": "tier",
+     "type": "varchar(8)"
+    },
+    {
+     "name": "residence",
+     "type": "varchar(8)"
+    },
+    {
+     "name": "customers",
+     "type": "bigint"
+    },
+    {
+     "name": "spend_90d",
+     "type": "double"
+    }
+   ],
+   "rows": [],
+   "row_count": 0,
+   "pages_with_data": 0,
+   "http_calls": 6,
+   "bytes": 14760,
+   "at": "2026-12-17T11:40:50+00:00",
+   "first_response": {
+    "id": "20261217_114050_00615_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114050_00615_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114050_00615_5xccg/y307e02f9d8350280dd6312950d6b7f423bbdfc63/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114050_00615_5xccg",
+   "error": {
+    "message": "Query exceeded maximum time limit of 1.00s",
+    "errorCode": 131075,
+    "errorName": "EXCEEDED_TIME_LIMIT",
+    "errorType": "INSUFFICIENT_RESOURCES"
+   },
+   "wall_ms": 1409,
+   "final_state": "FAILED",
+   "final_stats": {
+    "state": "FAILED",
+    "queued": false,
+    "scheduled": true,
+    "nodes": 10,
+    "totalSplits": 1116,
+    "completedSplits": 1116,
+    "elapsedTimeMillis": 1307,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 31324,
+    "processedRows": 2093339547,
+    "processedBytes": 2231990733,
+    "peakMemoryBytes": 911625057
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "client tags",
+   "login": "analyst",
+   "login_user": "federal02",
+   "x_trino_user": "federal02",
+   "sql": "SELECT current_user",
+   "request_headers": {
+    "X-Trino-User": "federal02",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed",
+    "X-Trino-Client-Tags": "app=branch-portal,env=poc",
+    "X-Trino-Client-Info": "rest-api-poc capture"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 1,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [
+    {
+     "name": "_col0",
+     "type": "varchar"
+    }
+   ],
+   "rows": [
+    [
+     "federal02"
+    ]
+   ],
+   "row_count": 1,
+   "pages_with_data": 1,
+   "http_calls": 5,
+   "bytes": 4861,
+   "at": "2026-12-17T11:40:51+00:00",
+   "first_response": {
+    "id": "20261217_114052_00616_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114052_00616_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114052_00616_5xccg/y1511c872007bbcb76b3f7da6251eb35537f399f6/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114052_00616_5xccg",
+   "wall_ms": 199,
+   "final_state": "FINISHED",
+   "final_stats": {
+    "state": "FINISHED",
+    "queued": false,
+    "scheduled": true,
+    "nodes": 1,
+    "totalSplits": 1,
+    "completedSplits": 1,
+    "elapsedTimeMillis": 81,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 0,
+    "processedRows": 0,
+    "processedBytes": 0,
+    "peakMemoryBytes": 120
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "USE (session change)",
+   "login": "analyst",
+   "login_user": "federal02",
+   "x_trino_user": "federal02",
+   "sql": "USE oracle.fed_demo",
+   "request_headers": {
+    "X-Trino-User": "federal02",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [],
+   "rows": [],
+   "row_count": 0,
+   "pages_with_data": 0,
+   "http_calls": 4,
+   "bytes": 3104,
+   "at": "2026-12-17T11:40:52+00:00",
+   "first_response": {
+    "id": "20261217_114052_00617_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114052_00617_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114052_00617_5xccg/y4f6438f6b6329be1e8a7ff9087f0f3118314af1e/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114052_00617_5xccg",
+   "wall_ms": 155,
+   "final_state": "FINISHED",
+   "final_stats": {
+    "state": "FINISHED",
+    "queued": false,
+    "scheduled": false,
+    "nodes": 0,
+    "totalSplits": 0,
+    "completedSplits": 0,
+    "elapsedTimeMillis": 78,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 0,
+    "processedRows": 0,
+    "processedBytes": 0,
+    "peakMemoryBytes": 0
+   },
+   "update_type": "USE",
+   "session_headers_returned": {
+    "x-trino-set-catalog": "oracle",
+    "x-trino-set-schema": "fed_demo"
+   }
+  },
+  {
+   "case": "paging 200k rows",
+   "login": "manager",
+   "login_user": "rsingh",
+   "x_trino_user": "rsingh",
+   "sql": "SELECT * FROM iceberg.rsingh_spend_anl_fed.bench_fetch_1m LIMIT 200000",
+   "request_headers": {
+    "X-Trino-User": "rsingh",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 16383,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 16384,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 8192,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 8192,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 8192,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 8192,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 8192,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 8192,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 8192,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 16384,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 8192,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 8192,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 8192,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 8192,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 16384,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 8192,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 8192,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 8192,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 8192,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 8192,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 3393,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [
+    {
+     "name": "txn_id",
+     "type": "bigint"
+    },
+    {
+     "name": "txn_ts",
+     "type": "timestamp with time zone"
+    },
+    {
+     "name": "txn_date",
+     "type": "date"
+    },
+    {
+     "name": "customer_id",
+     "type": "bigint"
+    },
+    {
+     "name": "merchant_id",
+     "type": "bigint"
+    },
+    {
+     "name": "mcc",
+     "type": "integer"
+    },
+    {
+     "name": "channel",
+     "type": "varchar"
+    },
+    {
+     "name": "category",
+     "type": "varchar"
+    },
+    {
+     "name": "amount_inr",
+     "type": "decimal(14, 2)"
+    },
+    {
+     "name": "fee_inr",
+     "type": "decimal(10, 2)"
+    },
+    {
+     "name": "status",
+     "type": "varchar"
+    },
+    {
+     "name": "is_international",
+     "type": "boolean"
+    },
+    {
+     "name": "city",
+     "type": "varchar"
+    },
+    {
+     "name": "risk_score",
+     "type": "double"
+    }
+   ],
+   "rows": [
+    [
+     1546115774,
+     "2026-06-15 19:12:15.000 UTC",
+     "2026-06-15",
+     7923,
+     18665,
+     5541,
+     "UPI_P2M",
+     "FUEL",
+     "1287.79",
+     "0.00",
+     "SUCCESS",
+     false,
+     "Jaipur",
+     0.4995
+    ],
+    [
+     1546118612,
+     "2026-06-15 16:35:13.000 UTC",
+     "2026-06-15",
+     1213552,
+     20934,
+     5541,
+     "UPI_P2M",
+     "FUEL",
+     "2576.48",
+     "0.00",
+     "SUCCESS",
+     false,
+     "Udaipur",
+     0.0022
+    ]
+   ],
+   "row_count": 200000,
+   "pages_with_data": 21,
+   "http_calls": 25,
+   "bytes": 29107034,
+   "at": "2026-12-17T11:40:52+00:00",
+   "first_response": {
+    "id": "20261217_114052_00618_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114052_00618_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114052_00618_5xccg/y8a71bd336f7d3d431d2d3785d05d2acb59184a74/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114052_00618_5xccg",
+   "wall_ms": 2639,
+   "final_state": "FINISHED",
+   "final_stats": {
+    "state": "FINISHED",
+    "queued": false,
+    "scheduled": true,
+    "nodes": 1,
+    "totalSplits": 10,
+    "completedSplits": 10,
+    "elapsedTimeMillis": 2497,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 155,
+    "processedRows": 204799,
+    "processedBytes": 31893762,
+    "peakMemoryBytes": 3078672
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "cancel",
+   "login": "analyst",
+   "login_user": "federal02",
+   "x_trino_user": "federal02",
+   "sql": "SELECT tier, count(*) FROM iceberg.rsingh_spend_anl_fed.v_customer_tier_90d GROUP BY tier",
+   "request_headers": {
+    "X-Trino-User": "federal02",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "RUNNING",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": true
+    }
+   ],
+   "columns": [
+    {
+     "name": "tier",
+     "type": "varchar(8)"
+    },
+    {
+     "name": "_col1",
+     "type": "bigint"
+    }
+   ],
+   "rows": [],
+   "row_count": 0,
+   "pages_with_data": 0,
+   "http_calls": 5,
+   "bytes": 5632,
+   "at": "2026-12-17T11:40:54+00:00",
+   "first_response": {
+    "id": "20261217_114055_00619_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114055_00619_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114055_00619_5xccg/y9f50cdcc9e0bd979f19ee6a7271829e15eb5672e/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114055_00619_5xccg",
+   "cancel": {
+    "method": "DELETE",
+    "uri": "<nextUri>",
+    "http_status": 204,
+    "after_ms": 269
+   },
+   "wall_ms": 269,
+   "final_state": "RUNNING",
+   "final_stats": {
+    "state": "RUNNING",
+    "queued": false,
+    "scheduled": false,
+    "nodes": 10,
+    "totalSplits": 83,
+    "completedSplits": 0,
+    "elapsedTimeMillis": 158,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 0,
+    "processedRows": 0,
+    "processedBytes": 0,
+    "peakMemoryBytes": 2168
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "syntax error",
+   "login": "analyst",
+   "login_user": "federal02",
+   "x_trino_user": "federal02",
+   "sql": "SELEC 1",
+   "request_headers": {
+    "X-Trino-User": "federal02",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FAILED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": null,
+   "rows": [],
+   "row_count": 0,
+   "pages_with_data": 0,
+   "http_calls": 2,
+   "bytes": 5267,
+   "at": "2026-12-17T11:40:55+00:00",
+   "first_response": {
+    "id": "20261217_114055_00620_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114055_00620_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114055_00620_5xccg/yc92599bf4d1e677c40222d6adf1741aca591f2d1/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114055_00620_5xccg",
+   "error": {
+    "message": "line 1:1: mismatched input 'SELEC'. Expecting: 'ALTER', 'ANALYZE', 'CALL', 'COMMENT', 'COMMIT', 'CREATE', 'DEALLOCATE', 'DELETE', 'DENY', 'DESC', 'DESCRIBE', 'DROP', 'EXECUTE', 'EXPLAIN', 'GRANT', 'INSERT', 'MERGE', 'PREPARE', 'REFRESH', 'RESET', 'REVOKE', 'ROLLBACK', 'SET', 'SHOW', 'START', 'TRUNCATE', 'UPDATE', 'USE', 'WITH', <query>",
+    "errorCode": 1,
+    "errorName": "SYNTAX_ERROR",
+    "errorType": "USER_ERROR",
+    "errorLocation": {
+     "lineNumber": 1,
+     "columnNumber": 1
+    }
+   },
+   "wall_ms": 77,
+   "final_state": "FAILED",
+   "final_stats": {
+    "state": "FAILED",
+    "queued": false,
+    "scheduled": false,
+    "nodes": 0,
+    "totalSplits": 0,
+    "completedSplits": 0,
+    "elapsedTimeMillis": 0,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 0,
+    "processedRows": 0,
+    "processedBytes": 0,
+    "peakMemoryBytes": 0
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "missing table",
+   "login": "analyst",
+   "login_user": "federal02",
+   "x_trino_user": "federal02",
+   "sql": "SELECT * FROM iceberg.rsingh_spend_anl_fed.no_such_table",
+   "request_headers": {
+    "X-Trino-User": "federal02",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FAILED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": null,
+   "rows": [],
+   "row_count": 0,
+   "pages_with_data": 0,
+   "http_calls": 3,
+   "bytes": 5618,
+   "at": "2026-12-17T11:40:55+00:00",
+   "first_response": {
+    "id": "20261217_114055_00621_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114055_00621_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114055_00621_5xccg/y16bb2cb0741f3cca244cb9376ee6957bdf502329/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114055_00621_5xccg",
+   "error": {
+    "message": "line 1:15: Table 'iceberg.rsingh_spend_anl_fed.no_such_table' does not exist",
+    "errorCode": 46,
+    "errorName": "TABLE_NOT_FOUND",
+    "errorType": "USER_ERROR",
+    "errorLocation": {
+     "lineNumber": 1,
+     "columnNumber": 15
+    }
+   },
+   "wall_ms": 112,
+   "final_state": "FAILED",
+   "final_stats": {
+    "state": "FAILED",
+    "queued": false,
+    "scheduled": false,
+    "nodes": 0,
+    "totalSplits": 0,
+    "completedSplits": 0,
+    "elapsedTimeMillis": 22,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 0,
+    "processedRows": 0,
+    "processedBytes": 0,
+    "peakMemoryBytes": 0
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "wrong password",
+   "login": "analyst (wrong password)",
+   "sql": "SELECT 1",
+   "http_status": 401,
+   "response_text": "Access Denied: Invalid credentials",
+   "response_headers": {
+    "content-type": "text/plain;charset=utf-8",
+    "www-authenticate": "Basic realm=\"Trino\", Bearer realm=\"Trino\", token_type=\"JWT\""
+   }
+  },
+  {
+   "case": "no login",
+   "login": null,
+   "sql": "SELECT 1",
+   "http_status": 401,
+   "response_text": "Unauthorized",
+   "response_headers": {
+    "content-type": "text/plain;charset=utf-8",
+    "www-authenticate": "Basic realm=\"Trino\", Bearer realm=\"Trino\", token_type=\"JWT\""
+   }
+  },
+  {
+   "case": "query resource",
+   "login": "manager",
+   "method": "GET",
+   "path": "/v1/query/20261217_114052_00616_5xccg",
+   "http_status": 200,
+   "body": {
+    "queryId": "20261217_114052_00616_5xccg",
+    "state": "FINISHED",
+    "user": "federal02",
+    "source": "rest-api-poc",
+    "clientTags": [
+     "app=branch-portal",
+     "env=poc"
+    ],
+    "clientInfo": "rest-api-poc capture",
+    "systemProperties": {},
+    "errorCode": null,
+    "elapsedTime": "80.71ms",
+    "totalCpuTime": "0.00ns",
+    "query": "SELECT current_user"
+   },
+   "response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "wall_ms": 39,
+   "note": "",
+   "at": "2026-12-17T11:40:57+00:00"
+  },
+  {
+   "case": "query resource",
+   "login": "manager",
+   "method": "GET",
+   "path": "/v1/query/20261217_114055_00619_5xccg",
+   "http_status": 200,
+   "body": {
+    "queryId": "20261217_114055_00619_5xccg",
+    "state": "FAILED",
+    "user": "federal02",
+    "source": "rest-api-poc",
+    "clientTags": [],
+    "clientInfo": null,
+    "systemProperties": {},
+    "errorCode": "USER_CANCELED",
+    "elapsedTime": "193.57ms",
+    "totalCpuTime": "4.60s",
+    "query": "SELECT tier, count(*) FROM iceberg.rsingh_spend_anl_fed.v_customer_tier_90d GROUP BY tier"
+   },
+   "response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "wall_ms": 155,
+   "note": "",
+   "at": "2026-12-17T11:40:57+00:00"
+  },
+  {
+   "case": "query resource",
+   "login": "analyst",
+   "method": "GET",
+   "path": "/v1/query/20261217_114052_00616_5xccg",
+   "http_status": 200,
+   "body": {
+    "queryId": "20261217_114052_00616_5xccg",
+    "state": "FINISHED",
+    "user": "federal02",
+    "source": "rest-api-poc",
+    "clientTags": [
+     "app=branch-portal",
+     "env=poc"
+    ],
+    "clientInfo": "rest-api-poc capture",
+    "systemProperties": {},
+    "errorCode": null,
+    "elapsedTime": "80.71ms",
+    "totalCpuTime": "0.00ns",
+    "query": "SELECT current_user"
+   },
+   "response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "wall_ms": 40,
+   "note": "the analyst reads its own query",
+   "at": "2026-12-17T11:40:58+00:00"
+  },
+  {
+   "case": "query resource",
+   "login": "analyst",
+   "method": "GET",
+   "path": "/v1/query/20261217_114038_00600_5xccg",
+   "http_status": 403,
+   "body": "Error 403 Forbidden: HTTP 403 Forbidden",
+   "response_headers": {
+    "content-type": "text/plain;charset=iso-8859-1"
+   },
+   "wall_ms": 35,
+   "note": "the analyst asks for the manager's query",
+   "at": "2026-12-17T11:40:58+00:00"
+  },
+  {
+   "case": "query list",
+   "login": "analyst",
+   "method": "GET",
+   "path": "/v1/query",
+   "http_status": 200,
+   "body": {
+    "count": 64,
+    "users": [
+     "federal02"
+    ]
+   },
+   "response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "wall_ms": 42,
+   "note": "list as the analyst",
+   "at": "2026-12-17T11:40:58+00:00"
+  },
+  {
+   "case": "query list",
+   "login": "manager",
+   "method": "GET",
+   "path": "/v1/query",
+   "http_status": 200,
+   "body": {
+    "count": 100,
+    "users": [
+     "federal02",
+     "rsingh"
+    ]
+   },
+   "response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "wall_ms": 44,
+   "note": "list as the manager",
+   "at": "2026-12-17T11:40:58+00:00"
+  },
+  {
+   "case": "lifecycle: create",
+   "login": "manager",
+   "login_user": "rsingh",
+   "x_trino_user": "rsingh",
+   "sql": "CREATE OR REPLACE VIEW iceberg.rsingh_spend_anl_fed.dp_online_merchants SECURITY INVOKER AS SELECT merchant_id, name, category, city, acquirer FROM mysql.fed_demo.merchant_master WHERE is_online = 1",
+   "request_headers": {
+    "X-Trino-User": "rsingh",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [],
+   "rows": [],
+   "row_count": 0,
+   "pages_with_data": 0,
+   "http_calls": 5,
+   "bytes": 3967,
+   "at": "2026-12-17T11:40:58+00:00",
+   "first_response": {
+    "id": "20261217_114058_00622_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114058_00622_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114058_00622_5xccg/yc05762940da036ae98a32332552b5ffd7578b0ef/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114058_00622_5xccg",
+   "wall_ms": 181,
+   "final_state": "FINISHED",
+   "final_stats": {
+    "state": "FINISHED",
+    "queued": false,
+    "scheduled": false,
+    "nodes": 0,
+    "totalSplits": 0,
+    "completedSplits": 0,
+    "elapsedTimeMillis": 77,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 0,
+    "processedRows": 0,
+    "processedBytes": 0,
+    "peakMemoryBytes": 0
+   },
+   "update_type": "CREATE VIEW",
+   "session_headers_returned": {}
+  },
+  {
+   "case": "lifecycle: comment",
+   "login": "manager",
+   "login_user": "rsingh",
+   "x_trino_user": "rsingh",
+   "sql": "COMMENT ON VIEW iceberg.rsingh_spend_anl_fed.dp_online_merchants IS 'Data product: online merchants (MySQL). Owner: PoC team. v1'",
+   "request_headers": {
+    "X-Trino-User": "rsingh",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [],
+   "rows": [],
+   "row_count": 0,
+   "pages_with_data": 0,
+   "http_calls": 4,
+   "bytes": 3108,
+   "at": "2026-12-17T11:40:58+00:00",
+   "first_response": {
+    "id": "20261217_114058_00623_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114058_00623_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114058_00623_5xccg/y8d9c6cccc3e64393049a0329a7d5ee3b6f62b2a2/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114058_00623_5xccg",
+   "wall_ms": 145,
+   "final_state": "FINISHED",
+   "final_stats": {
+    "state": "FINISHED",
+    "queued": false,
+    "scheduled": false,
+    "nodes": 0,
+    "totalSplits": 0,
+    "completedSplits": 0,
+    "elapsedTimeMillis": 73,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 0,
+    "processedRows": 0,
+    "processedBytes": 0,
+    "peakMemoryBytes": 0
+   },
+   "update_type": "COMMENT",
+   "session_headers_returned": {}
+  },
+  {
+   "case": "lifecycle: read v1",
+   "login": "analyst",
+   "login_user": "federal02",
+   "x_trino_user": "federal02",
+   "sql": "SELECT * FROM iceberg.rsingh_spend_anl_fed.dp_online_merchants WHERE category = 'TRAVEL' ORDER BY merchant_id LIMIT 3",
+   "request_headers": {
+    "X-Trino-User": "federal02",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 3,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [
+    {
+     "name": "merchant_id",
+     "type": "bigint"
+    },
+    {
+     "name": "name",
+     "type": "varchar(80)"
+    },
+    {
+     "name": "category",
+     "type": "varchar(20)"
+    },
+    {
+     "name": "city",
+     "type": "varchar(40)"
+    },
+    {
+     "name": "acquirer",
+     "type": "varchar(16)"
+    }
+   ],
+   "rows": [
+    [
+     43004,
+     "Travel Joshi #43004",
+     "TRAVEL",
+     "Chennai",
+     "RAZORPAY_PG"
+    ],
+    [
+     43005,
+     "Travel Kulkarni #43005",
+     "TRAVEL",
+     "Bhubaneswar",
+     "HDFC_ACQ"
+    ],
+    [
+     43006,
+     "Travel Sharma #43006",
+     "TRAVEL",
+     "Guwahati",
+     "YES_ACQ"
+    ]
+   ],
+   "row_count": 3,
+   "pages_with_data": 1,
+   "http_calls": 5,
+   "bytes": 6533,
+   "at": "2026-12-17T11:40:58+00:00",
+   "first_response": {
+    "id": "20261217_114058_00624_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114058_00624_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114058_00624_5xccg/y9a9cbabacc1962a6c4de0ae24576da3c7c5d85a2/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114058_00624_5xccg",
+   "wall_ms": 206,
+   "final_state": "FINISHED",
+   "final_stats": {
+    "state": "FINISHED",
+    "queued": false,
+    "scheduled": true,
+    "nodes": 1,
+    "totalSplits": 19,
+    "completedSplits": 19,
+    "elapsedTimeMillis": 96,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 18,
+    "processedRows": 1329,
+    "processedBytes": 346,
+    "peakMemoryBytes": 608
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "lifecycle: describe",
+   "login": "analyst",
+   "login_user": "federal02",
+   "x_trino_user": "federal02",
+   "sql": "SHOW CREATE VIEW iceberg.rsingh_spend_anl_fed.dp_online_merchants",
+   "request_headers": {
+    "X-Trino-User": "federal02",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 1,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [
+    {
+     "name": "Create View",
+     "type": "varchar(267)"
+    }
+   ],
+   "rows": [
+    [
+     "CREATE VIEW iceberg.rsingh_spend_anl_fed.dp_online_merchants COMMENT 'Data product: online merchants (MySQL). Owner: PoC team. v1' SECURITY INVOKER AS\nSELECT\n  merchant_id\n, name\n, category\n, city\n, acquirer\nFROM\n  mysql.fed_demo.merchant_master\nWHERE (is_online = 1)"
+    ]
+   ],
+   "row_count": 1,
+   "pages_with_data": 1,
+   "http_calls": 5,
+   "bytes": 5139,
+   "at": "2026-12-17T11:40:58+00:00",
+   "first_response": {
+    "id": "20261217_114059_00625_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114059_00625_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114059_00625_5xccg/y97c0d38cd0bdb5814b692e08297188e74b948ffc/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114059_00625_5xccg",
+   "wall_ms": 179,
+   "final_state": "FINISHED",
+   "final_stats": {
+    "state": "FINISHED",
+    "queued": false,
+    "scheduled": true,
+    "nodes": 1,
+    "totalSplits": 1,
+    "completedSplits": 1,
+    "elapsedTimeMillis": 73,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 0,
+    "processedRows": 0,
+    "processedBytes": 0,
+    "peakMemoryBytes": 400
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "lifecycle: refused",
+   "login": "analyst",
+   "login_user": "federal02",
+   "x_trino_user": "federal02",
+   "sql": "CREATE OR REPLACE VIEW iceberg.rsingh_spend_anl_fed.dp_online_merchants SECURITY INVOKER AS SELECT 1 AS x",
+   "request_headers": {
+    "X-Trino-User": "federal02",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "the analyst may read the product but not change it",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FAILED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": null,
+   "rows": [],
+   "row_count": 0,
+   "pages_with_data": 0,
+   "http_calls": 3,
+   "bytes": 4456,
+   "at": "2026-12-17T11:40:58+00:00",
+   "first_response": {
+    "id": "20261217_114059_00626_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114059_00626_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114059_00626_5xccg/y3b14f27252e97a4db868b56456ebaea68dc77f17/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114059_00626_5xccg",
+   "error": {
+    "message": "Access Denied: Cannot create view dp_online_merchants",
+    "errorCode": 4,
+    "errorName": "PERMISSION_DENIED",
+    "errorType": "USER_ERROR"
+   },
+   "wall_ms": 104,
+   "final_state": "FAILED",
+   "final_stats": {
+    "state": "FAILED",
+    "queued": false,
+    "scheduled": false,
+    "nodes": 0,
+    "totalSplits": 0,
+    "completedSplits": 0,
+    "elapsedTimeMillis": 0,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 0,
+    "processedRows": 0,
+    "processedBytes": 0,
+    "peakMemoryBytes": 0
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "lifecycle: replace v2",
+   "login": "manager",
+   "login_user": "rsingh",
+   "x_trino_user": "rsingh",
+   "sql": "CREATE OR REPLACE VIEW iceberg.rsingh_spend_anl_fed.dp_online_merchants SECURITY INVOKER AS SELECT merchant_id, name, category, mcc, city, acquirer FROM mysql.fed_demo.merchant_master WHERE is_online = 1",
+   "request_headers": {
+    "X-Trino-User": "rsingh",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [],
+   "rows": [],
+   "row_count": 0,
+   "pages_with_data": 0,
+   "http_calls": 5,
+   "bytes": 3967,
+   "at": "2026-12-17T11:40:58+00:00",
+   "first_response": {
+    "id": "20261217_114059_00627_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114059_00627_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114059_00627_5xccg/yc10fb465e1252fbec4dda017b2f74f9275fe5b6b/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114059_00627_5xccg",
+   "wall_ms": 200,
+   "final_state": "FINISHED",
+   "final_stats": {
+    "state": "FINISHED",
+    "queued": false,
+    "scheduled": false,
+    "nodes": 0,
+    "totalSplits": 0,
+    "completedSplits": 0,
+    "elapsedTimeMillis": 90,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 0,
+    "processedRows": 0,
+    "processedBytes": 0,
+    "peakMemoryBytes": 0
+   },
+   "update_type": "CREATE VIEW",
+   "session_headers_returned": {}
+  },
+  {
+   "case": "lifecycle: read v2",
+   "login": "analyst",
+   "login_user": "federal02",
+   "x_trino_user": "federal02",
+   "sql": "SELECT * FROM iceberg.rsingh_spend_anl_fed.dp_online_merchants WHERE category = 'TRAVEL' ORDER BY merchant_id LIMIT 3",
+   "request_headers": {
+    "X-Trino-User": "federal02",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 3,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [
+    {
+     "name": "merchant_id",
+     "type": "bigint"
+    },
+    {
+     "name": "name",
+     "type": "varchar(80)"
+    },
+    {
+     "name": "category",
+     "type": "varchar(20)"
+    },
+    {
+     "name": "mcc",
+     "type": "integer"
+    },
+    {
+     "name": "city",
+     "type": "varchar(40)"
+    },
+    {
+     "name": "acquirer",
+     "type": "varchar(16)"
+    }
+   ],
+   "rows": [
+    [
+     43004,
+     "Travel Joshi #43004",
+     "TRAVEL",
+     7011,
+     "Chennai",
+     "RAZORPAY_PG"
+    ],
+    [
+     43005,
+     "Travel Kulkarni #43005",
+     "TRAVEL",
+     4722,
+     "Bhubaneswar",
+     "HDFC_ACQ"
+    ],
+    [
+     43006,
+     "Travel Sharma #43006",
+     "TRAVEL",
+     4722,
+     "Guwahati",
+     "YES_ACQ"
+    ]
+   ],
+   "row_count": 3,
+   "pages_with_data": 1,
+   "http_calls": 5,
+   "bytes": 6718,
+   "at": "2026-12-17T11:40:59+00:00",
+   "first_response": {
+    "id": "20261217_114059_00628_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114059_00628_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114059_00628_5xccg/yfff54ca4dee15c55a84f22dd6375a79c2b9c7095/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114059_00628_5xccg",
+   "wall_ms": 210,
+   "final_state": "FINISHED",
+   "final_stats": {
+    "state": "FINISHED",
+    "queued": false,
+    "scheduled": true,
+    "nodes": 2,
+    "totalSplits": 19,
+    "completedSplits": 19,
+    "elapsedTimeMillis": 99,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 26,
+    "processedRows": 1329,
+    "processedBytes": 376,
+    "peakMemoryBytes": 640
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  },
+  {
+   "case": "lifecycle: drop",
+   "login": "manager",
+   "login_user": "rsingh",
+   "x_trino_user": "rsingh",
+   "sql": "DROP VIEW iceberg.rsingh_spend_anl_fed.dp_online_merchants",
+   "request_headers": {
+    "X-Trino-User": "rsingh",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHING",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FINISHED",
+     "has_columns": true,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": [],
+   "rows": [],
+   "row_count": 0,
+   "pages_with_data": 0,
+   "http_calls": 5,
+   "bytes": 3963,
+   "at": "2026-12-17T11:40:59+00:00",
+   "first_response": {
+    "id": "20261217_114059_00629_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114059_00629_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114059_00629_5xccg/yde61e32a1a373eb482a7d167bd3014b31352f89f/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114059_00629_5xccg",
+   "wall_ms": 204,
+   "final_state": "FINISHED",
+   "final_stats": {
+    "state": "FINISHED",
+    "queued": false,
+    "scheduled": false,
+    "nodes": 0,
+    "totalSplits": 0,
+    "completedSplits": 0,
+    "elapsedTimeMillis": 87,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 0,
+    "processedRows": 0,
+    "processedBytes": 0,
+    "peakMemoryBytes": 0
+   },
+   "update_type": "DROP VIEW",
+   "session_headers_returned": {}
+  },
+  {
+   "case": "lifecycle: after drop",
+   "login": "analyst",
+   "login_user": "federal02",
+   "x_trino_user": "federal02",
+   "sql": "SELECT * FROM iceberg.rsingh_spend_anl_fed.dp_online_merchants LIMIT 1",
+   "request_headers": {
+    "X-Trino-User": "federal02",
+    "X-Trino-Source": "rest-api-poc",
+    "X-Trino-Catalog": "iceberg",
+    "X-Trino-Schema": "rsingh_spend_anl_fed"
+   },
+   "note": "",
+   "http_status": 200,
+   "steps": [
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "QUEUED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": true
+    },
+    {
+     "state": "FAILED",
+     "has_columns": false,
+     "data_rows": 0,
+     "next": false
+    }
+   ],
+   "columns": null,
+   "rows": [],
+   "row_count": 0,
+   "pages_with_data": 0,
+   "http_calls": 3,
+   "bytes": 5630,
+   "at": "2026-12-17T11:40:59+00:00",
+   "first_response": {
+    "id": "20261217_114100_00630_5xccg",
+    "infoUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/ui/query.html?20261217_114100_00630_5xccg",
+    "nextUri": "https://federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site/v1/statement/queued/20261217_114100_00630_5xccg/y2c0149eff0494735c35d1b8e4c00e38590ed2ab7/1",
+    "stats": {
+     "state": "QUEUED",
+     "queued": true,
+     "scheduled": false,
+     "nodes": 0,
+     "totalSplits": 0,
+     "completedSplits": 0,
+     "elapsedTimeMillis": 0,
+     "queuedTimeMillis": 0,
+     "cpuTimeMillis": 0,
+     "processedRows": 0,
+     "processedBytes": 0,
+     "peakMemoryBytes": 0
+    },
+    "warnings": []
+   },
+   "post_response_headers": {
+    "content-type": "application/json",
+    "content-encoding": "gzip"
+   },
+   "query_id": "20261217_114100_00630_5xccg",
+   "error": {
+    "message": "line 1:15: Table 'iceberg.rsingh_spend_anl_fed.dp_online_merchants' does not exist",
+    "errorCode": 46,
+    "errorName": "TABLE_NOT_FOUND",
+    "errorType": "USER_ERROR",
+    "errorLocation": {
+     "lineNumber": 1,
+     "columnNumber": 15
+    }
+   },
+   "wall_ms": 114,
+   "final_state": "FAILED",
+   "final_stats": {
+    "state": "FAILED",
+    "queued": false,
+    "scheduled": false,
+    "nodes": 0,
+    "totalSplits": 0,
+    "completedSplits": 0,
+    "elapsedTimeMillis": 28,
+    "queuedTimeMillis": 0,
+    "cpuTimeMillis": 0,
+    "processedRows": 0,
+    "processedBytes": 0,
+    "peakMemoryBytes": 0
+   },
+   "update_type": null,
+   "session_headers_returned": {}
+  }
+ ]
+}
