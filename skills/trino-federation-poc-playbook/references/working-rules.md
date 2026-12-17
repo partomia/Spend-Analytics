@@ -10,7 +10,8 @@
 - No word splitting of unquoted variables in loops: use explicit lists or arrays.
 - `timeout` is not installed by default; `--include=*.py` globs fail in zsh (quote them); ugrep complexity limits on
   long `.{0,40}` patterns - use /usr/bin/grep.
-- Use `set -o pipefail` on filtered commands and report real exit codes.
+- Use `set -o pipefail` on filtered commands and report real exit codes. A trailing `grep -v` that filters out
+  every line exits 1 (false failure, e.g. when all API calls returned 200): check the output, not just the code.
 - Long foreground commands: run in the background and wait on a completion marker; time-box cluster work to the
   cluster window.
 

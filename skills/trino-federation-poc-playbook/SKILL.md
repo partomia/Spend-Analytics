@@ -42,7 +42,7 @@ Read only the reference that matches the task.
 | Designing or running the benchmark: equal compute, cold/warm, BEFORE/AFTER, attribution, cache parity, 10x statement, production size and scaling | `references/benchmarking-method.md` |
 | CDW warehouse operations: CLI, resizes, connectors, the incident, query info and coordinator APIs, what is exposed (spooling) | `references/cdw-trino-operations.md` |
 | Live Oracle/MySQL reads: single split, source-load diagnosis, parallel range reads and how to prove them, recommendations | `references/federation-sources.md` |
-| Ranger masking, row filters and RBAC across Trino, Impala and Hive; definer vs invoker views; analyst/manager tests | `references/governance-ranger.md` |
+| Ranger masking, row filters and RBAC across Trino, Impala and Hive; definer vs invoker views; analyst/manager tests; a non-admin user in Hue (metadata grants) | `references/governance-ranger.md` |
 | Serving a query as a CAI model REST API: deployment pitfalls, isolation test, CAI API v2 quirks, load test, identity | `references/cai-model-api.md` |
 | JDBC client fetch benchmark: Simba driver, fetch size, spooling detection, N parallel connections, MB/s basis | `references/client-fetch-benchmark.md` |
 | Building the evidence report (DOCX/PDF/CSV/XLSX), neutral names check, table layout, page checks, framing rules | `references/reporting-evidence.md` |
@@ -59,5 +59,6 @@ Read only the reference that matches the task.
 3. Measure BEFORE (defaults), tune one lever at a time on a grid, measure AFTER; attribute each gain.
 4. Audit parity (cache, threads, memory, result caches) and record what cannot be equalised.
 5. Diagnose live sources (source execution vs scan time, source CPU) before any federation claim.
-6. Governance, BI, API: test as each user profile; check checksums per profile.
+6. Governance, BI, API: test as each user profile; check checksums per profile. Confirm the identity first
+   (`SELECT current_user`): a reused SSO browser session runs Hue as the admin and hides every mask.
 7. Report from evidence with neutral names; render and check every page; then align the decks.

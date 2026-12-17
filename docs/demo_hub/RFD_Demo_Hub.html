@@ -1,0 +1,756 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RFD Demo Hub</title><style>
+:root{--bg:#f7f7f5;--panel:#fff;--ink:#1f2328;--mut:#5b636e;--line:#e3e3df;--acc:#2f6f73;--acc-bg:#e7f1f1;
+--code:#f3f3f0;--c:#7a8088;--k:#2f5f9e;--s:#8a5a1b;--n:#6c3f99;--warn:#8a5a1b;--warn-bg:#fbf4e8;--tip-bg:#eaf2ec;--tip:#2f6b45;
+--trino:#9b3d6a;--impala:#2f6f73;--hive:#a1762a;--cold:#c9ccd1}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15181c;--panel:#1c2026;--ink:#e6e8eb;--mut:#9aa3ad;--line:#2c323a;
+--acc:#7cc4c7;--acc-bg:#1e3033;--code:#20252c;--c:#7d8590;--k:#79a8e0;--s:#d9a45f;--n:#c39be6;--warn:#e0b26a;--warn-bg:#2b2518;
+--tip-bg:#1b2a20;--tip:#8fcf9f;--trino:#d987ad;--impala:#7cc4c7;--hive:#d9b066;--cold:#4a515a}}
+:root[data-theme="dark"]{--bg:#15181c;--panel:#1c2026;--ink:#e6e8eb;--mut:#9aa3ad;--line:#2c323a;--acc:#7cc4c7;--acc-bg:#1e3033;
+--code:#20252c;--c:#7d8590;--k:#79a8e0;--s:#d9a45f;--n:#c39be6;--warn:#e0b26a;--warn-bg:#2b2518;--tip-bg:#1b2a20;--tip:#8fcf9f;
+--trino:#d987ad;--impala:#7cc4c7;--hive:#d9b066;--cold:#4a515a}
+*{box-sizing:border-box}html,body{margin:0}body{background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+.app{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
+nav{background:var(--panel);border-right:1px solid var(--line);padding:18px 14px;position:sticky;top:0;height:100vh;overflow:auto}
+nav .brand{font-weight:700;margin:0 6px 14px}nav .grp{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:16px 6px 6px}
+nav a{display:block;padding:6px 8px;border-radius:6px;color:var(--ink);text-decoration:none;font-size:14px}
+nav a:hover{background:var(--acc-bg)}nav a.on{background:var(--acc-bg);color:var(--acc);font-weight:600}
+nav .theme{margin:18px 6px 0;font-size:13px;background:none;border:1px solid var(--line);color:var(--mut);border-radius:6px;padding:4px 10px;cursor:pointer}
+main{padding:28px 40px 60px;max-width:1100px;min-width:0}
+h1{font-size:26px;line-height:1.25;margin:0 0 8px}h2{font-size:19px;margin:30px 0 10px}h3{font-size:16px;margin:0 0 6px}
+.lede{color:var(--mut);font-size:16px;margin:0 0 18px}.meta{color:var(--mut);margin:0 0 6px}
+a{color:var(--acc)}code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;background:var(--code);padding:1px 5px;border-radius:4px}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:10px;margin-right:4px;border:1px solid currentColor;vertical-align:middle}
+.chip.trino{color:var(--trino)}.chip.impala{color:var(--impala)}.chip.hive{color:var(--hive)}h1 .chip{font-size:13px}
+.tw{overflow-x:auto;margin:10px 0}table{border-collapse:collapse;width:100%;background:var(--panel);border:1px solid var(--line);font-size:14px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{background:var(--code);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.code{position:relative;margin:12px 0;background:var(--code);border:1px solid var(--line);border-radius:8px}
+.code pre{margin:0;padding:34px 14px 14px;overflow-x:auto;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+.code code{background:none;padding:0;font-size:inherit}.code .lab{position:absolute;left:12px;top:7px;font-size:12px;color:var(--mut)}
+.copy{position:absolute;right:8px;top:6px;font-size:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:5px;padding:2px 10px;cursor:pointer}
+.c{color:var(--c);font-style:italic}.k{color:var(--k);font-weight:600}.s{color:var(--s)}.n{color:var(--n)}
+.tabs{margin:12px 0}.tabbar{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.tab{border:1px solid var(--line);border-bottom:none;background:var(--bg);color:var(--mut);padding:6px 14px;border-radius:6px 6px 0 0;cursor:pointer;font:inherit;font-size:14px}
+.tab[aria-selected=true]{background:var(--panel);color:var(--ink);font-weight:600;box-shadow:inset 0 3px 0 var(--acc)}
+.tab.trino[aria-selected=true]{box-shadow:inset 0 3px 0 var(--trino)}.tab.impala[aria-selected=true]{box-shadow:inset 0 3px 0 var(--impala)}.tab.hive[aria-selected=true]{box-shadow:inset 0 3px 0 var(--hive)}
+.note{color:var(--mut);font-size:14px}.ev{color:var(--mut);font-size:13px;margin-top:6px}
+.box{border-radius:8px;padding:12px 16px;margin:16px 0}.box .bh{font-weight:700;margin-bottom:4px}.box p,.box ul{margin:4px 0}
+.box.warn{background:var(--warn-bg);border-left:4px solid var(--warn)}.box.tip{background:var(--tip-bg);border-left:4px solid var(--tip)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}.stat b{display:block;font-size:22px;color:var(--acc)}.stat span{color:var(--mut);font-size:13px}
+.steps{padding-left:22px}.steps li{margin:4px 0}
+.layers{display:grid;gap:8px;margin:10px 0}.layer{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:6px;padding:8px 12px}
+.layer>b{display:block}.layer span{color:var(--mut);font-size:14px}.layer.off{border-left-color:var(--cold);opacity:.9}
+.why{display:grid;grid-template-columns:1fr 1fr;gap:12px}.why>div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}.why p{margin:4px 0;font-size:14px}
+.diff{display:grid;grid-template-columns:1fr 1fr;gap:10px}.diff>div{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
+.diff pre{white-space:pre-wrap;word-break:break-word;margin:6px 0 0;font:12.5px/1.5 ui-monospace,Menlo,monospace;overflow-x:auto}
+.bars{margin:14px 0;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}.bars figcaption{font-weight:600;margin-bottom:8px}
+.br{display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:center;margin:6px 0}.bl{font-size:14px}
+.bt{display:grid;grid-template-columns:1fr auto;column-gap:8px;row-gap:3px;align-items:center}
+.bar{height:11px;border-radius:3px;min-width:2px}.bar.cold{background:var(--cold)}.bar.warm.trino{background:var(--trino)}.bar.warm.impala{background:var(--impala)}.bar.warm.hive{background:var(--hive)}
+.bv{font-size:12px;color:var(--mut);white-space:nowrap}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.dot.trino{background:var(--trino)}.dot.impala{background:var(--impala)}.dot.hive{background:var(--hive)}
+.menu{display:none}
+@media (max-width:860px){.app{grid-template-columns:minmax(0,1fr)}nav{position:static;height:auto;display:none}nav.open{display:block}
+.menu{display:block;margin:12px 16px 0;padding:6px 12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px}
+main{padding:16px}.grid3,.why,.diff{grid-template-columns:1fr}.br{grid-template-columns:1fr}}
+</style></head><body><button class="menu" type="button">Menu</button><div class="app"><nav><div class="brand">RFD PoC demo hub</div><div class="grp">Start</div><a href="#home">Overview</a><a href="#warmcold">Warm vs cold, and caches</a><a href="#scores">Scoreboard</a><div class="grp">Queries</div><a href="#q-validate">Validation counts</a><a href="#q-d3-before">D3 federated - BEFORE</a><a href="#q-d3-after">D3 federated - AFTER (tuned)</a><a href="#q-d3-lake">D3 - Trino lake copy</a><a href="#q-d3-parallel">D3 - parallel Oracle read (N=4)</a><a href="#q-uc2">UC2 four-source federation</a><a href="#q-d4">D4 heavy - BEFORE / AFTER</a><a href="#q-d4-mv">D4 on the materialized view</a><a href="#q-gov">Governance (UC6)</a><a href="#q-d6">D6 consumption per user</a><a href="#q-stories">Data stories 1-3</a><button class="theme" type="button">Light / dark</button></nav><main><section id="p-home" class="page" hidden>
+<h1>RFD PoC demo hub</h1>
+<p class="lede">The demo queries, what each one proves, how the answer and the time differ on Hive, Impala and
+Trino, what tuning was done and why it worked. Every number was measured; the evidence file is named under each table.</p>
+
+<div class="grid3">
+  <div class="stat"><b>2,000,000,002</b><span>rows in <code>txn_fact</code> (Iceberg, 36 monthly partitions, 46 GB)</span></div>
+  <div class="stat"><b>2,000,000</b><span>customers in Oracle <code>customer_profile</code> (system of record)</span></div>
+  <div class="stat"><b>15 / 15</b><span>governance checks passed: same masks and row filter on every engine</span></div>
+</div>
+
+<h2>The demo in order</h2>
+<div class="tw"><table class=""><thead><tr><th>#</th><th>Step</th><th>Query (Hue folder <i>RFD PoC</i>)</th><th>Engines</th><th>What it proves</th></tr></thead><tbody><tr><td>1</td><td>UC1 sources</td><td><a href="#q-validate">Validation counts</a></td><td><span class="chip trino">Trino</span></td><td>Lake, Oracle and MySQL in one Trino session</td></tr><tr><td>2</td><td>UC2 / D3</td><td><a href="#q-d3-before">D3 federated - BEFORE</a> then <a href="#q-d3-after">AFTER</a></td><td><span class="chip trino">Trino</span><span class="chip impala">Impala</span><span class="chip hive">Hive</span></td><td>A live federated join (lake + Oracle), same answer as the direct engines</td></tr><tr><td>3</td><td>UC2 / D3</td><td><a href="#q-d3-lake">D3 - Trino lake copy</a></td><td><span class="chip trino">Trino</span></td><td>Engine speed without the Oracle hop</td></tr><tr><td>4</td><td>UC2 / D3</td><td><a href="#q-d3-parallel">D3 - parallel Oracle read (N=4)</a></td><td><span class="chip trino">Trino</span></td><td>How to make a live read faster when the source is the limit</td></tr><tr><td>5</td><td>UC2</td><td><a href="#q-uc2">UC2 four-source federation</a></td><td><span class="chip trino">Trino</span></td><td>Hive + Oracle + Iceberg + MySQL in one query</td></tr><tr><td>6</td><td>UC3 / D4</td><td><a href="#q-d4">D4 heavy - BEFORE / AFTER</a></td><td><span class="chip trino">Trino</span><span class="chip impala">Impala</span><span class="chip hive">Hive</span></td><td>5-way join and window functions on 1.37B rows</td></tr><tr><td>7</td><td>UC3 / D4</td><td><a href="#q-d4-mv">D4 on the materialized view</a></td><td><span class="chip trino">Trino</span></td><td>Pre-aggregation: the only route to 10x (labelled)</td></tr><tr><td>8</td><td>UC3 / D6</td><td><a href="#q-d6">D6 consumption per user</a></td><td><span class="chip trino">Trino</span></td><td>Per-user CPU, memory and data read</td></tr><tr><td>9</td><td>UC6</td><td><a href="#q-gov">Governance queries</a></td><td><span class="chip trino">Trino</span><span class="chip impala">Impala</span></td><td>Masking and row filter, analyst vs manager</td></tr><tr><td>10</td><td>UC7</td><td><a href="#q-stories">Data stories 1-3</a></td><td><span class="chip trino">Trino</span></td><td>The planted business stories behind the dashboards</td></tr></tbody></table></div>
+
+<h2>Words used on every page</h2>
+<div class="tw"><table class=""><thead><tr><th>Term</th><th>Meaning here</th></tr></thead><tbody><tr><td><b>Cold</b></td><td>Run 1 right after the warehouse was suspended and started (caches emptied where the engine allows it). See <a href='#warmcold'>Warm vs cold</a>.</td></tr><tr><td><b>Warm</b></td><td>Runs 2-3 (or 2-4) straight after, same SQL. <b>Warm median</b> is the number quoted.</td></tr><tr><td><b>Equal compute</b></td><td>Each engine on 2 workers / executors of r5d.4xlarge = 32 vCPU. The fair engine comparison.</td></tr><tr><td><b>Production size</b></td><td>Trino 10 workers (160 vCPU for one query) vs Impala 10 executors (one query uses one 2-executor group = 32 vCPU). Shows scaling, not equal compute.</td></tr><tr><td><b>BEFORE / AFTER</b></td><td>Untuned / tuned, measured the same day by the same method (2026-12-14).</td></tr><tr><td><b>Checksum</b></td><td>Row count plus summed columns. Every run of every engine matched: D3 316 rows, spend 139,966,112,066; D4 8,640 rows, total 4,592,296,344,207.</td></tr><tr><td><b>Lake copy</b></td><td><code>customer_dim</code>: the Iceberg copy of the Oracle customer master (same 2M rows). Hive and Impala use it because they cannot reach Oracle.</td></tr></tbody></table></div>
+
+<h2>Warehouses</h2>
+<div class="tw"><table class=""><thead><tr><th>Engine</th><th>Warehouse</th><th>Equal-compute runs</th><th>Production-size runs</th><th>Benchmark switches</th></tr></thead><tbody><tr><td><span class="chip trino">Trino</span></td><td><code>federal-trino</code> (replaced federal-trino-1 on 2026-12-14)</td><td>2 workers, 32 vCPU</td><td>10 workers, 160 vCPU per query</td><td>none (no result cache exists)</td></tr><tr><td><span class="chip impala">Impala</span></td><td><code>federal-impala-1</code></td><td>2 executors, 32 vCPU</td><td>10 executors = 5 groups; one query = 32 vCPU</td><td><code>SET ENABLE_TUPLE_CACHE=0</code>; tuned: <code>SET MT_DOP=16</code></td></tr><tr><td><span class="chip hive">Hive</span></td><td><code>federal-hive-1</code> (LLAP)</td><td>2 daemons, 32 vCPU</td><td>not run</td><td><code>SET hive.query.results.cache.enabled=false</code></td></tr></tbody></table></div>
+</section><section id="p-warmcold" class="page" hidden>
+<h1>Warm vs cold: what it means and why the numbers differ</h1>
+<p class="lede">A query is never just "the engine". Its time is the work plus whatever has to be fetched or prepared
+the first time. Cold vs warm separates the two.</p>
+
+<h2>How cold and warm were measured</h2>
+<ol class="steps">
+ <li><b>Suspend and start</b> the warehouse: memory and (for Impala and Hive) the local data cache are emptied.</li>
+ <li><b>Run 1 = cold.</b> Data comes from S3, the engine's code paths and metadata are not yet warmed up.</li>
+ <li><b>Runs 2-3 = warm.</b> Same SQL; data now comes from the local NVMe / SSD cache. The <b>warm median</b> is quoted.</li>
+ <li><b>Result caches off</b> in every measured run (Impala tuple cache, Hive results cache), so a warm run still does all the work.</li>
+ <li><b>Checksum</b> of every run compared with the reference: 71 tuning runs, 0 mismatches.</li>
+</ol>
+
+<h2>The four layers that make run 1 slower</h2>
+<div class="layers">
+ <div class="layer"><b>1. Data cache</b><span>Local copy of the Parquet files read from S3. Impala data cache, Hive LLAP IO cache (200 GB per daemon), Trino file system cache (30% of local disk, TTL 7 days). <b>All on</b> in every run.</span></div>
+ <div class="layer"><b>2. Metadata</b><span>Table, partition and file lists. Impala and Hive keep them in memory between queries; Trino reads the Hive Metastore and Iceberg manifests each time.</span></div>
+ <div class="layer"><b>3. Process warm-up</b><span>Trino and Hive run on the JVM: the first run compiles hot code paths (JIT); later runs use compiled code. Connections to Oracle / MySQL are opened.</span></div>
+ <div class="layer"><b>4. Source cache</b><span>For a live read, Oracle's own buffer cache: the first read may come from Oracle's disk.</span></div>
+ <div class="layer off"><b>Result / tuple cache (switched off)</b><span>Returns a stored result or intermediate without doing the work. Impala tuple cache: a repeated D4 took <b>1.2 s, 0 bytes read</b>. Hive results cache: same idea. Trino has none. These measure the cache, not the engine.</span></div>
+</div>
+
+<h2>Measured: tuned queries, equal compute (32 vCPU), cache on</h2>
+<div class="tw"><table class=""><thead><tr><th>Query</th><th>Engine</th><th class=num>Cold s</th><th class=num>Warm median s</th><th class=num>Cold / warm</th><th>Cache hit on cold run</th><th>Lowest warm hit</th></tr></thead><tbody><tr><td>D3</td><td><span class="chip hive">Hive</span></td><td class=num>32.9</td><td class=num>22.9</td><td class=num>1.4x</td><td>0% (reads all from S3)</td><td>100%</td></tr><tr><td>D3</td><td><span class="chip impala">Impala</span></td><td class=num>6.4</td><td class=num>2.9</td><td class=num>2.2x</td><td>0%</td><td>98%</td></tr><tr><td>D3</td><td><span class="chip trino">Trino</span> live Oracle</td><td class=num>11.8</td><td class=num>6.5</td><td class=num>1.8x</td><td>100% (cache survives restart)</td><td>100%</td></tr><tr><td>D3</td><td><span class="chip trino">Trino</span> lake copy</td><td class=num>3.7</td><td class=num>2.9</td><td class=num>1.3x</td><td>99%</td><td>100%</td></tr><tr><td>D4</td><td><span class="chip hive">Hive</span></td><td class=num>201.0</td><td class=num>186.1</td><td class=num>1.08x</td><td>0%</td><td>78% (not cache-equal)</td></tr><tr><td>D4</td><td><span class="chip impala">Impala</span></td><td class=num>37.5</td><td class=num>34.1</td><td class=num>1.10x</td><td>0.2%</td><td>99%</td></tr><tr><td>D4</td><td><span class="chip trino">Trino</span></td><td class=num>84.6</td><td class=num>81.6</td><td class=num>1.04x</td><td>100%</td><td>100%</td></tr></tbody></table></div>
+<p class="ev">Evidence: <code>evidence/rfd2b/after_*.json</code>, <code>cache_hits_20261214T143114Z.json</code>, <code>nocache_trino_cell_20261214T135116Z.json</code>, <code>PARITY_AUDIT.md</code></p>
+
+<h2>Why the cold-warm gap differs</h2>
+<div class="why">
+ <div><h3><span class="chip impala">Impala</span> D3: 6.4 s cold, 2.9 s warm</h3>
+ <p>The cold run had 0% cache hits: all 0.47 GB came from S3. Once cached (98-100% hits) the remaining work is
+ small, so S3 reading was more than half of the cold run. <b>Short, I/O-bound queries show the biggest gap.</b></p></div>
+ <div><h3><span class="chip trino">Trino</span> D3: 11.8 s cold, 6.5 s warm, with 100% cache hits</h3>
+ <p>Trino's file system cache <b>survives a suspend and start</b> (98.6-100% hits on the first run), so Trino's cold
+ run is not data-cold. The extra 5 s comes from the other layers: metadata read from the Metastore, JVM warm-up, new
+ JDBC connections and Oracle's first read of 2M rows (Oracle host CPU peaked at 19% here, so not Oracle CPU).
+ Which of these dominates was not measured separately.</p></div>
+ <div><h3><span class="chip impala">Impala</span> <span class="chip trino">Trino</span> D4: under 10% gap</h3>
+ <p>D4 is CPU-bound: about 2,400 CPU seconds on Trino and 890 on Impala, against 15 GB read. Fetching the data
+ is a small part of 35-85 s, so cache state barely matters. <b>Long, compute-bound queries show almost no gap.</b></p></div>
+ <div><h3><span class="chip hive">Hive</span> D3 BEFORE: 103 s cold, 76 s warm</h3>
+ <p>Untuned D3 read 14.1 GB from S3 cold; warm runs read 0 GB from S3 (all from LLAP). After tuning it reads 1.6 GB,
+ so the gap shrank in seconds (32.9 vs 22.9 s). Hive's warm D4 still read 22% from S3, so Hive D4 is flagged
+ "not cache-equal".</p></div>
+</div>
+
+<div class="box warn"><div class="bh">Production size: Impala D4 warm (47.7 s) slower than cold (38.9 s)</div><p>Runs on the shared <code>federal-impala-1</code>: 38.9, 47.7, 38.8, 48.2 s. Cache hits were 99.6-100% on runs 2-4 and CPU 880-928 s on all four, so the cache is not the cause; the time alternated run to run on the shared warehouse (cause not measured). The reported warm median of runs 2-4 is 47.7 s. If asked: say the range, 38.8-48.2 s.</p></div>
+
+<div class="box tip"><div class="bh">What to say in the demo</div><ul><li>We ran every query cold first, then warm, and quote the warm median: that is the steady state a dashboard user sees.</li><li>All three engines had their data cache on; result caches were off, so every run did the full work.</li><li>Trino's cold number is not data-cold: its local cache survives a restart. Impala's and Hive's cold numbers read from S3.</li><li>Warm-up before the demo: run D3 - AFTER and D4 - AFTER once on each engine (runbook step 5).</li></ul></div>
+
+<h2>Why the cache could not be switched off</h2>
+<p>Trino's file system cache can only be turned off on the CDW Iceberg connector. On 2026-12-14 that change left three
+<code>fs.cache.*</code> properties in the warehouse template that Trino refuses ("Configuration property ... was not used"),
+the coordinator crash-looped and <code>federal-trino-1</code> went to Error; it was replaced by <code>federal-trino</code>.
+So all numbers are "cache on", and the cache-off passes for Hive and Impala were dropped by decision. The working set
+(at most about 15 GB for D4) fits every engine's cache, so cache size limits no run.</p>
+<p class="ev">Evidence: <code>TUNING.md (caching session C1)</code>, <code>trino_incident_coordinator_errors_20261214.txt</code></p>
+</section><section id="p-scores" class="page" hidden>
+<h1>Scoreboard: the numbers to quote</h1>
+<h2>Equal compute (32 vCPU each), tuned vs tuned, warm median</h2>
+<div class="tw"><table class=""><thead><tr><th>Query</th><th class=num>Hive</th><th class=num>Impala</th><th class=num>Trino</th><th class=num>Trino vs Hive</th><th class=num>Trino vs Impala</th></tr></thead><tbody><tr><td>D3 federated (Trino reads Oracle live)</td><td class=num>22.9 s</td><td class=num>2.9 s</td><td class=num>6.5 s</td><td class=num><b>3.5x faster</b></td><td class=num>0.45x (Impala 2.2x faster)</td></tr><tr><td>D4 heavy</td><td class=num>186.1 s</td><td class=num>34.1 s</td><td class=num>81.6 s</td><td class=num><b>2.3x faster</b></td><td class=num>0.42x (Impala 2.4x faster)</td></tr></tbody></table></div>
+<h2>Untuned (2026-12-12, the original benchmark), median</h2>
+<div class="tw"><table class=""><thead><tr><th>Query</th><th class=num>Hive</th><th class=num>Impala (tuple cache off)</th><th class=num>Trino</th><th class=num>Trino vs Hive</th><th class=num>Trino vs Impala</th></tr></thead><tbody><tr><td>D3</td><td class=num>74.6 s</td><td class=num>16.3 s</td><td class=num>8.9 s</td><td class=num>8.4x</td><td class=num>1.8x</td></tr><tr><td>D4</td><td class=num>188.9 s</td><td class=num>229.3 s</td><td class=num>80.0 s</td><td class=num>2.4x</td><td class=num>2.9x</td></tr></tbody></table></div>
+<p>Tuning helped the direct engines more: the anchored window gave Hive and Impala partition pruning they lacked, and
+<code>MT_DOP=16</code> gave Impala the multi-threaded joins Trino already had. So the gap closed.</p>
+
+<h2>Production size (2026-12-14), warm median</h2>
+<div class="tw"><table class=""><thead><tr><th>Query</th><th class=num>Trino, 160 vCPU per query</th><th class=num>Impala, 32 vCPU per query (one group)</th><th class=num>Trino CPU s</th><th class=num>Impala CPU s</th></tr></thead><tbody><tr><td>D3</td><td class=num>4.2 s (cold 5.6)</td><td class=num>3.5 s (cold 6.1)</td><td class=num>36</td><td class=num>17</td></tr><tr><td>D4</td><td class=num>19.1 s (cold 20.5)</td><td class=num>47.7 s (cold 38.9; range 38.8-48.2)</td><td class=num>2,378</td><td class=num>902</td></tr><tr><td>D3 lake copy</td><td class=num>2.1 s (cold 2.4)</td><td class=num>-</td><td class=num>34</td><td class=num>-</td></tr></tbody></table></div>
+<p><b>Scaling behaviour:</b> Trino spreads one query over all workers: D4 81.6 s at 32 vCPU to 19.1 s at 160 vCPU,
+4.3x faster for 5x compute, same CPU seconds. Impala scales concurrency: more executors form more groups for more
+simultaneous queries; one query keeps one 32-vCPU group. Not an equal-compute result.</p>
+
+<h2>Is 10x reached?</h2>
+<div class="tw"><table class=""><thead><tr><th>Comparison</th><th>Factor</th><th>Verdict</th></tr></thead><tbody><tr><td>Tuned Trino D3 vs untuned Hive D3</td><td>11.8x</td><td>only against an untuned engine</td></tr><tr><td>Tuned vs tuned, any engine</td><td>0.42x - 3.5x</td><td>not reached</td></tr><tr><td>D3 against Hive without the Oracle hop (lake copy)</td><td>17.9x</td><td>no longer a federated query</td></tr><tr><td>D4 on the materialized view</td><td>328x vs Hive, 398x vs Impala</td><td>pre-aggregation, labelled, not the engine</td></tr></tbody></table></div>
+<p class="ev">Evidence: <code>BENCHMARK.md</code>, <code>TUNING.md</code>, <code>prodsize_trino_cell_20261214T173545Z.json</code>, <code>prodsize_impala_cell_20261214T174036Z.json</code></p>
+</section><section id="p-q-validate" class="page" hidden>
+<h1>Validation counts <span class="chip trino">Trino</span></h1>
+<p class="meta">UC1 · Hue: <i>Validation counts</i> · 0.9 s, 4 rows</p>
+<h2>Purpose</h2>
+<p>Shows that one Trino session reaches three systems at once: the Iceberg lake, Oracle and MySQL, with no copy job.
+It is the opening of the demo and also a health check (runbook step 8).</p>
+<div class="code"><span class="lab">Trino</span><button class="copy" type="button">Copy</button><pre><code><span class="k">SELECT</span> <span class="s">&#x27;txn_fact&#x27;</span> <span class="k">AS</span> t, <span class="k">count</span>(*) <span class="k">AS</span> rows_ <span class="k">FROM</span> iceberg.rsingh_spend_anl_fed.txn_fact
+<span class="k">UNION</span> <span class="k">ALL</span> <span class="k">SELECT</span> <span class="s">&#x27;oracle customer_profile&#x27;</span>, <span class="k">count</span>(*) <span class="k">FROM</span> oracle.fed_demo.customer_profile
+<span class="k">UNION</span> <span class="k">ALL</span> <span class="k">SELECT</span> <span class="s">&#x27;mysql merchant_master&#x27;</span>, <span class="k">count</span>(*) <span class="k">FROM</span> mysql.fed_demo.merchant_master
+<span class="k">UNION</span> <span class="k">ALL</span> <span class="k">SELECT</span> <span class="s">&#x27;mysql crm_interactions&#x27;</span>, <span class="k">count</span>(*) <span class="k">FROM</span> mysql.fed_demo.crm_interactions</code></pre></div>
+<h2>Expected output</h2>
+<div class="tw"><table class=""><thead><tr><th>t</th><th class=num>rows_</th></tr></thead><tbody><tr><td>txn_fact</td><td class=num>2,000,000,002</td></tr><tr><td>oracle customer_profile</td><td class=num>2,000,000</td></tr><tr><td>mysql merchant_master</td><td class=num>50,000</td></tr><tr><td>mysql crm_interactions</td><td class=num>300,000</td></tr></tbody></table></div>
+<h2>On Hive and Impala</h2>
+<p>Only the lake row can run there: <code>SELECT count(*) FROM rsingh_spend_anl_fed.txn_fact</code> returns the same
+2,000,000,002. Hive and Impala have no Oracle or MySQL connector, so the other three rows exist only on Trino. That is
+the point of federation.</p>
+<p class="ev">Evidence: <code>rfd2b_validate_trino_*.json</code>, <code>rfd2b_validate_impala_*.json</code>, <code>rfd2b_validate_hive_*.json</code></p>
+</section><section id="p-q-d3-before" class="page" hidden>
+<h1>D3 federated join, BEFORE (original SQL) <span class="chip trino">Trino</span><span class="chip impala">Impala</span><span class="chip hive">Hive</span></h1>
+<p class="meta">UC2 / D3 · Hue: <i>D3 federated - BEFORE</i> (Trino), <i>D3 direct - BEFORE</i> (Impala, Hive)</p>
+<h2>Purpose</h2>
+<p>The RFD's federated query: 90 days of South-zone spend in five categories from the 2B-row lake, tiered per customer
+(PLATINUM / GOLD / SILVER), then joined with the customer master <b>live in Oracle</b> for segment, state and residence.
+It exercises WITH, CASE, GROUP BY, filters and a cross-system join.</p>
+<h2>How it works</h2>
+<ol class="steps">
+ <li><code>bounds</code>: the newest transaction date, <code>max(txn_date)</code>, found at run time.</li>
+ <li><code>cust_90d</code>: per customer spend, count and categories in the 90 days before it.</li>
+ <li><code>tiered</code>: PLATINUM ≥ 600k INR (about top 5%), GOLD ≥ 210k (next ~25%), else SILVER.</li>
+ <li>Join to the customer master (Oracle on Trino, the lake copy on Hive / Impala) and aggregate to 316 rows.</li>
+</ol>
+<div class="tabs"><div class="tabbar" role="tablist"><button type="button" class="tab trino" data-g="d3b" data-t="d3b-0" aria-selected="true">Trino (Oracle live)</button><button type="button" class="tab impala" data-g="d3b" data-t="d3b-1" aria-selected="false">Impala (lake copy)</button><button type="button" class="tab hive" data-g="d3b" data-t="d3b-2" aria-selected="false">Hive (lake copy)</button></div><div class="pane" id="d3b-0"><div class="code"><span class="lab">Trino</span><button class="copy" type="button">Copy</button><pre><code><span class="k">WITH</span> bounds <span class="k">AS</span> (                                     <span class="c">-- the rolling window ends at the newest transaction</span>
+    <span class="k">SELECT</span> <span class="k">max</span>(txn_date) <span class="k">AS</span> max_d
+    <span class="k">FROM</span> iceberg.rsingh_spend_anl_fed.txn_fact
+),
+cust_90d <span class="k">AS</span> (                                        <span class="c">-- per customer: 90 days, South zone, 5 categories</span>
+    <span class="k">SELECT</span> t.customer_id,
+           <span class="k">sum</span>(t.amount_inr)          <span class="k">AS</span> spend_90d,
+           <span class="k">count</span>(*)                   <span class="k">AS</span> txn_90d,
+           <span class="k">count</span>(<span class="k">DISTINCT</span> t.category) <span class="k">AS</span> categories_used
+    <span class="k">FROM</span> iceberg.rsingh_spend_anl_fed.txn_fact t
+    <span class="k">CROSS</span> <span class="k">JOIN</span> bounds b
+    <span class="k">WHERE</span> t.txn_date &gt; b.max_d - <span class="k">INTERVAL</span> <span class="s">&#x27;90&#x27;</span> <span class="k">DAY</span>
+      <span class="k">AND</span> t.txn_date &lt;= b.max_d
+      <span class="k">AND</span> t.status = <span class="s">&#x27;SUCCESS&#x27;</span>
+      <span class="k">AND</span> t.zone = <span class="s">&#x27;South&#x27;</span>                                                        <span class="c">-- region filter</span>
+      <span class="k">AND</span> t.category <span class="k">IN</span> (<span class="s">&#x27;GROCERY&#x27;</span>, <span class="s">&#x27;DINING&#x27;</span>, <span class="s">&#x27;TRAVEL&#x27;</span>, <span class="s">&#x27;ELECTRONICS&#x27;</span>, <span class="s">&#x27;APPAREL&#x27;</span>) <span class="c">-- category filter</span>
+    <span class="k">GROUP</span> <span class="k">BY</span> t.customer_id
+),
+tiered <span class="k">AS</span> (
+    <span class="k">SELECT</span> customer_id, spend_90d, txn_90d, categories_used,
+           <span class="k">CASE</span> <span class="k">WHEN</span> spend_90d &gt;= <span class="n">600000</span> <span class="k">THEN</span> <span class="s">&#x27;PLATINUM&#x27;</span>
+                <span class="k">WHEN</span> spend_90d &gt;= <span class="n">210000</span> <span class="k">THEN</span> <span class="s">&#x27;GOLD&#x27;</span>
+                <span class="k">ELSE</span> <span class="s">&#x27;SILVER&#x27;</span> <span class="k">END</span> <span class="k">AS</span> tier
+    <span class="k">FROM</span> cust_90d
+)
+<span class="k">SELECT</span> t.tier,
+       p.segment,
+       p.home_state,
+       <span class="k">CASE</span> <span class="k">WHEN</span> p.country_of_residence = <span class="s">&#x27;IN&#x27;</span> <span class="k">THEN</span> <span class="s">&#x27;RESIDENT&#x27;</span> <span class="k">ELSE</span> <span class="s">&#x27;NRI&#x27;</span> <span class="k">END</span> <span class="k">AS</span> residence,
+       <span class="k">count</span>(*)                          <span class="k">AS</span> customers,
+       <span class="k">sum</span>(t.txn_90d)                    <span class="k">AS</span> txns,
+       <span class="k">round</span>(<span class="k">sum</span>(t.spend_90d), <span class="n">2</span>)        <span class="k">AS</span> spend_90d,
+       <span class="k">round</span>(<span class="k">avg</span>(t.spend_90d), <span class="n">2</span>)        <span class="k">AS</span> avg_spend_per_customer,
+       <span class="k">round</span>(<span class="k">avg</span>(t.categories_used), <span class="n">2</span>)  <span class="k">AS</span> avg_categories_used
+<span class="k">FROM</span> tiered t
+<span class="k">JOIN</span> oracle.fed_demo.customer_profile p <span class="k">ON</span> p.customer_id = t.customer_id
+<span class="k">GROUP</span> <span class="k">BY</span> t.tier, p.segment, p.home_state,
+         <span class="k">CASE</span> <span class="k">WHEN</span> p.country_of_residence = <span class="s">&#x27;IN&#x27;</span> <span class="k">THEN</span> <span class="s">&#x27;RESIDENT&#x27;</span> <span class="k">ELSE</span> <span class="s">&#x27;NRI&#x27;</span> <span class="k">END</span>
+<span class="k">ORDER</span> <span class="k">BY</span> t.tier, p.segment, p.home_state, residence</code></pre></div></div><div class="pane" id="d3b-1" hidden><div class="code"><span class="lab">Impala</span><button class="copy" type="button">Copy</button><pre><code><span class="k">WITH</span> bounds <span class="k">AS</span> (                                     <span class="c">-- the rolling window ends at the newest transaction</span>
+    <span class="k">SELECT</span> <span class="k">max</span>(txn_date) <span class="k">AS</span> max_d
+    <span class="k">FROM</span> rsingh_spend_anl_fed.txn_fact
+),
+cust_90d <span class="k">AS</span> (                                        <span class="c">-- per customer: 90 days, South zone, 5 categories</span>
+    <span class="k">SELECT</span> t.customer_id,
+           <span class="k">sum</span>(t.amount_inr)          <span class="k">AS</span> spend_90d,
+           <span class="k">count</span>(*)                   <span class="k">AS</span> txn_90d,
+           <span class="k">count</span>(<span class="k">DISTINCT</span> t.category) <span class="k">AS</span> categories_used
+    <span class="k">FROM</span> rsingh_spend_anl_fed.txn_fact t
+    <span class="k">CROSS</span> <span class="k">JOIN</span> bounds b
+    <span class="k">WHERE</span> t.txn_date &gt; b.max_d - <span class="k">INTERVAL</span> <span class="n">90</span> <span class="k">DAY</span>
+      <span class="k">AND</span> t.txn_date &lt;= b.max_d
+      <span class="k">AND</span> t.status = <span class="s">&#x27;SUCCESS&#x27;</span>
+      <span class="k">AND</span> t.zone = <span class="s">&#x27;South&#x27;</span>                                                        <span class="c">-- region filter</span>
+      <span class="k">AND</span> t.category <span class="k">IN</span> (<span class="s">&#x27;GROCERY&#x27;</span>, <span class="s">&#x27;DINING&#x27;</span>, <span class="s">&#x27;TRAVEL&#x27;</span>, <span class="s">&#x27;ELECTRONICS&#x27;</span>, <span class="s">&#x27;APPAREL&#x27;</span>) <span class="c">-- category filter</span>
+    <span class="k">GROUP</span> <span class="k">BY</span> t.customer_id
+),
+tiered <span class="k">AS</span> (
+    <span class="k">SELECT</span> customer_id, spend_90d, txn_90d, categories_used,
+           <span class="k">CASE</span> <span class="k">WHEN</span> spend_90d &gt;= <span class="n">600000</span> <span class="k">THEN</span> <span class="s">&#x27;PLATINUM&#x27;</span>
+                <span class="k">WHEN</span> spend_90d &gt;= <span class="n">210000</span> <span class="k">THEN</span> <span class="s">&#x27;GOLD&#x27;</span>
+                <span class="k">ELSE</span> <span class="s">&#x27;SILVER&#x27;</span> <span class="k">END</span> <span class="k">AS</span> tier
+    <span class="k">FROM</span> cust_90d
+)
+<span class="k">SELECT</span> t.tier,
+       p.segment,
+       p.home_state,
+       <span class="k">CASE</span> <span class="k">WHEN</span> p.country_of_residence = <span class="s">&#x27;IN&#x27;</span> <span class="k">THEN</span> <span class="s">&#x27;RESIDENT&#x27;</span> <span class="k">ELSE</span> <span class="s">&#x27;NRI&#x27;</span> <span class="k">END</span> <span class="k">AS</span> residence,
+       <span class="k">count</span>(*)                          <span class="k">AS</span> customers,
+       <span class="k">sum</span>(t.txn_90d)                    <span class="k">AS</span> txns,
+       <span class="k">round</span>(<span class="k">sum</span>(t.spend_90d), <span class="n">2</span>)        <span class="k">AS</span> spend_90d,
+       <span class="k">round</span>(<span class="k">avg</span>(t.spend_90d), <span class="n">2</span>)        <span class="k">AS</span> avg_spend_per_customer,
+       <span class="k">round</span>(<span class="k">avg</span>(t.categories_used), <span class="n">2</span>)  <span class="k">AS</span> avg_categories_used
+<span class="k">FROM</span> tiered t
+<span class="k">JOIN</span> rsingh_spend_anl_fed.customer_dim p <span class="k">ON</span> p.customer_id = t.customer_id
+<span class="k">GROUP</span> <span class="k">BY</span> t.tier, p.segment, p.home_state,
+         <span class="k">CASE</span> <span class="k">WHEN</span> p.country_of_residence = <span class="s">&#x27;IN&#x27;</span> <span class="k">THEN</span> <span class="s">&#x27;RESIDENT&#x27;</span> <span class="k">ELSE</span> <span class="s">&#x27;NRI&#x27;</span> <span class="k">END</span>
+<span class="k">ORDER</span> <span class="k">BY</span> t.tier, p.segment, p.home_state, residence</code></pre></div><p class='note'>Differences: no catalog prefix; <code>customer_dim</code> instead of Oracle; <code>INTERVAL 90 DAY</code> (Impala wants an integer); tuple cache off.</p></div><div class="pane" id="d3b-2" hidden><div class="code"><span class="lab">Hive</span><button class="copy" type="button">Copy</button><pre><code><span class="k">SET</span> hive.query.results.cache.enabled=false;
+<span class="k">WITH</span> bounds <span class="k">AS</span> (                                     <span class="c">-- the rolling window ends at the newest transaction</span>
+    <span class="k">SELECT</span> <span class="k">max</span>(txn_date) <span class="k">AS</span> max_d
+    <span class="k">FROM</span> rsingh_spend_anl_fed.txn_fact
+),
+cust_90d <span class="k">AS</span> (                                        <span class="c">-- per customer: 90 days, South zone, 5 categories</span>
+    <span class="k">SELECT</span> t.customer_id,
+           <span class="k">sum</span>(t.amount_inr)          <span class="k">AS</span> spend_90d,
+           <span class="k">count</span>(*)                   <span class="k">AS</span> txn_90d,
+           <span class="k">count</span>(<span class="k">DISTINCT</span> t.category) <span class="k">AS</span> categories_used
+    <span class="k">FROM</span> rsingh_spend_anl_fed.txn_fact t
+    <span class="k">CROSS</span> <span class="k">JOIN</span> bounds b
+    <span class="k">WHERE</span> t.txn_date &gt; b.max_d - <span class="k">INTERVAL</span> <span class="s">&#x27;90&#x27;</span> <span class="k">DAY</span>
+      <span class="k">AND</span> t.txn_date &lt;= b.max_d
+      <span class="k">AND</span> t.status = <span class="s">&#x27;SUCCESS&#x27;</span>
+      <span class="k">AND</span> t.zone = <span class="s">&#x27;South&#x27;</span>                                                        <span class="c">-- region filter</span>
+      <span class="k">AND</span> t.category <span class="k">IN</span> (<span class="s">&#x27;GROCERY&#x27;</span>, <span class="s">&#x27;DINING&#x27;</span>, <span class="s">&#x27;TRAVEL&#x27;</span>, <span class="s">&#x27;ELECTRONICS&#x27;</span>, <span class="s">&#x27;APPAREL&#x27;</span>) <span class="c">-- category filter</span>
+    <span class="k">GROUP</span> <span class="k">BY</span> t.customer_id
+),
+tiered <span class="k">AS</span> (
+    <span class="k">SELECT</span> customer_id, spend_90d, txn_90d, categories_used,
+           <span class="k">CASE</span> <span class="k">WHEN</span> spend_90d &gt;= <span class="n">600000</span> <span class="k">THEN</span> <span class="s">&#x27;PLATINUM&#x27;</span>
+                <span class="k">WHEN</span> spend_90d &gt;= <span class="n">210000</span> <span class="k">THEN</span> <span class="s">&#x27;GOLD&#x27;</span>
+                <span class="k">ELSE</span> <span class="s">&#x27;SILVER&#x27;</span> <span class="k">END</span> <span class="k">AS</span> tier
+    <span class="k">FROM</span> cust_90d
+)
+<span class="k">SELECT</span> t.tier,
+       p.segment,
+       p.home_state,
+       <span class="k">CASE</span> <span class="k">WHEN</span> p.country_of_residence = <span class="s">&#x27;IN&#x27;</span> <span class="k">THEN</span> <span class="s">&#x27;RESIDENT&#x27;</span> <span class="k">ELSE</span> <span class="s">&#x27;NRI&#x27;</span> <span class="k">END</span> <span class="k">AS</span> residence,
+       <span class="k">count</span>(*)                          <span class="k">AS</span> customers,
+       <span class="k">sum</span>(t.txn_90d)                    <span class="k">AS</span> txns,
+       <span class="k">round</span>(<span class="k">sum</span>(t.spend_90d), <span class="n">2</span>)        <span class="k">AS</span> spend_90d,
+       <span class="k">round</span>(<span class="k">avg</span>(t.spend_90d), <span class="n">2</span>)        <span class="k">AS</span> avg_spend_per_customer,
+       <span class="k">round</span>(<span class="k">avg</span>(t.categories_used), <span class="n">2</span>)  <span class="k">AS</span> avg_categories_used
+<span class="k">FROM</span> tiered t
+<span class="k">JOIN</span> rsingh_spend_anl_fed.customer_dim p <span class="k">ON</span> p.customer_id = t.customer_id
+<span class="k">GROUP</span> <span class="k">BY</span> t.tier, p.segment, p.home_state,
+         <span class="k">CASE</span> <span class="k">WHEN</span> p.country_of_residence = <span class="s">&#x27;IN&#x27;</span> <span class="k">THEN</span> <span class="s">&#x27;RESIDENT&#x27;</span> <span class="k">ELSE</span> <span class="s">&#x27;NRI&#x27;</span> <span class="k">END</span>
+<span class="k">ORDER</span> <span class="k">BY</span> t.tier, p.segment, p.home_state, residence</code></pre></div><p class='note'>Differences: no catalog prefix; <code>customer_dim</code> instead of Oracle; results cache off.</p></div></div>
+<h2>Output on each engine</h2>
+<p><b>Identical on all three:</b> 316 rows, 1,591,359 customers, 20,805,082 transactions, spend 139,966,112,066.
+The difference is <b>where the customer master comes from</b>: Trino reads Oracle (the system of record) live; Hive
+and Impala read a copy that someone must load and keep fresh. So Hive and Impala do less work on D3, not more.</p>
+<h2>Benchmark (equal compute, 32 vCPU)</h2>
+<figure class="bars"><figcaption>D3 BEFORE, 2026-12-14</figcaption><div class="br"><div class="bl"><span class="dot hive"></span>Hive</div><div class="bt"><div class="bar cold" style="width:100.0%"></div><span class="bv">cold 103 s</span><div class="bar warm hive" style="width:74.2%"></div><span class="bv">warm 76.4 s</span></div></div><div class="br"><div class="bl"><span class="dot impala"></span>Impala</div><div class="bt"><div class="bar cold" style="width:24.6%"></div><span class="bv">cold 25.3 s</span><div class="bar warm impala" style="width:15.1%"></div><span class="bv">warm 15.6 s</span></div></div><div class="br"><div class="bl"><span class="dot trino"></span>Trino (+ Oracle)</div><div class="bt"><div class="bar cold" style="width:23.8%"></div><span class="bv">cold 24.5 s</span><div class="bar warm trino" style="width:6.6%"></div><span class="bv">warm 6.8 s</span></div></div></figure>
+<div class="tw"><table class=""><thead><tr><th>Engine</th><th class=num>Cold s</th><th class=num>Warm median s</th><th class=num>Median of 3</th><th class=num>Data read GB</th><th class=num>CPU s</th><th class=num>12-12 median s</th></tr></thead><tbody><tr><td><span class="chip hive">Hive</span></td><td class=num>103.0</td><td class=num>76.4</td><td class=num>77.7</td><td class=num>14.13 cold</td><td class=num>1,445</td><td class=num>74.6</td></tr><tr><td><span class="chip impala">Impala</span></td><td class=num>25.3</td><td class=num>15.6</td><td class=num>15.7</td><td class=num>5.57</td><td class=num>99</td><td class=num>16.3</td></tr><tr><td><span class="chip trino">Trino</span></td><td class=num>24.5</td><td class=num>6.8</td><td class=num>7.5</td><td class=num>1.88</td><td class=num>102</td><td class=num>8.9</td></tr></tbody></table></div>
+<h2>Why it is slow, and what to change</h2>
+<p><code>txn_fact</code> is partitioned by month. The window ends at <code>max(txn_date)</code>, a value known only
+after a scan, so <b>no engine can prune partitions at planning time</b>: every engine reads the date column across all
+36 months, and computing the max is itself a scan of 2B rows. That is what the <a href="#q-d3-after">AFTER</a> version fixes.</p>
+<p class="ev">Evidence: <code>tuning_*_cell_20261214T1*.json (BEFORE cells)</code>, <code>rfd2b_checksums_20261213_060038.json</code></p>
+</section><section id="p-q-d3-after" class="page" hidden>
+<h1>D3 federated join, AFTER (tuned) <span class="chip trino">Trino</span><span class="chip impala">Impala</span><span class="chip hive">Hive</span></h1>
+<p class="meta">UC2 / D3 · Hue: <i>D3 federated - AFTER</i> (Trino), <i>D3 direct - AFTER</i> (Impala, Hive)</p>
+<h2>Purpose</h2>
+<p>Same question, same answer, tuned. This is the version to run in the demo.</p>
+<h2>The tuning: anchor the window to dates</h2>
+<div class="diff"><div><b>BEFORE</b><pre>WITH bounds AS (SELECT max(txn_date) AS max_d FROM txn_fact) ...
+WHERE t.txn_date &gt; b.max_d - INTERVAL '90' DAY
+  AND t.txn_date &lt;= b.max_d</pre></div>
+<div><b>AFTER</b><pre>WHERE t.txn_date &gt; DATE '2026-10-02'   -- 90 days ending 2026-12-31
+  AND t.txn_date &lt;= DATE '2026-12-31'</pre></div></div>
+<p><b>Why it works:</b> with literal dates the planner knows at planning time that only the Oct-Dec 2026 monthly
+partitions qualify, so it skips 33 of 36 months and the extra <code>max()</code> scan disappears. A dashboard or the
+API passes the dates the same way. The result is unchanged (2026-12-31 is the actual <code>max(txn_date)</code>).</p>
+<p><b>Impala also gets <code>SET MT_DOP=16</code></b>: by default (<code>MT_DOP=0</code>) Impala runs joins and
+aggregations with about one thread per fragment per node; 16 lets it use the node's cores (admission caps it at 12).</p>
+<div class="tabs"><div class="tabbar" role="tablist"><button type="button" class="tab trino" data-g="d3a" data-t="d3a-0" aria-selected="true">Trino (Oracle live)</button><button type="button" class="tab impala" data-g="d3a" data-t="d3a-1" aria-selected="false">Impala (lake copy)</button><button type="button" class="tab hive" data-g="d3a" data-t="d3a-2" aria-selected="false">Hive (lake copy)</button></div><div class="pane" id="d3a-0"><div class="code"><span class="lab">Trino</span><button class="copy" type="button">Copy</button><pre><code><span class="k">WITH</span> cust_90d <span class="k">AS</span> (                                        <span class="c">-- per customer: 90 days, South zone, 5 categories</span>
+    <span class="k">SELECT</span> t.customer_id,
+           <span class="k">sum</span>(t.amount_inr)          <span class="k">AS</span> spend_90d,
+           <span class="k">count</span>(*)                   <span class="k">AS</span> txn_90d,
+           <span class="k">count</span>(<span class="k">DISTINCT</span> t.category) <span class="k">AS</span> categories_used
+    <span class="k">FROM</span> iceberg.rsingh_spend_anl_fed.txn_fact t
+    <span class="k">WHERE</span> t.txn_date &gt; <span class="k">DATE</span> <span class="s">&#x27;2026-10-02&#x27;</span>                     <span class="c">-- 90 days ending 2026-12-31</span>
+      <span class="k">AND</span> t.txn_date &lt;= <span class="k">DATE</span> <span class="s">&#x27;2026-12-31&#x27;</span>
+      <span class="k">AND</span> t.status = <span class="s">&#x27;SUCCESS&#x27;</span>
+      <span class="k">AND</span> t.zone = <span class="s">&#x27;South&#x27;</span>                                                        <span class="c">-- region filter</span>
+      <span class="k">AND</span> t.category <span class="k">IN</span> (<span class="s">&#x27;GROCERY&#x27;</span>, <span class="s">&#x27;DINING&#x27;</span>, <span class="s">&#x27;TRAVEL&#x27;</span>, <span class="s">&#x27;ELECTRONICS&#x27;</span>, <span class="s">&#x27;APPAREL&#x27;</span>) <span class="c">-- category filter</span>
+    <span class="k">GROUP</span> <span class="k">BY</span> t.customer_id
+),
+tiered <span class="k">AS</span> (
+    <span class="k">SELECT</span> customer_id, spend_90d, txn_90d, categories_used,
+           <span class="k">CASE</span> <span class="k">WHEN</span> spend_90d &gt;= <span class="n">600000</span> <span class="k">THEN</span> <span class="s">&#x27;PLATINUM&#x27;</span>
+                <span class="k">WHEN</span> spend_90d &gt;= <span class="n">210000</span> <span class="k">THEN</span> <span class="s">&#x27;GOLD&#x27;</span>
+                <span class="k">ELSE</span> <span class="s">&#x27;SILVER&#x27;</span> <span class="k">END</span> <span class="k">AS</span> tier
+    <span class="k">FROM</span> cust_90d
+)
+<span class="k">SELECT</span> t.tier,
+       p.segment,
+       p.home_state,
+       <span class="k">CASE</span> <span class="k">WHEN</span> p.country_of_residence = <span class="s">&#x27;IN&#x27;</span> <span class="k">THEN</span> <span class="s">&#x27;RESIDENT&#x27;</span> <span class="k">ELSE</span> <span class="s">&#x27;NRI&#x27;</span> <span class="k">END</span> <span class="k">AS</span> residence,
+       <span class="k">count</span>(*)                          <span class="k">AS</span> customers,
+       <span class="k">sum</span>(t.txn_90d)                    <span class="k">AS</span> txns,
+       <span class="k">round</span>(<span class="k">sum</span>(t.spend_90d), <span class="n">2</span>)        <span class="k">AS</span> spend_90d,
+       <span class="k">round</span>(<span class="k">avg</span>(t.spend_90d), <span class="n">2</span>)        <span class="k">AS</span> avg_spend_per_customer,
+       <span class="k">round</span>(<span class="k">avg</span>(t.categories_used), <span class="n">2</span>)  <span class="k">AS</span> avg_categories_used
+<span class="k">FROM</span> tiered t
+<span class="k">JOIN</span> oracle.fed_demo.customer_profile p <span class="k">ON</span> p.customer_id = t.customer_id
+<span class="k">GROUP</span> <span class="k">BY</span> t.tier, p.segment, p.home_state,
+         <span class="k">CASE</span> <span class="k">WHEN</span> p.country_of_residence = <span class="s">&#x27;IN&#x27;</span> <span class="k">THEN</span> <span class="s">&#x27;RESIDENT&#x27;</span> <span class="k">ELSE</span> <span class="s">&#x27;NRI&#x27;</span> <span class="k">END</span>
+<span class="k">ORDER</span> <span class="k">BY</span> t.tier, p.segment, p.home_state, residence</code></pre></div></div><div class="pane" id="d3a-1" hidden><div class="code"><span class="lab">Impala</span><button class="copy" type="button">Copy</button><pre><code><span class="k">SET</span> MT_DOP=<span class="n">16</span>;
+<span class="k">SET</span> ENABLE_TUPLE_CACHE=<span class="n">0</span>;
+<span class="k">WITH</span> cust_90d <span class="k">AS</span> (                                        <span class="c">-- per customer: 90 days, South zone, 5 categories</span>
+    <span class="k">SELECT</span> t.customer_id,
+           <span class="k">sum</span>(t.amount_inr)          <span class="k">AS</span> spend_90d,
+           <span class="k">count</span>(*)                   <span class="k">AS</span> txn_90d,
+           <span class="k">count</span>(<span class="k">DISTINCT</span> t.category) <span class="k">AS</span> categories_used
+    <span class="k">FROM</span> rsingh_spend_anl_fed.txn_fact t
+    <span class="k">WHERE</span> t.txn_date &gt; <span class="k">DATE</span> <span class="s">&#x27;2026-10-02&#x27;</span>                     <span class="c">-- 90 days ending 2026-12-31</span>
+      <span class="k">AND</span> t.txn_date &lt;= <span class="k">DATE</span> <span class="s">&#x27;2026-12-31&#x27;</span>
+      <span class="k">AND</span> t.status = <span class="s">&#x27;SUCCESS&#x27;</span>
+      <span class="k">AND</span> t.zone = <span class="s">&#x27;South&#x27;</span>                                                        <span class="c">-- region filter</span>
+      <span class="k">AND</span> t.category <span class="k">IN</span> (<span class="s">&#x27;GROCERY&#x27;</span>, <span class="s">&#x27;DINING&#x27;</span>, <span class="s">&#x27;TRAVEL&#x27;</span>, <span class="s">&#x27;ELECTRONICS&#x27;</span>, <span class="s">&#x27;APPAREL&#x27;</span>) <span class="c">-- category filter</span>
+    <span class="k">GROUP</span> <span class="k">BY</span> t.customer_id
+),
+tiered <span class="k">AS</span> (
+    <span class="k">SELECT</span> customer_id, spend_90d, txn_90d, categories_used,
+           <span class="k">CASE</span> <span class="k">WHEN</span> spend_90d &gt;= <span class="n">600000</span> <span class="k">THEN</span> <span class="s">&#x27;PLATINUM&#x27;</span>
+                <span class="k">WHEN</span> spend_90d &gt;= <span class="n">210000</span> <span class="k">THEN</span> <span class="s">&#x27;GOLD&#x27;</span>
+                <span class="k">ELSE</span> <span class="s">&#x27;SILVER&#x27;</span> <span class="k">END</span> <span class="k">AS</span> tier
+    <span class="k">FROM</span> cust_90d
+)
+<span class="k">SELECT</span> t.tier,
+       p.segment,
+       p.home_state,
+       <span class="k">CASE</span> <span class="k">WHEN</span> p.country_of_residence = <span class="s">&#x27;IN&#x27;</span> <span class="k">THEN</span> <span class="s">&#x27;RESIDENT&#x27;</span> <span class="k">ELSE</span> <span class="s">&#x27;NRI&#x27;</span> <span class="k">END</span> <span class="k">AS</span> residence,
+       <span class="k">count</span>(*)                          <span class="k">AS</span> customers,
+       <span class="k">sum</span>(t.txn_90d)                    <span class="k">AS</span> txns,
+       <span class="k">round</span>(<span class="k">sum</span>(t.spend_90d), <span class="n">2</span>)        <span class="k">AS</span> spend_90d,
+       <span class="k">round</span>(<span class="k">avg</span>(t.spend_90d), <span class="n">2</span>)        <span class="k">AS</span> avg_spend_per_customer,
+       <span class="k">round</span>(<span class="k">avg</span>(t.categories_used), <span class="n">2</span>)  <span class="k">AS</span> avg_categories_used
+<span class="k">FROM</span> tiered t
+<span class="k">JOIN</span> rsingh_spend_anl_fed.customer_dim p <span class="k">ON</span> p.customer_id = t.customer_id
+<span class="k">GROUP</span> <span class="k">BY</span> t.tier, p.segment, p.home_state,
+         <span class="k">CASE</span> <span class="k">WHEN</span> p.country_of_residence = <span class="s">&#x27;IN&#x27;</span> <span class="k">THEN</span> <span class="s">&#x27;RESIDENT&#x27;</span> <span class="k">ELSE</span> <span class="s">&#x27;NRI&#x27;</span> <span class="k">END</span>
+<span class="k">ORDER</span> <span class="k">BY</span> t.tier, p.segment, p.home_state, residence</code></pre></div></div><div class="pane" id="d3a-2" hidden><div class="code"><span class="lab">Hive</span><button class="copy" type="button">Copy</button><pre><code><span class="k">SET</span> hive.query.results.cache.enabled=false;
+<span class="k">WITH</span> cust_90d <span class="k">AS</span> (                                        <span class="c">-- per customer: 90 days, South zone, 5 categories</span>
+    <span class="k">SELECT</span> t.customer_id,
+           <span class="k">sum</span>(t.amount_inr)          <span class="k">AS</span> spend_90d,
+           <span class="k">count</span>(*)                   <span class="k">AS</span> txn_90d,
+           <span class="k">count</span>(<span class="k">DISTINCT</span> t.category) <span class="k">AS</span> categories_used
+    <span class="k">FROM</span> rsingh_spend_anl_fed.txn_fact t
+    <span class="k">WHERE</span> t.txn_date &gt; <span class="k">DATE</span> <span class="s">&#x27;2026-10-02&#x27;</span>                     <span class="c">-- 90 days ending 2026-12-31</span>
+      <span class="k">AND</span> t.txn_date &lt;= <span class="k">DATE</span> <span class="s">&#x27;2026-12-31&#x27;</span>
+      <span class="k">AND</span> t.status = <span class="s">&#x27;SUCCESS&#x27;</span>
+      <span class="k">AND</span> t.zone = <span class="s">&#x27;South&#x27;</span>                                                        <span class="c">-- region filter</span>
+      <span class="k">AND</span> t.category <span class="k">IN</span> (<span class="s">&#x27;GROCERY&#x27;</span>, <span class="s">&#x27;DINING&#x27;</span>, <span class="s">&#x27;TRAVEL&#x27;</span>, <span class="s">&#x27;ELECTRONICS&#x27;</span>, <span class="s">&#x27;APPAREL&#x27;</span>) <span class="c">-- category filter</span>
+    <span class="k">GROUP</span> <span class="k">BY</span> t.customer_id
+),
+tiered <span class="k">AS</span> (
+    <span class="k">SELECT</span> customer_id, spend_90d, txn_90d, categories_used,
+           <span class="k">CASE</span> <span class="k">WHEN</span> spend_90d &gt;= <span class="n">600000</span> <span class="k">THEN</span> <span class="s">&#x27;PLATINUM&#x27;</span>
+                <span class="k">WHEN</span> spend_90d &gt;= <span class="n">210000</span> <span class="k">THEN</span> <span class="s">&#x27;GOLD&#x27;</span>
+                <span class="k">ELSE</span> <span class="s">&#x27;SILVER&#x27;</span> <span class="k">END</span> <span class="k">AS</span> tier
+    <span class="k">FROM</span> cust_90d
+)
+<span class="k">SELECT</span> t.tier,
+       p.segment,
+       p.home_state,
+       <span class="k">CASE</span> <span class="k">WHEN</span> p.country_of_residence = <span class="s">&#x27;IN&#x27;</span> <span class="k">THEN</span> <span class="s">&#x27;RESIDENT&#x27;</span> <span class="k">ELSE</span> <span class="s">&#x27;NRI&#x27;</span> <span class="k">END</span> <span class="k">AS</span> residence,
+       <span class="k">count</span>(*)                          <span class="k">AS</span> customers,
+       <span class="k">sum</span>(t.txn_90d)                    <span class="k">AS</span> txns,
+       <span class="k">round</span>(<span class="k">sum</span>(t.spend_90d), <span class="n">2</span>)        <span class="k">AS</span> spend_90d,
+       <span class="k">round</span>(<span class="k">avg</span>(t.spend_90d), <span class="n">2</span>)        <span class="k">AS</span> avg_spend_per_customer,
+       <span class="k">round</span>(<span class="k">avg</span>(t.categories_used), <span class="n">2</span>)  <span class="k">AS</span> avg_categories_used
+<span class="k">FROM</span> tiered t
+<span class="k">JOIN</span> rsingh_spend_anl_fed.customer_dim p <span class="k">ON</span> p.customer_id = t.customer_id
+<span class="k">GROUP</span> <span class="k">BY</span> t.tier, p.segment, p.home_state,
+         <span class="k">CASE</span> <span class="k">WHEN</span> p.country_of_residence = <span class="s">&#x27;IN&#x27;</span> <span class="k">THEN</span> <span class="s">&#x27;RESIDENT&#x27;</span> <span class="k">ELSE</span> <span class="s">&#x27;NRI&#x27;</span> <span class="k">END</span>
+<span class="k">ORDER</span> <span class="k">BY</span> t.tier, p.segment, p.home_state, residence</code></pre></div></div></div>
+<h2>Output on each engine</h2>
+<p>Identical to BEFORE on all three engines: 316 rows, same checksum (every BEFORE and AFTER run matched).</p>
+<h2>Benchmark (equal compute, 32 vCPU)</h2>
+<figure class="bars"><figcaption>D3 AFTER, 2026-12-14</figcaption><div class="br"><div class="bl"><span class="dot hive"></span>Hive</div><div class="bt"><div class="bar cold" style="width:100.0%"></div><span class="bv">cold 32.9 s</span><div class="bar warm hive" style="width:69.6%"></div><span class="bv">warm 22.9 s</span></div></div><div class="br"><div class="bl"><span class="dot impala"></span>Impala</div><div class="bt"><div class="bar cold" style="width:19.5%"></div><span class="bv">cold 6.4 s</span><div class="bar warm impala" style="width:8.8%"></div><span class="bv">warm 2.9 s</span></div></div><div class="br"><div class="bl"><span class="dot trino"></span>Trino (+ Oracle)</div><div class="bt"><div class="bar cold" style="width:35.9%"></div><span class="bv">cold 11.8 s</span><div class="bar warm trino" style="width:19.8%"></div><span class="bv">warm 6.5 s</span></div></div></figure>
+<div class="tw"><table class=""><thead><tr><th>Engine</th><th class=num>BEFORE median s</th><th class=num>AFTER median s</th><th class=num>Gain</th><th class=num>Data read GB</th><th class=num>CPU s</th><th>What gave the gain</th></tr></thead><tbody><tr><td><span class="chip hive">Hive</span></td><td class=num>77.7</td><td class=num>23.1</td><td class=num><b>3.4x</b></td><td class=num>14.13 → 1.57 (cold)</td><td class=num>1,445 → 216</td><td>anchored window</td></tr><tr><td><span class="chip impala">Impala</span></td><td class=num>15.7</td><td class=num>3.0</td><td class=num><b>5.3x</b></td><td class=num>5.57 → 0.47</td><td class=num>99 → 17</td><td>window 15.7 → 5.4 s; + MT_DOP=16 → 3.0 s</td></tr><tr><td><span class="chip trino">Trino</span></td><td class=num>7.5</td><td class=num>6.6</td><td class=num>1.14x</td><td class=num>1.88 → 0.60</td><td class=num>102 → 63</td><td>anchored window</td></tr></tbody></table></div>
+<h2>Why Trino gained the least</h2>
+<p>Trino already read the least data (1.88 GB), and <b>about 4 s of its D3 is the live Oracle read</b>, which the
+date window does not touch: on the lake copy the same tuned query takes 2.9 s warm against 6.9 s with Oracle
+(32 vCPU). The window shrank the lake part; the Oracle part stayed. See <a href="#q-d3-lake">lake copy</a> and
+<a href="#q-d3-parallel">parallel Oracle read</a>.</p>
+<h2>Tried on Trino D3 and not kept</h2>
+<div class="tw"><table class=""><thead><tr><th>Lever</th><th>Result</th><th>Why not</th></tr></thead><tbody><tr><td><code>task_concurrency=16</code></td><td>5.9 s vs 6.3 s (single run)</td><td>within noise</td></tr><tr><td><code>join_distribution_type=BROADCAST</code></td><td>7.3 s vs 6.6 s (3-round cell)</td><td>joins were already broadcast</td></tr><tr><td>Oracle covering index (customer_id, segment, home_state, country)</td><td>5.0 s vs 5.1 s</td><td>Oracle CPU 7-17%: the limit is the single JDBC split, not Oracle</td></tr></tbody></table></div>
+<h2>At production size</h2>
+<p>Trino 10 workers (160 vCPU): cold 5.6 s, warm 4.2 s. Impala one group (32 vCPU): cold 6.1 s, warm 3.5 s.</p>
+<p class="ev">Evidence: <code>grid_20261214T130925Z.json</code>, <code>tuning_trino_cell_20261214T111415Z.json</code>, <code>tuning_impala_cell_20261214T130211Z.json</code>, <code>tuning_hive_cell_20261214T120935Z.json</code>, <code>prodsize_*_cell_*.json</code></p>
+</section><section id="p-q-d3-lake" class="page" hidden>
+<h1>D3 on the lake copy <span class="chip trino">Trino</span></h1>
+<p class="meta">UC2 · Hue: <i>D3 - Trino lake copy</i> · run right after D3 - AFTER</p>
+<h2>Purpose</h2>
+<p>A control experiment. Same tuned D3, but the customer master comes from the Iceberg copy instead of Oracle. It
+separates <b>engine speed</b> from <b>the cost of reading Oracle live</b>, and puts Trino on the same footing as Hive
+and Impala.</p>
+<div class="code"><span class="lab">Trino</span><button class="copy" type="button">Copy</button><pre><code><span class="k">WITH</span> cust_90d <span class="k">AS</span> (                                        <span class="c">-- per customer: 90 days, South zone, 5 categories</span>
+    <span class="k">SELECT</span> t.customer_id,
+           <span class="k">sum</span>(t.amount_inr)          <span class="k">AS</span> spend_90d,
+           <span class="k">count</span>(*)                   <span class="k">AS</span> txn_90d,
+           <span class="k">count</span>(<span class="k">DISTINCT</span> t.category) <span class="k">AS</span> categories_used
+    <span class="k">FROM</span> iceberg.rsingh_spend_anl_fed.txn_fact t
+    <span class="k">WHERE</span> t.txn_date &gt; <span class="k">DATE</span> <span class="s">&#x27;2026-10-02&#x27;</span>                     <span class="c">-- 90 days ending 2026-12-31</span>
+      <span class="k">AND</span> t.txn_date &lt;= <span class="k">DATE</span> <span class="s">&#x27;2026-12-31&#x27;</span>
+      <span class="k">AND</span> t.status = <span class="s">&#x27;SUCCESS&#x27;</span>
+      <span class="k">AND</span> t.zone = <span class="s">&#x27;South&#x27;</span>                                                        <span class="c">-- region filter</span>
+      <span class="k">AND</span> t.category <span class="k">IN</span> (<span class="s">&#x27;GROCERY&#x27;</span>, <span class="s">&#x27;DINING&#x27;</span>, <span class="s">&#x27;TRAVEL&#x27;</span>, <span class="s">&#x27;ELECTRONICS&#x27;</span>, <span class="s">&#x27;APPAREL&#x27;</span>) <span class="c">-- category filter</span>
+    <span class="k">GROUP</span> <span class="k">BY</span> t.customer_id
+),
+tiered <span class="k">AS</span> (
+    <span class="k">SELECT</span> customer_id, spend_90d, txn_90d, categories_used,
+           <span class="k">CASE</span> <span class="k">WHEN</span> spend_90d &gt;= <span class="n">600000</span> <span class="k">THEN</span> <span class="s">&#x27;PLATINUM&#x27;</span>
+                <span class="k">WHEN</span> spend_90d &gt;= <span class="n">210000</span> <span class="k">THEN</span> <span class="s">&#x27;GOLD&#x27;</span>
+                <span class="k">ELSE</span> <span class="s">&#x27;SILVER&#x27;</span> <span class="k">END</span> <span class="k">AS</span> tier
+    <span class="k">FROM</span> cust_90d
+)
+<span class="k">SELECT</span> t.tier,
+       p.segment,
+       p.home_state,
+       <span class="k">CASE</span> <span class="k">WHEN</span> p.country_of_residence = <span class="s">&#x27;IN&#x27;</span> <span class="k">THEN</span> <span class="s">&#x27;RESIDENT&#x27;</span> <span class="k">ELSE</span> <span class="s">&#x27;NRI&#x27;</span> <span class="k">END</span> <span class="k">AS</span> residence,
+       <span class="k">count</span>(*)                          <span class="k">AS</span> customers,
+       <span class="k">sum</span>(t.txn_90d)                    <span class="k">AS</span> txns,
+       <span class="k">round</span>(<span class="k">sum</span>(t.spend_90d), <span class="n">2</span>)        <span class="k">AS</span> spend_90d,
+       <span class="k">round</span>(<span class="k">avg</span>(t.spend_90d), <span class="n">2</span>)        <span class="k">AS</span> avg_spend_per_customer,
+       <span class="k">round</span>(<span class="k">avg</span>(t.categories_used), <span class="n">2</span>)  <span class="k">AS</span> avg_categories_used
+<span class="k">FROM</span> tiered t
+<span class="k">JOIN</span> iceberg.rsingh_spend_anl_fed.customer_dim p <span class="k">ON</span> p.customer_id = t.customer_id
+<span class="k">GROUP</span> <span class="k">BY</span> t.tier, p.segment, p.home_state,
+         <span class="k">CASE</span> <span class="k">WHEN</span> p.country_of_residence = <span class="s">&#x27;IN&#x27;</span> <span class="k">THEN</span> <span class="s">&#x27;RESIDENT&#x27;</span> <span class="k">ELSE</span> <span class="s">&#x27;NRI&#x27;</span> <span class="k">END</span>
+<span class="k">ORDER</span> <span class="k">BY</span> t.tier, p.segment, p.home_state, residence</code></pre></div>
+<p class="note">Only change against D3 - AFTER: <code>JOIN iceberg.rsingh_spend_anl_fed.customer_dim</code> instead of <code>oracle.fed_demo.customer_profile</code>.</p>
+<h2>Benchmark: engine vs live read</h2>
+<div class="tw"><table class=""><thead><tr><th>D3 variant (tuned, cache on)</th><th class=num>Cold s</th><th class=num>Warm median s</th><th>Reads</th></tr></thead><tbody><tr><td><span class="chip trino">Trino</span> Oracle live</td><td class=num>11.3</td><td class=num>6.9</td><td>Iceberg + Oracle (JDBC, 1 split)</td></tr><tr><td><span class="chip trino">Trino</span> lake copy</td><td class=num>3.7</td><td class=num>2.9</td><td>Iceberg only</td></tr><tr><td><span class="chip impala">Impala</span> lake copy (AFTER)</td><td class=num>6.4</td><td class=num>2.9</td><td>Iceberg only</td></tr></tbody></table></div>
+<p>At 32 vCPU, <b>Trino on the lake copy is level with tuned Impala</b> (2.9 s each). Reading Oracle live adds about
+4 s. At production size (160 vCPU): lake copy 2.1 s warm vs 4.2 s live, so the live read adds about 2.1 s.</p>
+<h2>Where the 4 s goes (Oracle, measured on the source)</h2>
+<div class="tw"><table class=""><thead><tr><th>Part of the live read</th><th class=num>Seconds</th><th class=num>How we know</th></tr></thead><tbody><tr><td>Trino scan of customer_profile (2M rows, 84 MB)</td><td class=num>3.71</td><td class=num>Trino operator stats, mean of 3 warm runs</td></tr><tr><td>Oracle execution</td><td class=num>1.29 (35%)</td><td class=num>Oracle V$SQL; CPU 0.78 s, at most 35% of one core</td></tr><tr><td>Network round trips (81 fetches)</td><td class=num>~0.1</td><td class=num>inferred: ~1 ms per round trip in one region</td></tr><tr><td>Remainder: one connection, rows read and decoded serially</td><td class=num>~2.4</td><td class=num>inferred: Trino reads a JDBC table as one split</td></tr></tbody></table></div>
+<p>Oracle's CPU was not the limit. The limit is that the whole table comes over <b>one connection</b>. Next page fixes that.</p>
+<p class="ev">Evidence: <code>nocache_trino_cell_20261214T135116Z.json</code>, <code>prodsize_trino_cell_20261214T173545Z.json</code>, <code>source_diag_20261214T180203Z.json</code></p>
+</section><section id="p-q-d3-parallel" class="page" hidden>
+<h1>D3 with a parallel Oracle read (N=4) <span class="chip trino">Trino</span></h1>
+<p class="meta">UC2 · Hue: <i>D3 federated - parallel Oracle read (N=4)</i> · a federation technique, not an engine comparison</p>
+<h2>Purpose</h2>
+<p>Shows how to cut the cost of a live read from a slow or small source without copying the data. Same answer as D3.</p>
+<h2>The idea</h2>
+<p>Trino's Oracle connector has no read-parallelism setting: it reads a table as <b>one JDBC split</b>. So the query
+splits it: the Oracle side becomes a <code>UNION ALL</code> of 4 branches, each <code>customer_id BETWEEN a AND b</code>
+(ids are contiguous 1-2,000,000, so 500,000 rows each). Trino pushes each range down to Oracle and plans each branch
+as its own source fragment, so the 4 reads run on different workers at the same time.</p>
+<div class="code"><span class="lab">Trino</span><button class="copy" type="button">Copy</button><pre><code><span class="k">WITH</span> cust_90d <span class="k">AS</span> (                                        <span class="c">-- per customer: 90 days, South zone, 5 categories</span>
+    <span class="k">SELECT</span> t.customer_id,
+           <span class="k">sum</span>(t.amount_inr)          <span class="k">AS</span> spend_90d,
+           <span class="k">count</span>(*)                   <span class="k">AS</span> txn_90d,
+           <span class="k">count</span>(<span class="k">DISTINCT</span> t.category) <span class="k">AS</span> categories_used
+    <span class="k">FROM</span> iceberg.rsingh_spend_anl_fed.txn_fact t
+    <span class="k">WHERE</span> t.txn_date &gt; <span class="k">DATE</span> <span class="s">&#x27;2026-10-02&#x27;</span>                     <span class="c">-- 90 days ending 2026-12-31</span>
+      <span class="k">AND</span> t.txn_date &lt;= <span class="k">DATE</span> <span class="s">&#x27;2026-12-31&#x27;</span>
+      <span class="k">AND</span> t.status = <span class="s">&#x27;SUCCESS&#x27;</span>
+      <span class="k">AND</span> t.zone = <span class="s">&#x27;South&#x27;</span>                                                        <span class="c">-- region filter</span>
+      <span class="k">AND</span> t.category <span class="k">IN</span> (<span class="s">&#x27;GROCERY&#x27;</span>, <span class="s">&#x27;DINING&#x27;</span>, <span class="s">&#x27;TRAVEL&#x27;</span>, <span class="s">&#x27;ELECTRONICS&#x27;</span>, <span class="s">&#x27;APPAREL&#x27;</span>) <span class="c">-- category filter</span>
+    <span class="k">GROUP</span> <span class="k">BY</span> t.customer_id
+),
+tiered <span class="k">AS</span> (
+    <span class="k">SELECT</span> customer_id, spend_90d, txn_90d, categories_used,
+           <span class="k">CASE</span> <span class="k">WHEN</span> spend_90d &gt;= <span class="n">600000</span> <span class="k">THEN</span> <span class="s">&#x27;PLATINUM&#x27;</span>
+                <span class="k">WHEN</span> spend_90d &gt;= <span class="n">210000</span> <span class="k">THEN</span> <span class="s">&#x27;GOLD&#x27;</span>
+                <span class="k">ELSE</span> <span class="s">&#x27;SILVER&#x27;</span> <span class="k">END</span> <span class="k">AS</span> tier
+    <span class="k">FROM</span> cust_90d
+)
+<span class="k">SELECT</span> t.tier,
+       p.segment,
+       p.home_state,
+       <span class="k">CASE</span> <span class="k">WHEN</span> p.country_of_residence = <span class="s">&#x27;IN&#x27;</span> <span class="k">THEN</span> <span class="s">&#x27;RESIDENT&#x27;</span> <span class="k">ELSE</span> <span class="s">&#x27;NRI&#x27;</span> <span class="k">END</span> <span class="k">AS</span> residence,
+       <span class="k">count</span>(*)                          <span class="k">AS</span> customers,
+       <span class="k">sum</span>(t.txn_90d)                    <span class="k">AS</span> txns,
+       <span class="k">round</span>(<span class="k">sum</span>(t.spend_90d), <span class="n">2</span>)        <span class="k">AS</span> spend_90d,
+       <span class="k">round</span>(<span class="k">avg</span>(t.spend_90d), <span class="n">2</span>)        <span class="k">AS</span> avg_spend_per_customer,
+       <span class="k">round</span>(<span class="k">avg</span>(t.categories_used), <span class="n">2</span>)  <span class="k">AS</span> avg_categories_used
+<span class="k">FROM</span> tiered t
+<span class="k">JOIN</span> (
+    <span class="k">SELECT</span> customer_id, segment, home_state, country_of_residence <span class="k">FROM</span> oracle.fed_demo.customer_profile <span class="k">WHERE</span> customer_id <span class="k">BETWEEN</span> <span class="n">1</span> <span class="k">AND</span> <span class="n">500000</span>
+    <span class="k">UNION</span> <span class="k">ALL</span>
+    <span class="k">SELECT</span> customer_id, segment, home_state, country_of_residence <span class="k">FROM</span> oracle.fed_demo.customer_profile <span class="k">WHERE</span> customer_id <span class="k">BETWEEN</span> <span class="n">500001</span> <span class="k">AND</span> <span class="n">1000000</span>
+    <span class="k">UNION</span> <span class="k">ALL</span>
+    <span class="k">SELECT</span> customer_id, segment, home_state, country_of_residence <span class="k">FROM</span> oracle.fed_demo.customer_profile <span class="k">WHERE</span> customer_id <span class="k">BETWEEN</span> <span class="n">1000001</span> <span class="k">AND</span> <span class="n">1500000</span>
+    <span class="k">UNION</span> <span class="k">ALL</span>
+    <span class="k">SELECT</span> customer_id, segment, home_state, country_of_residence <span class="k">FROM</span> oracle.fed_demo.customer_profile <span class="k">WHERE</span> customer_id <span class="k">BETWEEN</span> <span class="n">1500001</span> <span class="k">AND</span> <span class="n">2000000</span>
+) p <span class="k">ON</span> p.customer_id = t.customer_id
+<span class="k">GROUP</span> <span class="k">BY</span> t.tier, p.segment, p.home_state,
+         <span class="k">CASE</span> <span class="k">WHEN</span> p.country_of_residence = <span class="s">&#x27;IN&#x27;</span> <span class="k">THEN</span> <span class="s">&#x27;RESIDENT&#x27;</span> <span class="k">ELSE</span> <span class="s">&#x27;NRI&#x27;</span> <span class="k">END</span>
+<span class="k">ORDER</span> <span class="k">BY</span> t.tier, p.segment, p.home_state, residence</code></pre></div>
+<h2>Proof it is really parallel</h2>
+<ul>
+ <li>Each Oracle scan carries its own range, 500,000 rows and 1 split.</li>
+ <li>Oracle <code>V$SQL</code>: one statement <code>CUSTOMER_ID &gt;= :1 AND CUSTOMER_ID &lt;= :2</code>, 4 executions, 2,000,000 rows in all (no repeated full read).</li>
+ <li>The scans overlap: 2.6 s span against 8.4 s of summed scan time.</li>
+ <li>Checksums: 316 rows as D3; as the analyst 51 rows (the row filter applies to every branch).</li>
+</ul>
+<h2>Benchmark (federal-trino, 10 workers)</h2>
+<div class="tw"><table class=""><thead><tr><th>D3 variant</th><th class=num>N</th><th class=num>Warm median s</th><th class=num>Cold s</th><th class=num>Live-read cost s</th><th class=num>Oracle CPU peak (one core)</th></tr></thead><tbody><tr><td>Single Oracle read (tuned D3)</td><td class=num>1</td><td class=num>4.29</td><td class=num>4.31</td><td class=num>2.27</td><td class=num>73%</td></tr><tr><td>Parallel</td><td class=num>2</td><td class=num>2.91</td><td class=num>3.00</td><td class=num>0.89</td><td class=num>77%</td></tr><tr><td><b>Parallel (saved query)</b></td><td class=num><b>4</b></td><td class=num><b>2.85</b></td><td class=num>2.93</td><td class=num><b>0.83</b></td><td class=num>156%</td></tr><tr><td>Parallel</td><td class=num>8</td><td class=num>2.89</td><td class=num>2.93</td><td class=num>0.87</td><td class=num>187% (host 101%)</td></tr><tr><td>Lake copy (floor)</td><td class=num>-</td><td class=num>2.02</td><td class=num>1.97</td><td class=num>-</td><td class=num>3%</td></tr></tbody></table></div>
+<h2>Why it flattens after N = 2</h2>
+<p>The source runs Oracle Free, which uses at most 2 CPU threads on a 2-vCPU host. Two parallel reads already keep it
+busy; at N = 8 the host hit 101% and statements queued. <b>Size N to the source's spare capacity, not to the
+warehouse.</b> On production sources run it off-peak or against a read replica.</p>
+<h2>On Hive and Impala</h2>
+<p>Not applicable: they cannot read Oracle. They read the lake copy (2.0 s on Trino is the same floor).</p>
+<p class="ev">Evidence: <code>d3_parallel_oracle_20261215T074313Z.json</code>, <code>d3_parallel_oracle_prove_N4_*.json</code></p>
+</section><section id="p-q-uc2" class="page" hidden>
+<h1>UC2 four-source federation <span class="chip trino">Trino</span></h1>
+<p class="meta">UC2 · Hue: <i>UC2 four-source federation</i> · 4.6 s, 84 rows (Hue test 2026-12-14)</p>
+<h2>Purpose</h2>
+<p>One SQL statement across four systems: Hive table (1B-row spend, Parquet), Oracle (customer master), Iceberg gold
+(customer persona, latest run) and MySQL (CRM: unresolved tickets in the same 90 days). The business question:
+for each tier, segment and persona, how many customers have open service tickets.</p>
+<div class="code"><span class="lab">Trino</span><button class="copy" type="button">Copy</button><pre><code><span class="c">-- Hive (spend) + Oracle (customer master) + Iceberg (gold customer_persona, latest run)</span>
+<span class="c">-- + MySQL (CRM interactions: unresolved tickets in the same 90 days).</span>
+<span class="k">WITH</span> bounds <span class="k">AS</span> (
+    <span class="k">SELECT</span> <span class="k">max</span>(txn_date) <span class="k">AS</span> max_d
+    <span class="k">FROM</span> hive.rsingh_spend_anl_fed.spend_event_1b
+),
+spend_90d <span class="k">AS</span> (
+    <span class="k">SELECT</span> s.cif, <span class="k">sum</span>(s.amount) <span class="k">AS</span> spend_90d, <span class="k">count</span>(*) <span class="k">AS</span> txn_90d
+    <span class="k">FROM</span> hive.rsingh_spend_anl_fed.spend_event_1b s
+    <span class="k">CROSS</span> <span class="k">JOIN</span> bounds b
+    <span class="k">WHERE</span> s.txn_date &gt; b.max_d - <span class="k">INTERVAL</span> <span class="s">&#x27;90&#x27;</span> <span class="k">DAY</span>
+      <span class="k">AND</span> s.zone = <span class="s">&#x27;South&#x27;</span>
+      <span class="k">AND</span> s.category <span class="k">IN</span> (<span class="s">&#x27;GROCERY&#x27;</span>, <span class="s">&#x27;DINING&#x27;</span>, <span class="s">&#x27;TRAVEL&#x27;</span>, <span class="s">&#x27;ELECTRONICS&#x27;</span>, <span class="s">&#x27;APPAREL&#x27;</span>)
+    <span class="k">GROUP</span> <span class="k">BY</span> s.cif
+),
+persona <span class="k">AS</span> (                                       <span class="c">-- Iceberg gold: each customer&#x27;s latest persona</span>
+    <span class="k">SELECT</span> cp.cif, cp.persona_name
+    <span class="k">FROM</span> iceberg.rsingh_spend_anl_gold.customer_persona cp
+    <span class="k">WHERE</span> cp.run_date = (<span class="k">SELECT</span> <span class="k">max</span>(run_date) <span class="k">FROM</span> iceberg.rsingh_spend_anl_gold.customer_persona)
+),
+open_tickets <span class="k">AS</span> (                                  <span class="c">-- MySQL CRM: unresolved interactions, same window</span>
+    <span class="k">SELECT</span> i.cif, <span class="k">count</span>(*) <span class="k">AS</span> open_tickets
+    <span class="k">FROM</span> mysql.fed_demo.crm_interactions i
+    <span class="k">CROSS</span> <span class="k">JOIN</span> bounds b
+    <span class="k">WHERE</span> i.resolved = <span class="n">0</span>                           <span class="c">-- MySQL BOOLEAN is tinyint(1); Trino sees tinyint</span>
+      <span class="k">AND</span> i.ts &gt; <span class="k">CAST</span>(b.max_d - <span class="k">INTERVAL</span> <span class="s">&#x27;90&#x27;</span> <span class="k">DAY</span> <span class="k">AS</span> timestamp)
+    <span class="k">GROUP</span> <span class="k">BY</span> i.cif
+)
+<span class="k">SELECT</span> <span class="k">CASE</span> <span class="k">WHEN</span> s.spend_90d &gt;= <span class="n">5000000</span> <span class="k">THEN</span> <span class="s">&#x27;PLATINUM&#x27;</span>
+            <span class="k">WHEN</span> s.spend_90d &gt;= <span class="n">1500000</span> <span class="k">THEN</span> <span class="s">&#x27;GOLD&#x27;</span>
+            <span class="k">ELSE</span> <span class="s">&#x27;SILVER&#x27;</span> <span class="k">END</span>                          <span class="k">AS</span> tier,
+       p.segment,
+       coalesce(pe.persona_name, <span class="s">&#x27;UNPROFILED&#x27;</span>)         <span class="k">AS</span> persona_name,
+       <span class="k">count</span>(*)                                        <span class="k">AS</span> customers,
+       <span class="k">round</span>(<span class="k">sum</span>(s.spend_90d), <span class="n">2</span>)                      <span class="k">AS</span> spend_90d,
+       <span class="k">count</span>(o.cif)                                    <span class="k">AS</span> customers_with_open_tickets,
+       coalesce(<span class="k">sum</span>(o.open_tickets), <span class="n">0</span>)                <span class="k">AS</span> open_tickets
+<span class="k">FROM</span> spend_90d s
+<span class="k">JOIN</span> oracle.fed_demo.customer_profile_p1 p <span class="k">ON</span> p.cif = s.cif
+<span class="k">LEFT</span> <span class="k">JOIN</span> persona pe                    <span class="k">ON</span> pe.cif = s.cif
+<span class="k">LEFT</span> <span class="k">JOIN</span> open_tickets o                <span class="k">ON</span> o.cif = s.cif
+<span class="k">GROUP</span> <span class="k">BY</span> <span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>
+<span class="k">ORDER</span> <span class="k">BY</span> <span class="n">1</span>, <span class="n">2</span>, <span class="n">4</span> <span class="k">DESC</span></code></pre></div>
+<h2>What happens at each source</h2>
+<ul>
+ <li><b>MySQL:</b> Trino pushes <code>resolved = 0</code> down, so MySQL returns 89,319 of 300,000 rows (0.21 s scan).</li>
+ <li><b>Oracle:</b> <code>customer_profile_p1</code>, 196,932 rows in 0.49 s; only the projected columns are read.</li>
+ <li><b>Iceberg / Hive:</b> read in parallel by all workers.</li>
+</ul>
+<h2>On Hive and Impala</h2>
+<p>Not possible as one query: they reach neither Oracle nor MySQL. The equivalent needs two copy pipelines first.</p>
+<p class="ev">Evidence: <code>source_diag_20261214T180203Z.json</code>, <code>hue_saved_queries_test_*.json</code>, <code>rows_uc2_four_source.csv</code></p>
+</section><section id="p-q-d4" class="page" hidden>
+<h1>D4 heavy query <span class="chip trino">Trino</span><span class="chip impala">Impala</span><span class="chip hive">Hive</span></h1>
+<p class="meta">UC3 / D4-D5 · Hue: <i>D4 heavy - BEFORE / AFTER</i> (Trino), <i>D4 direct - BEFORE / AFTER</i> (Impala, Hive)</p>
+<h2>Purpose</h2>
+<p>The heavy analytical query: 24 months of successful transactions (1,370,293,929 rows) joined with four dimensions,
+aggregated by zone, category group, segment, merchant type and month, then RANK, a 3-month moving average and a zone
+total as window functions. Plain ANSI SQL that runs <b>unchanged</b> on all three engines.</p>
+<div class="tabs"><div class="tabbar" role="tablist"><button type="button" class="tab trino" data-g="d4" data-t="d4-0" aria-selected="true">Trino</button><button type="button" class="tab impala" data-g="d4" data-t="d4-1" aria-selected="false">Impala</button><button type="button" class="tab hive" data-g="d4" data-t="d4-2" aria-selected="false">Hive</button></div><div class="pane" id="d4-0"><div class="code"><span class="lab">Trino (BEFORE = AFTER)</span><button class="copy" type="button">Copy</button><pre><code><span class="k">WITH</span> monthly <span class="k">AS</span> (
+    <span class="k">SELECT</span> g.zone                                       <span class="k">AS</span> zone,
+           cd.category_group                            <span class="k">AS</span> category_group,
+           c.segment                                    <span class="k">AS</span> segment,
+           <span class="k">CASE</span> <span class="k">WHEN</span> t.merchant_id <span class="k">IS</span> <span class="k">NULL</span> <span class="k">THEN</span> <span class="s">&#x27;NO_MERCHANT&#x27;</span>
+                <span class="k">WHEN</span> m.is_online <span class="k">THEN</span> <span class="s">&#x27;ONLINE&#x27;</span> <span class="k">ELSE</span> <span class="s">&#x27;OFFLINE&#x27;</span> <span class="k">END</span> <span class="k">AS</span> merchant_type,
+           year(t.txn_date) * <span class="n">100</span> + month(t.txn_date)    <span class="k">AS</span> txn_ym,
+           <span class="k">SUM</span>(t.amount_inr)                            <span class="k">AS</span> total_amt,
+           <span class="k">AVG</span>(t.amount_inr)                            <span class="k">AS</span> avg_amt,
+           <span class="k">COUNT</span>(*)                                     <span class="k">AS</span> txn_cnt,
+           <span class="k">SUM</span>(t.cashback_inr)                          <span class="k">AS</span> cashback_amt,
+           <span class="k">AVG</span>(t.risk_score)                            <span class="k">AS</span> avg_risk
+    <span class="k">FROM</span> rsingh_spend_anl_fed.txn_fact t
+    <span class="k">JOIN</span> rsingh_spend_anl_fed.customer_dim c   <span class="k">ON</span> c.customer_id = t.customer_id
+    <span class="k">JOIN</span> rsingh_spend_anl_fed.geo_dim g        <span class="k">ON</span> g.state = t.state <span class="k">AND</span> g.city = t.city
+    <span class="k">JOIN</span> rsingh_spend_anl_fed.category_dim cd  <span class="k">ON</span> cd.category = t.category
+    <span class="k">LEFT</span> <span class="k">JOIN</span> rsingh_spend_anl_fed.merchant_dim m <span class="k">ON</span> m.merchant_id = t.merchant_id
+    <span class="k">WHERE</span> t.status = <span class="s">&#x27;SUCCESS&#x27;</span>
+      <span class="k">AND</span> t.txn_date &gt;= <span class="k">DATE</span> <span class="s">&#x27;2025-01-01&#x27;</span> <span class="k">AND</span> t.txn_date &lt; <span class="k">DATE</span> <span class="s">&#x27;2027-01-01&#x27;</span>
+    <span class="k">GROUP</span> <span class="k">BY</span> g.zone, cd.category_group, c.segment,
+             <span class="k">CASE</span> <span class="k">WHEN</span> t.merchant_id <span class="k">IS</span> <span class="k">NULL</span> <span class="k">THEN</span> <span class="s">&#x27;NO_MERCHANT&#x27;</span>
+                  <span class="k">WHEN</span> m.is_online <span class="k">THEN</span> <span class="s">&#x27;ONLINE&#x27;</span> <span class="k">ELSE</span> <span class="s">&#x27;OFFLINE&#x27;</span> <span class="k">END</span>,
+             year(t.txn_date) * <span class="n">100</span> + month(t.txn_date)
+)
+<span class="k">SELECT</span> zone, category_group, segment, merchant_type, txn_ym, total_amt, avg_amt, txn_cnt, cashback_amt, avg_risk,
+       <span class="k">RANK</span>() <span class="k">OVER</span> (<span class="k">PARTITION</span> <span class="k">BY</span> zone, txn_ym <span class="k">ORDER</span> <span class="k">BY</span> total_amt <span class="k">DESC</span>)                       <span class="k">AS</span> rank_in_zone_month,
+       <span class="k">AVG</span>(total_amt) <span class="k">OVER</span> (<span class="k">PARTITION</span> <span class="k">BY</span> zone, category_group, segment, merchant_type
+                            <span class="k">ORDER</span> <span class="k">BY</span> txn_ym <span class="k">ROWS</span> <span class="k">BETWEEN</span> <span class="n">2</span> <span class="k">PRECEDING</span> <span class="k">AND</span> <span class="k">CURRENT</span> <span class="k">ROW</span>)       <span class="k">AS</span> moving_avg_3m,
+       <span class="k">SUM</span>(total_amt) <span class="k">OVER</span> (<span class="k">PARTITION</span> <span class="k">BY</span> zone, txn_ym)                                       <span class="k">AS</span> zone_month_total
+<span class="k">FROM</span> monthly
+<span class="k">ORDER</span> <span class="k">BY</span> zone, txn_ym, rank_in_zone_month, category_group, segment, merchant_type</code></pre></div></div><div class="pane" id="d4-1" hidden><div class="code"><span class="lab">Impala</span><button class="copy" type="button">Copy</button><pre><code><span class="k">SET</span> MT_DOP=<span class="n">16</span>;        <span class="c">-- AFTER only</span>
+<span class="k">SET</span> ENABLE_TUPLE_CACHE=<span class="n">0</span>;
+<span class="c">-- then the same D4 SQL</span></code></pre></div><p class='note'>Then the same D4 SQL as on the Trino tab, unchanged.</p></div><div class="pane" id="d4-2" hidden><div class="code"><span class="lab">Hive</span><button class="copy" type="button">Copy</button><pre><code><span class="k">SET</span> hive.query.results.cache.enabled=false;
+<span class="c">-- then the same D4 SQL</span></code></pre></div><p class='note'>No Hive setting was kept: AFTER = BEFORE.</p></div></div>
+<h2>Output on each engine</h2>
+<p>8,640 rows, 1,370,293,929 transactions, total 4,592,296,344,207 on every engine. <b>One known difference:</b> the
+per-row <code>avg_amt</code> / <code>avg_risk</code> may differ by one rounding unit between Hive and Trino (they round
+<code>AVG</code> differently); the checksum rule allows exactly that.</p>
+<h2>Benchmark (equal compute, 32 vCPU)</h2>
+<figure class="bars"><figcaption>D4 AFTER, 2026-12-14</figcaption><div class="br"><div class="bl"><span class="dot hive"></span>Hive</div><div class="bt"><div class="bar cold" style="width:100.0%"></div><span class="bv">cold 201 s</span><div class="bar warm hive" style="width:92.6%"></div><span class="bv">warm 186.1 s</span></div></div><div class="br"><div class="bl"><span class="dot impala"></span>Impala (MT_DOP=16)</div><div class="bt"><div class="bar cold" style="width:18.7%"></div><span class="bv">cold 37.5 s</span><div class="bar warm impala" style="width:17.0%"></div><span class="bv">warm 34.1 s</span></div></div><div class="br"><div class="bl"><span class="dot trino"></span>Trino</div><div class="bt"><div class="bar cold" style="width:42.1%"></div><span class="bv">cold 84.6 s</span><div class="bar warm trino" style="width:40.6%"></div><span class="bv">warm 81.6 s</span></div></div></figure>
+<div class="tw"><table class=""><thead><tr><th>Engine</th><th class=num>BEFORE median s</th><th class=num>AFTER median s</th><th class=num>Gain</th><th class=num>CPU s AFTER</th><th>Peak memory GB</th><th>Kept</th></tr></thead><tbody><tr><td><span class="chip hive">Hive</span></td><td class=num>192.0</td><td class=num>186.9</td><td class=num>1.03x</td><td class=num>3,897</td><td>not measurable (LLAP)</td><td>none</td></tr><tr><td><span class="chip impala">Impala</span></td><td class=num>212.6</td><td class=num>35.3</td><td class=num><b>6.0x</b></td><td class=num>892</td><td>7.3</td><td>MT_DOP=16</td></tr><tr><td><span class="chip trino">Trino</span></td><td class=num>83.0</td><td class=num>81.8</td><td class=num>1.01x</td><td class=num>2,384</td><td>5.3</td><td>none</td></tr></tbody></table></div>
+<h2>Why MT_DOP=16 transformed Impala</h2>
+<p>D4 is CPU-bound (joins and a big aggregation over 1.37B rows). With <code>MT_DOP=0</code> Impala runs about one
+thread per fragment per node, so on 2 executors most of the 32 cores sat idle: 212 s. <code>MT_DOP=16</code> gives
+each fragment many threads (capped at 12 cores per node): CPU rose 567 → 892 s because more cores were busy, and wall
+time fell to 35 s. Trino already ran multi-threaded by default, which is why untuned Trino beat untuned Impala 2.9x.</p>
+<h2>Why nothing helped Trino D4</h2>
+<div class="tw"><table class=""><thead><tr><th>Step</th><th class=num>D4 median s</th><th class=num>Effect</th></tr></thead><tbody><tr><td>BEFORE (default)</td><td class=num>83.0</td><td class=num>-</td></tr><tr><td><code>task_concurrency=16</code> (single run)</td><td class=num>84.4</td><td class=num>none</td></tr><tr><td><code>join_distribution_type=BROADCAST</code></td><td class=num>84.8</td><td class=num>none: the joins were already broadcast</td></tr><tr><td>Pre-aggregate the fact before the joins (rewrite)</td><td class=num>502.0</td><td class=num><b>6.1x slower</b>, rejected</td></tr><tr><td>AFTER (nothing kept)</td><td class=num>81.8</td><td class=num>1.01x = noise</td></tr></tbody></table></div>
+<p><b>Why the pre-aggregation failed:</b> the D4 grouping keys (zone, category group, segment) come from the dimensions,
+so the fact can only be pre-grouped by customer, city, category, merchant type and month. That cuts rows only 2.1x
+(56.0M → 26.8M per month) but builds a hash table of hundreds of millions of groups: peak memory 101.7 GB vs 5.3 GB,
+5,472 CPU s vs about 2,400. It cost far more than the join work it saved. Hive's split-size change
+(<code>tez.grouping.min-size</code>, 187.3 s) also gave nothing.</p>
+<h2>At production size: scaling</h2>
+<p>Trino 10 workers: <b>19.1 s</b> warm (cold 20.5), 4.3x faster than at 32 vCPU for 5x the compute, same CPU seconds.
+Impala keeps one 32-vCPU group per query: 47.7 s warm (runs 38.8-48.2 s). Trino scales one query; Impala scales
+concurrency.</p>
+<p class="ev">Evidence: <code>grid_20261214T130925Z.json</code>, <code>tuning_trino_single_20261214T110314Z.json</code>, <code>trino_explain_analyze_d4_2b.txt</code>, <code>prodsize_*_cell_*.json</code></p>
+</section><section id="p-q-d4-mv" class="page" hidden>
+<h1>D4 on the materialized view <span class="chip trino">Trino</span></h1>
+<p class="meta">UC3 · Hue: <i>D4 on the materialized view (pre-aggregation, labelled)</i> · 1.6 s in Hue; 0.6 s warm in the benchmark</p>
+<h2>Purpose</h2>
+<p>Shows the honest route to 10x and beyond: pre-compute D4's monthly aggregate (8,640 rows) into
+<code>mv_d4_monthly</code> and run only the window functions on top.</p>
+<div class="code"><span class="lab">Trino</span><button class="copy" type="button">Copy</button><pre><code><span class="k">WITH</span> monthly <span class="k">AS</span> (<span class="k">SELECT</span> * <span class="k">FROM</span> iceberg.rsingh_spend_anl_fed.mv_d4_monthly)
+<span class="k">SELECT</span> zone, category_group, segment, merchant_type, txn_ym, total_amt, avg_amt, txn_cnt, cashback_amt, avg_risk,
+       <span class="k">RANK</span>() <span class="k">OVER</span> (<span class="k">PARTITION</span> <span class="k">BY</span> zone, txn_ym <span class="k">ORDER</span> <span class="k">BY</span> total_amt <span class="k">DESC</span>)                       <span class="k">AS</span> rank_in_zone_month,
+       <span class="k">AVG</span>(total_amt) <span class="k">OVER</span> (<span class="k">PARTITION</span> <span class="k">BY</span> zone, category_group, segment, merchant_type
+                            <span class="k">ORDER</span> <span class="k">BY</span> txn_ym <span class="k">ROWS</span> <span class="k">BETWEEN</span> <span class="n">2</span> <span class="k">PRECEDING</span> <span class="k">AND</span> <span class="k">CURRENT</span> <span class="k">ROW</span>)       <span class="k">AS</span> moving_avg_3m,
+       <span class="k">SUM</span>(total_amt) <span class="k">OVER</span> (<span class="k">PARTITION</span> <span class="k">BY</span> zone, txn_ym)                                       <span class="k">AS</span> zone_month_total
+<span class="k">FROM</span> monthly
+<span class="k">ORDER</span> <span class="k">BY</span> zone, txn_ym, rank_in_zone_month, category_group, segment, merchant_type</code></pre></div>
+<div class="tw"><table class=""><thead><tr><th></th><th class=num>Cold s</th><th class=num>Warm s</th><th class=num>vs Hive D4</th><th class=num>vs Impala D4</th></tr></thead><tbody><tr><td>D4 on the MV (2 workers, 2026-12-12)</td><td class=num>0.8</td><td class=num>0.6</td><td class=num>328x</td><td class=num>398x</td></tr></tbody></table></div>
+<div class="box warn"><div class="bh">Always label it</div><p>It is acceleration by pre-aggregation, not engine speed. The view took 81.2 s to refresh and is only as fresh as its last refresh, so it must be refreshed after each load. Impala's tuple cache gives a similar effect on a repeat (1.3 s).</p></div>
+<p class="ev">Evidence: <code>rfd2b_bench_20261213_050815.json</code></p>
+</section><section id="p-q-gov" class="page" hidden>
+<h1>Governance: masking and row filter <span class="chip trino">Trino</span><span class="chip impala">Impala</span></h1>
+<p class="meta">UC6 · run each query once as the analyst (<code>federal02</code>, private window) and once as the manager</p>
+<h2>Purpose</h2>
+<p>One set of Ranger policies protects the same data on every engine and on every path (Hue, dashboards, API):
+hashed email and name, last-4 card, year-only onboard date, and a row filter that limits the analyst to US customers.</p>
+<div class="tabs"><div class="tabbar" role="tablist"><button type="button" class="tab trino" data-g="gov" data-t="gov-0" aria-selected="true">Trino: Oracle</button><button type="button" class="tab trino" data-g="gov" data-t="gov-1" aria-selected="false">Trino: lake</button><button type="button" class="tab impala" data-g="gov" data-t="gov-2" aria-selected="false">Impala: lake</button></div><div class="pane" id="gov-0"><div class="code"><span class="lab">Trino, Oracle</span><button class="copy" type="button">Copy</button><pre><code><span class="k">SELECT</span> customer_id, full_name, email, credit_card, country_of_residence <span class="k">FROM</span> oracle.fed_demo.customer_profile <span class="k">WHERE</span> customer_id <span class="k">IN</span> (<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">51</span>, <span class="n">1872705</span>, <span class="n">491875</span>) <span class="k">ORDER</span> <span class="k">BY</span> customer_id</code></pre></div></div><div class="pane" id="gov-1" hidden><div class="code"><span class="lab">Trino, Iceberg</span><button class="copy" type="button">Copy</button><pre><code><span class="k">SELECT</span> * <span class="k">FROM</span> (<span class="k">SELECT</span> customer_id, full_name, email, mobile, credit_card, onboard_date <span class="k">FROM</span> iceberg.rsingh_spend_anl_fed.customer_dim <span class="k">WHERE</span> customer_id <span class="k">IN</span> (<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">51</span>, <span class="n">1872705</span>, <span class="n">491875</span>) <span class="k">ORDER</span> <span class="k">BY</span> customer_id) x</code></pre></div></div><div class="pane" id="gov-2" hidden><div class="code"><span class="lab">Impala</span><button class="copy" type="button">Copy</button><pre><code><span class="k">SELECT</span> customer_id, full_name, email, mobile, credit_card, onboard_date <span class="k">FROM</span> rsingh_spend_anl_fed.customer_dim <span class="k">WHERE</span> customer_id <span class="k">IN</span> (<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">51</span>, <span class="n">1872705</span>, <span class="n">491875</span>) <span class="k">ORDER</span> <span class="k">BY</span> customer_id</code></pre></div></div></div>
+<h2>Output: manager vs analyst</h2>
+<div class="tw"><table class=""><thead><tr><th>Who</th><th>Rows</th><th>email / full_name</th><th>credit_card</th><th>onboard_date</th></tr></thead><tbody><tr><td>Manager</td><td>6 customers</td><td>clear</td><td>clear</td><td>full date</td></tr><tr><td>Analyst</td><td>1 (customer 51, US)</td><td>hashed</td><td><code>XXXXXXXXXXXX8427</code></td><td>year only (2017-01-01)</td></tr></tbody></table></div>
+<h2>Differences between engines</h2>
+<ul>
+ <li><b>Same rows and same masks</b> on Trino, Impala and Hive (15/15 checks).</li>
+ <li><b>Hash format differs:</b> Trino gives a 16-byte base64 value, Impala a 64-hex SHA-256. Both hide the value, but masked values cannot be joined across engines.</li>
+ <li>The year-only mask uses one expression valid in all three engines: <code>CAST(concat(CAST(year(col) AS varchar(4)), '-01-01') AS date)</code>.</li>
+ <li>In D3 the analyst gets 51 rows and 21,810 US customers on every engine; the manager 316 rows.</li>
+ <li>RBAC: the analyst selecting a MySQL table outside the policy gets Access Denied.</li>
+</ul>
+<p class="ev">Evidence: <code>governance_after_federal_trino_20261214_230312.json</code>, <code>d3_by_user_20261214T063123Z.json</code>, <code>GOVERNANCE.md</code></p>
+</section><section id="p-q-d6" class="page" hidden>
+<h1>D6 consumption per user <span class="chip trino">Trino</span></h1>
+<p class="meta">UC3 / D6 · Hue: <i>D6 consumption per user (durable query log)</i> · 0.8 s · run <code>capture_query_log.py</code> first</p>
+<h2>Purpose</h2>
+<p>Who used how much: queries, wall time, CPU seconds, peak memory and data read per user and source. Trino's
+coordinator forgets history on restart, so the PoC copies it into an Iceberg table (<code>trino_query_log</code>).</p>
+<div class="code"><span class="lab">Trino</span><button class="copy" type="button">Copy</button><pre><code><span class="k">SELECT</span> query_user, coalesce(source, <span class="s">&#x27;&#x27;</span>) <span class="k">AS</span> source, <span class="k">count</span>(*) <span class="k">AS</span> queries, <span class="k">round</span>(<span class="k">sum</span>(wall_ms) / 1e3, <span class="n">1</span>) <span class="k">AS</span> wall_s,
+       <span class="k">round</span>(<span class="k">sum</span>(cpu_ms) / 1e3, <span class="n">1</span>) <span class="k">AS</span> cpu_s, <span class="k">round</span>(<span class="k">max</span>(peak_user_memory_bytes) / 1e9, <span class="n">3</span>) <span class="k">AS</span> peak_mem_gb,
+       <span class="k">round</span>(<span class="k">sum</span>(physical_input_bytes) / 1e9, <span class="n">2</span>) <span class="k">AS</span> read_gb
+<span class="k">FROM</span> iceberg.rsingh_spend_anl_fed.trino_query_log <span class="k">GROUP</span> <span class="k">BY</span> <span class="n">1</span>, <span class="n">2</span> <span class="k">ORDER</span> <span class="k">BY</span> <span class="n">1</span>, <span class="n">2</span></code></pre></div>
+<h2>Per query, the heavy one</h2>
+<p>Trino D4: 2,369 CPU s, 3.94 GB peak memory, 15.0 GB read (2 workers, 2026-12-12).</p>
+<h2>On Impala and Hive</h2>
+<p>Impala: <code>sys.impala_query_log</code> gives per-node peak memory and bytes read; CPU only in the profile. Hive
+(LLAP): CPU and bytes read from Tez counters; per-query memory is not measurable in LLAP mode.</p>
+<p class="ev">Evidence: <code>d6_per_user_20261214T054814Z.json</code>, <code>federation/rfd/d6_consumption.sql</code></p>
+</section><section id="p-q-stories" class="page" hidden>
+<h1>Data stories <span class="chip trino">Trino</span></h1>
+<p class="meta">UC7 · Hue: <i>Data story 1-3</i> · 0.9 s, 1.1 s, 1.5 s</p>
+<p>The data is synthetic; three business stories were planted so the dashboards have something real to find. Run the
+query behind a visual to show it is the same data.</p>
+<h2>1. UPI outage: failure rate 9% (normal ~2%), Maharashtra, Aug-2025</h2><div class="code"><span class="lab">Trino</span><button class="copy" type="button">Copy</button><pre><code><span class="k">SELECT</span> state, date_trunc(<span class="s">&#x27;month&#x27;</span>, txn_date) m, <span class="k">avg</span>(<span class="k">CASE</span> <span class="k">WHEN</span> status=<span class="s">&#x27;FAILED&#x27;</span> <span class="k">THEN</span> <span class="k">CAST</span>(<span class="n">1</span> <span class="k">AS</span> DOUBLE) <span class="k">ELSE</span> <span class="n">0</span> <span class="k">END</span>) <span class="k">FROM</span> iceberg.rsingh_spend_anl_fed.txn_fact <span class="k">WHERE</span> channel <span class="k">LIKE</span> <span class="s">&#x27;UPI%&#x27;</span> <span class="k">AND</span> txn_date <span class="k">BETWEEN</span> <span class="k">DATE</span> <span class="s">&#x27;2025-06-01&#x27;</span> <span class="k">AND</span> <span class="k">DATE</span> <span class="s">&#x27;2025-10-31&#x27;</span> <span class="k">GROUP</span> <span class="k">BY</span> <span class="n">1</span>, <span class="n">2</span> <span class="k">ORDER</span> <span class="k">BY</span> <span class="n">3</span> <span class="k">DESC</span> <span class="k">LIMIT</span> <span class="n">5</span></code></pre></div><h2>2. Festive travel surge: TRAVEL share x2.5, South zone, Oct-Nov</h2><div class="code"><span class="lab">Trino</span><button class="copy" type="button">Copy</button><pre><code><span class="k">SELECT</span> zone, month(txn_date) mo, <span class="k">sum</span>(<span class="k">CASE</span> <span class="k">WHEN</span> category=<span class="s">&#x27;TRAVEL&#x27;</span> <span class="k">THEN</span> <span class="n">1</span> <span class="k">ELSE</span> <span class="n">0</span> <span class="k">END</span>) * <span class="n">100.0</span> / <span class="k">count</span>(*) <span class="k">FROM</span> iceberg.rsingh_spend_anl_fed.txn_fact <span class="k">WHERE</span> txn_date <span class="k">BETWEEN</span> <span class="k">DATE</span> <span class="s">&#x27;2025-08-01&#x27;</span> <span class="k">AND</span> <span class="k">DATE</span> <span class="s">&#x27;2025-12-31&#x27;</span> <span class="k">GROUP</span> <span class="k">BY</span> <span class="n">1</span>, <span class="n">2</span> <span class="k">ORDER</span> <span class="k">BY</span> <span class="n">1</span>, <span class="n">2</span></code></pre></div><h2>3. ATM decline: cash withdrawals fall to 45% of their Jan-2024 share by Dec-2026</h2><div class="code"><span class="lab">Trino</span><button class="copy" type="button">Copy</button><pre><code><span class="k">SELECT</span> date_trunc(<span class="s">&#x27;month&#x27;</span>, txn_date) m, <span class="k">sum</span>(<span class="k">CASE</span> <span class="k">WHEN</span> channel=<span class="s">&#x27;ATM&#x27;</span> <span class="k">THEN</span> <span class="n">1</span> <span class="k">ELSE</span> <span class="n">0</span> <span class="k">END</span>) * <span class="n">100.0</span> / <span class="k">count</span>(*) <span class="k">FROM</span> iceberg.rsingh_spend_anl_fed.txn_fact <span class="k">GROUP</span> <span class="k">BY</span> <span class="n">1</span> <span class="k">ORDER</span> <span class="k">BY</span> <span class="n">1</span></code></pre></div><p class="ev">Evidence: <code>DATA_STORIES.md</code></p></section></main></div><script>
+const pages=[...document.querySelectorAll('.page')],links=[...document.querySelectorAll('nav a')];
+function show(){const id=(location.hash||'#home').slice(1);const p=document.getElementById('p-'+id)||document.getElementById('p-home');
+pages.forEach(x=>x.hidden=x!==p);links.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+p.id.slice(2)));
+document.querySelector('nav').classList.remove('open');window.scrollTo(0,0);}
+addEventListener('hashchange',show);show();
+document.addEventListener('click',e=>{const b=e.target.closest('.copy');if(b){const t=b.parentElement.querySelector('code').textContent;
+navigator.clipboard.writeText(t).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1200)},()=>{b.textContent='Select + copy'});return}
+const t=e.target.closest('.tab');if(t){document.querySelectorAll('.tab[data-g="'+t.dataset.g+'"]').forEach(x=>{x.setAttribute('aria-selected',x===t);
+document.getElementById(x.dataset.t).hidden=x!==t});return}
+if(e.target.closest('.menu'))document.querySelector('nav').classList.toggle('open');
+if(e.target.closest('.theme')){const r=document.documentElement,d=r.dataset.theme==='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);
+r.dataset.theme=d?'light':'dark';try{localStorage.setItem('rfd-hub-theme',r.dataset.theme)}catch(_){}}});
+try{const t=localStorage.getItem('rfd-hub-theme');if(t)document.documentElement.dataset.theme=t}catch(_){}
+</script></body></html>

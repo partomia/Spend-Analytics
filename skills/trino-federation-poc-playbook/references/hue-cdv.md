@@ -17,3 +17,12 @@
 - Pre-aggregates behind slow visuals are labelled (they cut first loads from 19-55 s to 1-4 s here); compare only the
   visuals they back; other visuals may come from CDV's result cache.
 - When a warehouse is replaced: repoint both connections, re-verify every visual and the analyst view.
+
+## Running the demo in Hue as a test user
+- Sign in from a private window as that user and run `SELECT current_user` first; a reused SSO session runs as
+  the admin (no masks, all rows).
+- A non-admin user needs metadata grants before Hue can run anything (catalog `hive` + `hive.default`,
+  `information_schema` select, cm_hive `read` for ShowSchemas/ShowTables): see `governance-ranger.md`.
+- Hue sends the editor buffer as one statement unless statements end with `;` (Trino SYNTAX_ERROR); run one
+  statement at a time.
+- A statement that UNIONs a table the user is denied fails as a whole: keep deliberate denials in their own query.

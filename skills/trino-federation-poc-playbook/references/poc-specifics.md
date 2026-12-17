@@ -33,5 +33,8 @@ names (trino-vw, trino-vw-old, impala-vw, hive-vw, poc_admin, analyst01/02, poc_
   (902 CPU s). Scaling D4 81.6 -> 19.1 s for 5x compute.
 - Sources: Oracle execution 35% of the 3.71 s D3 live scan; parallel range reads D3 4.29 -> 2.85 s (N = 4), lake 2.02 s.
 - D7 API: 316 rows in 6.9 s (Trino 4.1 s); load p50 7.76 s at concurrency 2, 13.92 s at 4 (one 1-vCPU replica).
-- Governance: 15/15 checks passed on the new warehouse; analyst 51 rows, manager 316, on every path.
+- Governance: 15/15 checks passed on the new warehouse; analyst 51 rows, manager 316, on every path. 17
+  `rsingh-rfd-*` policies; 15-17 (2026-12-17) are metadata grants so `federal02` can use Hue on Trino.
+- Demo hub: `docs/demo_hub/RFD_Demo_Hub.html` (built by `build_demo_hub.py` from the Hue SQL copies): queries,
+  purpose, per-engine output differences, benchmarks, tuning, warm vs cold.
 - Client fetch (side study): 1M rows ~7.1 s on one connection; 1.47 s with 8 parallel connections.
