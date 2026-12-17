@@ -646,7 +646,7 @@ federation/rfd/api/trino_rest.sh analyst "SELECT count(*) FROM mysql.fed_demo.cr
 DP_START = code("""cd ~/Downloads/py_aws/Spend-Analytics
 set -a; source .env; set +a
 .venv/bin/uvicorn --app-dir federation/rfd/api dataproduct_api:app --host 127.0.0.1 --port 8088""",
-  "Terminal 1: start the gateway (leave it running; Ctrl+C stops it). Swagger UI: http://127.0.0.1:8088/docs")
+  "Terminal 1: start the gateway (leave it running; Ctrl+C stops it). Swagger UI: http://127.0.0.1:8088/docs. If it says address already in use, a gateway is already running: use it, or stop it with pkill -f dataproduct_api")
 DP_CALLS = code("""cd ~/Downloads/py_aws/Spend-Analytics
 set -a; source .env; set +a
 A=http://127.0.0.1:8088
