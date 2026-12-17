@@ -14,6 +14,9 @@ range in its query: a month_start / txn_date filter, or the view's own rolling 9
   .venv/bin/python dataviz/build_rfd_dashboards.py --verify     # every visual through the CDV Data API, timed
   .venv/bin/python dataviz/build_rfd_dashboards.py --analyst    # "RFD PoC - Governance (analyst)": connection
                                                                 # as FED_ANALYST_USER, dataset, import, verify
+  .venv/bin/python dataviz/build_rfd_dashboards.py --per-user   # "RFD PoC - Governance (per-user login)": connection
+                                                                # as the PoC user with IMPERSONATION: each query
+                                                                # runs as the signed-in CDV user (their own Ranger)
 
 Needs SPEND_CDV_URL / SPEND_CDV_API_KEY and the Trino settings in .env. Secrets are never printed.
 """
@@ -240,6 +243,52 @@ def analyst_dashboard() -> dict:
             "sheets": sheets}
 
 
+PERUSER_CONNECTION = "rsingh-rfd-poc-trino-peruser"
+PERUSER_DS = {"rfd_360_pu": ("RFD PoC - Customer spend 360 (per-user login)", "v_customer_spend_360", {"customer_id"})}
+PERUSER_OUT = ROOT / "dataviz" / "rfd_dashboards_peruser.json"
+
+
+def peruser_dashboard() -> dict:
+    """The Governance dashboard again, on a connection that runs each query as the signed-in CDV user."""
+    gov = next(d for d in DASHBOARDS if d["key"] == "rfd-governance")
+    sheets = [(s, [{**v, "ds": "rfd_360_pu"} for v in items]) for s, items in gov["sheets"]]
+    return {**gov, "key": "rfd-governance-peruser", "pk": 9005, "vpk": 9700, "ds": "rfd_360_pu",
+            "title": "RFD PoC - Governance (per-user login)",
+            "subtitle": f"One dashboard for everyone: the connection {PERUSER_CONNECTION} runs each query as the "
+                        "signed-in user (impersonation), so Ranger applies that user's masks and row filter. "
+                        "Open it as the manager and as the analyst",
+            "sheets": sheets}
+
+
+def peruser_connection(viz) -> int:
+    """Create or update the CDV Trino connection that logs in as the PoC user (TRINO_USER, allowed by Ranger to
+    impersonate) and runs every query as the signed-in CDV user. USER_DEPENDENT_CACHE keeps one user's cached
+    results from being served to another; the result cache is off as well, so every view goes to Trino."""
+    params = {"HOST": os.environ["TRINO_HOST"], "PORT": str(os.environ["TRINO_PORT"]),
+              "USERNAME": os.environ["TRINO_USER"], "CONNECTIONNAME_EXTENDED": "cdw-trino", "SOCK": "ssl",
+              "AUTH": "ldap", "SSLCERT_NAME_MISMATCH": False, "SOCKET_TIMEOUT": 600, "CONCURRENCY": 20,
+              "CONCURRENCY_USER": 5, "QUERY_TIMEOUT": 300, "QUERY_LOADING_WARNING_SECONDS": 20,
+              "IMPERSONATION": True, "USER_DEPENDENT_CACHE": True, "CACHE": {"ENABLED": 0, "RETENTION": 0}}
+    return upsert_connection(viz, PERUSER_CONNECTION, params, os.environ["TRINO_PASSWORD"])
+
+
+def upsert_connection(viz, name: str, params: dict, password: str) -> int:
+    """Create or update a CDV connection by name. The password is sent, never printed."""
+    found = next((c for c in viz.get("/arc/adminapi/v1/connections") if c["name"] == name), None)
+    body = {"name": name, "type": "trino", "info": {"PARAMS": params}, "password": password}
+    if found:
+        body["id"] = found["id"]
+        r = viz.s.post(f"{viz.url}/arc/adminapi/v1/connections/{found['id']}", data={"data": json.dumps([body])},
+                       timeout=60)
+        if r.status_code != 200:
+            raise SystemExit(f"connection {name}: HTTP {r.status_code} {r.text[:200]}")
+        print(f"connection {name}: updated ({found['id']})")
+        return found["id"]
+    conn_id = viz.post("/arc/adminapi/v1/connections", [body])[0]["id"]
+    print(f"connection {name}: created ({conn_id})")
+    return conn_id
+
+
 def analyst_connection(viz) -> int:
     """Create or update the CDV Trino connection that logs in as FED_ANALYST_USER (same settings as
     rsingh-rfd-poc-trino). The password (FED_ANALYST_WORKLOAD_PASSWORD) is sent, never printed."""
@@ -264,16 +313,16 @@ def analyst_connection(viz) -> int:
     return conn_id
 
 
-def repoint(viz, conn_id: int) -> None:
+def repoint(viz, conn_id: int, ds_map: dict | None = None, conn_name: str = ANALYST_CONNECTION) -> None:
     """The import's compatibility check fails on the analyst connection, so the file is imported
     through rsingh-rfd-poc-trino and the analyst dataset is then moved to the analyst connection.
     A re-import can add a second dataset of the same name (measured 2026-12-14): every one is moved."""
-    for name, _, _ in ANALYST_DS.values():
+    for name, _, _ in (ds_map or ANALYST_DS).values():
         for d in [d for d in viz.get("/arc/adminapi/v1/datasets") if d["name"] == name]:
             full = viz.s.get(f"{viz.url}/arc/adminapi/v1/datasets/{d['id']}", params={"detail": "true"},
                              timeout=60).json()[0]
             if full["dc_id"] == conn_id:
-                print(f"dataset {name} ({d['id']}): already on {ANALYST_CONNECTION}")
+                print(f"dataset {name} ({d['id']}): already on {conn_name}")
                 continue
             body = {k: full[k] for k in ("id", "name", "description", "type", "detail", "info", "settings")
                     if k in full} | {"dc_id": conn_id}
@@ -281,15 +330,16 @@ def repoint(viz, conn_id: int) -> None:
                            timeout=60)
             if r.status_code != 200:
                 raise SystemExit(f"repoint {name}: HTTP {r.status_code} {r.text[:300]}")
-            print(f"dataset {name} ({d['id']}): moved to {ANALYST_CONNECTION} ({conn_id})")
+            print(f"dataset {name} ({d['id']}): moved to {conn_name} ({conn_id})")
 
 
-def with_analyst(fn):
-    """Run fn with the module globals pointed at the analyst dashboard, dataset and connection."""
+def with_analyst(fn, ds_map: dict | None = None, dashboard=None, pk0: int = 9110):
+    """Run fn with the module globals pointed at a variant dashboard and dataset (default: the analyst's)."""
     saved_ds, saved_db, saved_conn, saved_pk0 = dict(DATASETS), list(DASHBOARDS), bd.CONNECTION, bd.DATASET_PK0
-    DATASETS.clear(); DATASETS.update(ANALYST_DS)
-    DASHBOARDS[:] = [analyst_dashboard()]
-    bd.DATASET_PK0 = 9110   # the import goes through the manager connection (see repoint)
+    variant = (dashboard or analyst_dashboard)()
+    DATASETS.clear(); DATASETS.update(ds_map or ANALYST_DS)
+    DASHBOARDS[:] = [variant]
+    bd.DATASET_PK0 = pk0   # the import goes through the manager connection (see repoint)
     try:
         return fn()
     finally:
@@ -318,6 +368,8 @@ def main() -> int:
     p.add_argument("--label", default="", help="with --verify: a label in the log file name (before, after)")
     p.add_argument("--analyst", action="store_true",
                    help="the Governance dashboard as the analyst: its own connection, dataset, import, verify")
+    p.add_argument("--per-user", action="store_true",
+                   help="the Governance dashboard on a connection that impersonates the signed-in CDV user")
     a = p.parse_args()
     if a.views:
         cur = trino("iceberg", "rsingh_spend_anl_fed").cursor()
@@ -327,6 +379,23 @@ def main() -> int:
             print(f"view {name}: ok")
         return 0
     viz = bd.DataViz()
+    if a.per_user:
+        conn_id, ws_id = peruser_connection(viz), workspace(viz)
+
+        def go_pu():
+            types = {k: column_types(k) for k in DATASETS}
+            manager_conn = next(c["id"] for c in viz.get("/arc/adminapi/v1/connections") if c["name"] == bd.CONNECTION)
+            doc = build(manager_conn, ws_id, viz.version(), types)
+            PERUSER_OUT.write_text(json.dumps(doc, indent=1) + "\n")
+            print(f"wrote {PERUSER_OUT.relative_to(ROOT)}: {len(doc['visuals'])} visuals")
+            viz.import_file(PERUSER_OUT)
+            repoint(viz, conn_id, PERUSER_DS, PERUSER_CONNECTION)
+            viz.move_to_workspace(ws_id)
+            res = verify(viz)
+            (LOGS / f"rfd_cdv_governance_peruser_{time.strftime('%Y%m%d_%H%M%S')}.json").write_text(
+                json.dumps(res, indent=1, default=str))
+            return 0 if all(r["ok"] for r in res) else 1
+        return with_analyst(go_pu, PERUSER_DS, peruser_dashboard, 9120)
     if a.analyst:
         conn_id, ws_id = analyst_connection(viz), workspace(viz)
 

@@ -1,0 +1,131 @@
+{
+ "segments": [],
+ "staticasset": [],
+ "dashboards": [
+  {
+   "model": "reports.report",
+   "pk": 9005,
+   "fields": {
+    "report_name": "RFD PoC - Governance (per-user login)",
+    "report_description": "docs/RFD_CDV_DASHBOARD.md",
+    "dataset": 9120,
+    "workspace": 9,
+    "report_type": "dashboard",
+    "report_mode": null,
+    "dashboard_url_name": "",
+    "report_data": "{\"report_title\": \"RFD PoC - Governance (per-user login)\", \"numColumns\": 64, \"report_subtitle\": \"One dashboard for everyone: the connection rsingh-rfd-poc-trino-peruser runs each query as the signed-in user (impersonation), so Ranger applies that user's masks and row filter. Open it as the manager and as the analyst\", \"dashboard_widgets\": [{\"col\": 1, \"row\": 1, \"size_x\": 32, \"size_y\": 10, \"id\": \"uri-1-widget-9701\"}, {\"col\": 33, \"row\": 1, \"size_x\": 32, \"size_y\": 10, \"id\": \"uri-2-widget-9702\"}, {\"col\": 1, \"row\": 11, \"size_x\": 64, \"size_y\": 26, \"id\": \"uri-3-widget-9703\"}], \"dashboard_sheets\": [{\"sheet_id\": 1, \"order\": 1, \"sheet_handle_title\": \"Governance\", \"behaviors\": {}, \"visual_widgets\": [{\"col\": 1, \"row\": 1, \"size_x\": 32, \"size_y\": 10, \"id\": \"uri-1-widget-9701\"}, {\"col\": 33, \"row\": 1, \"size_x\": 32, \"size_y\": 10, \"id\": \"uri-2-widget-9702\"}, {\"col\": 1, \"row\": 11, \"size_x\": 64, \"size_y\": 26, \"id\": \"uri-3-widget-9703\"}], \"control_widgets\": []}], \"user_settings\": {\"dashboard_width\": \"1280\", \"display_filters\": \"true\", \"permit_csv_download_dashboard\": \"true\"}, \"global_control_widgets\": [], \"control_widgets\": [], \"click_behavior\": {}}",
+    "shared_visual_dashboards": "[]",
+    "parent_report": null,
+    "uuid": "28b44ccc-11b8-5040-8643-5e56c831ddb3",
+    "imported_uuid": null,
+    "has_css_styles": false,
+    "report_search_text": null
+   }
+  }
+ ],
+ "appgroupmembership": [],
+ "reportannotation": [],
+ "events": [],
+ "customcss": [],
+ "reportimage": [],
+ "dateranges": [],
+ "visuals": [
+  {
+   "model": "reports.report",
+   "pk": 9701,
+   "fields": {
+    "report_name": "",
+    "report_description": "RFD PoC - Governance (per-user login) / Governance",
+    "dataset": 9120,
+    "workspace": 9,
+    "report_type": "kpi",
+    "report_mode": "",
+    "dashboard_url_name": "",
+    "report_data": "{\"report_data\": {\"report_title\": \"Customers with spend on 31-Dec-2026 (row filter: analyst sees US only)\", \"report_subtitle\": \"\", \"dashboard_id\": 9005, \"limit\": 1000, \"sample_pct\": \"Off\", \"selected_segments\": [], \"report_derived_data\": [], \"click_behaviors\": {}, \"sort_orders_asc\": {}, \"user_settings\": {}, \"dimensions_shelf\": [], \"aggregates_shelf\": [{\"custom_expr\": \"count(distinct [customer_id])\", \"expression_for_trigger\": \"count(distinct [customer_id])\", \"expr_hasagg\": true, \"col_alias\": \"Customers\", \"dataset_colname\": \"Customers\", \"dataset_coltype\": \"DOUBLE\"}], \"compare_shelf\": [], \"label_shelf\": [], \"tooltip_shelf\": [], \"x_shelf\": [], \"y_shelf\": [], \"filters_shelf\": [{\"custom_expr\": \"[txn_date] >= DATE '2026-12-31'\", \"expression_for_trigger\": \"[txn_date] >= DATE '2026-12-31'\", \"filter_input\": {}, \"filter_data\": [], \"dataset_colname\": \"\", \"dataset_coltype\": \"STRING\", \"filter_column\": \"\"}, {\"custom_expr\": \"[txn_date] <= DATE '2026-12-31'\", \"expression_for_trigger\": \"[txn_date] <= DATE '2026-12-31'\", \"filter_input\": {}, \"filter_data\": [], \"dataset_colname\": \"\", \"dataset_coltype\": \"STRING\", \"filter_column\": \"\"}], \"core\": {\"viz_type\": \"kpi\", \"saved_shelf_sources\": {\"count(distinct [customer_id]) as 'sub:Customers'\": \"aggregates_shelf\", \"[txn_date] >= DATE '2026-12-31'\": \"filters_shelf\", \"[txn_date] <= DATE '2026-12-31'\": \"filters_shelf\"}, \"shelves\": [{\"name\": \"dimensions_shelf\", \"shelf_type\": 1, \"column_type\": 1}, {\"name\": \"aggregates_shelf\", \"shelf_type\": 1, \"column_type\": 2}, {\"name\": \"compare_shelf\", \"shelf_type\": 1, \"column_type\": 2}, {\"name\": \"label_shelf\", \"shelf_type\": 1, \"column_type\": 2}, {\"name\": \"tooltip_shelf\", \"shelf_type\": 1, \"column_type\": 2}, {\"name\": \"x_shelf\", \"shelf_type\": 1, \"column_type\": 1}, {\"name\": \"y_shelf\", \"shelf_type\": 1, \"column_type\": 1}, {\"name\": \"filters_shelf\", \"shelf_type\": 2, \"column_type\": 3}]}}, \"report_type\": \"kpi\"}",
+    "shared_visual_dashboards": null,
+    "parent_report": null,
+    "uuid": "6ed8d46b-f5bf-57b9-aa81-0ea50fed5e1f",
+    "imported_uuid": null,
+    "has_css_styles": false,
+    "report_search_text": ""
+   }
+  },
+  {
+   "model": "reports.report",
+   "pk": 9702,
+   "fields": {
+    "report_name": "",
+    "report_description": "RFD PoC - Governance (per-user login) / Governance",
+    "dataset": 9120,
+    "workspace": 9,
+    "report_type": "trellis-bars",
+    "report_mode": "",
+    "dashboard_url_name": "",
+    "report_data": "{\"report_data\": {\"report_title\": \"Spend on 31-Dec-2026 by residence (INR lakh)\", \"report_subtitle\": \"\", \"dashboard_id\": 9005, \"limit\": 1000, \"sample_pct\": \"Off\", \"selected_segments\": [], \"report_derived_data\": [], \"click_behaviors\": {}, \"sort_orders_asc\": {}, \"user_settings\": {}, \"x_shelf\": [{\"dataset_colname\": \"residence\", \"dataset_coltype\": \"STRING\", \"expression_for_trigger\": \"[residence]\", \"col_alias\": \"Residence\"}], \"y_shelf\": [{\"custom_expr\": \"round(sum([amount_inr]) / 100000, 1)\", \"expression_for_trigger\": \"round(sum([amount_inr]) / 100000, 1)\", \"expr_hasagg\": true, \"col_alias\": \"Spend (lakh)\", \"dataset_colname\": \"Spend (lakh)\", \"dataset_coltype\": \"DOUBLE\"}], \"color_shelf\": [], \"tooltip_shelf\": [], \"drill_shelf\": [], \"label_shelf\": [], \"filters_shelf\": [{\"custom_expr\": \"[txn_date] >= DATE '2026-12-31'\", \"expression_for_trigger\": \"[txn_date] >= DATE '2026-12-31'\", \"filter_input\": {}, \"filter_data\": [], \"dataset_colname\": \"\", \"dataset_coltype\": \"STRING\", \"filter_column\": \"\"}, {\"custom_expr\": \"[txn_date] <= DATE '2026-12-31'\", \"expression_for_trigger\": \"[txn_date] <= DATE '2026-12-31'\", \"filter_input\": {}, \"filter_data\": [], \"dataset_colname\": \"\", \"dataset_coltype\": \"STRING\", \"filter_column\": \"\"}], \"core\": {\"viz_type\": \"trellis-bars\", \"saved_shelf_sources\": {\"[residence] as 'sub:Residence'\": \"x_shelf\", \"round(sum([amount_inr]) / 100000, 1) as 'sub:Spend (lakh)'\": \"y_shelf\", \"[txn_date] >= DATE '2026-12-31'\": \"filters_shelf\", \"[txn_date] <= DATE '2026-12-31'\": \"filters_shelf\"}, \"shelves\": [{\"name\": \"x_shelf\", \"shelf_type\": 1, \"column_type\": 3}, {\"name\": \"y_shelf\", \"shelf_type\": 1, \"column_type\": 3}, {\"name\": \"color_shelf\", \"shelf_type\": 1, \"column_type\": 3}, {\"name\": \"tooltip_shelf\", \"shelf_type\": 1, \"column_type\": 2}, {\"name\": \"drill_shelf\", \"shelf_type\": 1, \"column_type\": 1}, {\"name\": \"label_shelf\", \"shelf_type\": 1, \"column_type\": 2}, {\"name\": \"filters_shelf\", \"shelf_type\": 2, \"column_type\": 3}]}}, \"report_type\": \"trellis-bars\"}",
+    "shared_visual_dashboards": null,
+    "parent_report": null,
+    "uuid": "1af60606-ef8c-53d4-bec5-7fa2de273997",
+    "imported_uuid": null,
+    "has_css_styles": false,
+    "report_search_text": ""
+   }
+  },
+  {
+   "model": "reports.report",
+   "pk": 9703,
+   "fields": {
+    "report_name": "",
+    "report_description": "RFD PoC - Governance (per-user login) / Governance",
+    "dataset": 9120,
+    "workspace": 9,
+    "report_type": "table",
+    "report_mode": "",
+    "dashboard_url_name": "",
+    "report_data": "{\"report_data\": {\"report_title\": \"Top 20 customers, Kerala, 31-Dec-2026: masked vs clear PII\", \"report_subtitle\": \"\", \"dashboard_id\": 9005, \"limit\": 20, \"sample_pct\": \"Off\", \"selected_segments\": [], \"report_derived_data\": [], \"click_behaviors\": {}, \"sort_orders_asc\": {}, \"user_settings\": {}, \"dimensions_shelf\": [{\"dataset_colname\": \"customer_id\", \"dataset_coltype\": \"BIGINT\", \"expression_for_trigger\": \"[customer_id]\", \"col_alias\": \"Customer\"}, {\"dataset_colname\": \"full_name\", \"dataset_coltype\": \"STRING\", \"expression_for_trigger\": \"[full_name]\", \"col_alias\": \"Name\"}, {\"dataset_colname\": \"email\", \"dataset_coltype\": \"STRING\", \"expression_for_trigger\": \"[email]\", \"col_alias\": \"Email\"}, {\"dataset_colname\": \"credit_card\", \"dataset_coltype\": \"STRING\", \"expression_for_trigger\": \"[credit_card]\", \"col_alias\": \"Card\"}, {\"dataset_colname\": \"country_of_residence\", \"dataset_coltype\": \"STRING\", \"expression_for_trigger\": \"[country_of_residence]\", \"col_alias\": \"Residence\"}], \"aggregates_shelf\": [{\"custom_expr\": \"round(sum([amount_inr]), 2)\", \"expression_for_trigger\": \"round(sum([amount_inr]), 2)\", \"expr_hasagg\": true, \"col_alias\": \"Spend (INR)\", \"dataset_colname\": \"Spend (INR)\", \"dataset_coltype\": \"DOUBLE\", \"order\": {\"priority\": 1, \"ascending\": false}}], \"filters_shelf\": [{\"custom_expr\": \"[txn_date] >= DATE '2026-12-31'\", \"expression_for_trigger\": \"[txn_date] >= DATE '2026-12-31'\", \"filter_input\": {}, \"filter_data\": [], \"dataset_colname\": \"\", \"dataset_coltype\": \"STRING\", \"filter_column\": \"\"}, {\"custom_expr\": \"[txn_date] <= DATE '2026-12-31'\", \"expression_for_trigger\": \"[txn_date] <= DATE '2026-12-31'\", \"filter_input\": {}, \"filter_data\": [], \"dataset_colname\": \"\", \"dataset_coltype\": \"STRING\", \"filter_column\": \"\"}, {\"custom_expr\": \"[home_state] = 'Kerala'\", \"expression_for_trigger\": \"[home_state] = 'Kerala'\", \"filter_input\": {}, \"filter_data\": [], \"dataset_colname\": \"\", \"dataset_coltype\": \"STRING\", \"filter_column\": \"\"}], \"core\": {\"viz_type\": \"table\", \"saved_shelf_sources\": {\"[customer_id] as 'sub:Customer'\": \"dimensions_shelf\", \"[full_name] as 'sub:Name'\": \"dimensions_shelf\", \"[email] as 'sub:Email'\": \"dimensions_shelf\", \"[credit_card] as 'sub:Card'\": \"dimensions_shelf\", \"[country_of_residence] as 'sub:Residence'\": \"dimensions_shelf\", \"round(sum([amount_inr]), 2) as 'sub:Spend (INR)'\": \"aggregates_shelf\", \"[txn_date] >= DATE '2026-12-31'\": \"filters_shelf\", \"[txn_date] <= DATE '2026-12-31'\": \"filters_shelf\", \"[home_state] = 'Kerala'\": \"filters_shelf\"}, \"shelves\": [{\"name\": \"dimensions_shelf\", \"shelf_type\": 1, \"column_type\": 1}, {\"name\": \"aggregates_shelf\", \"shelf_type\": 1, \"column_type\": 2}, {\"name\": \"filters_shelf\", \"shelf_type\": 2, \"column_type\": 3}]}}, \"report_type\": \"table\"}",
+    "shared_visual_dashboards": null,
+    "parent_report": null,
+    "uuid": "32a51ad8-5a86-5f72-8d1c-6c36e9744422",
+    "imported_uuid": null,
+    "has_css_styles": false,
+    "report_search_text": ""
+   }
+  }
+ ],
+ "colorpalette": [],
+ "appgroups": [],
+ "datasets": [
+  {
+   "model": "datasets.dataset",
+   "pk": 9120,
+   "fields": {
+    "dataconnection": 6,
+    "dataset_name": "RFD PoC - Customer spend 360 (per-user login)",
+    "dataset_type": "singletable",
+    "dataset_detail": "iceberg.rsingh_spend_anl_fed.v_customer_spend_360",
+    "dataset_description": "iceberg.rsingh_spend_anl_fed.v_customer_spend_360 (federation/rfd/rfd_views.sql)",
+    "dataset_info": "[{\"tablename\": \"iceberg.rsingh_spend_anl_fed.v_customer_spend_360\", \"columns\": [{\"alias\": \"txn_date\", \"type\": \"DATE\", \"name\": \"txn_date\", \"isdim\": true}, {\"alias\": \"customer_id\", \"type\": \"BIGINT\", \"name\": \"customer_id\", \"isdim\": true}, {\"alias\": \"channel\", \"type\": \"STRING\", \"name\": \"channel\", \"isdim\": true}, {\"alias\": \"category\", \"type\": \"STRING\", \"name\": \"category\", \"isdim\": true}, {\"alias\": \"status\", \"type\": \"STRING\", \"name\": \"status\", \"isdim\": true}, {\"alias\": \"amount_inr\", \"type\": \"DOUBLE\", \"name\": \"amount_inr\", \"isdim\": false}, {\"alias\": \"txn_zone\", \"type\": \"STRING\", \"name\": \"txn_zone\", \"isdim\": true}, {\"alias\": \"full_name\", \"type\": \"STRING\", \"name\": \"full_name\", \"isdim\": true}, {\"alias\": \"email\", \"type\": \"STRING\", \"name\": \"email\", \"isdim\": true}, {\"alias\": \"mobile\", \"type\": \"STRING\", \"name\": \"mobile\", \"isdim\": true}, {\"alias\": \"credit_card\", \"type\": \"STRING\", \"name\": \"credit_card\", \"isdim\": true}, {\"alias\": \"segment\", \"type\": \"STRING\", \"name\": \"segment\", \"isdim\": true}, {\"alias\": \"home_zone\", \"type\": \"STRING\", \"name\": \"home_zone\", \"isdim\": true}, {\"alias\": \"home_state\", \"type\": \"STRING\", \"name\": \"home_state\", \"isdim\": true}, {\"alias\": \"country_of_residence\", \"type\": \"STRING\", \"name\": \"country_of_residence\", \"isdim\": true}, {\"alias\": \"residence\", \"type\": \"STRING\", \"name\": \"residence\", \"isdim\": true}, {\"alias\": \"merchant_name\", \"type\": \"STRING\", \"name\": \"merchant_name\", \"isdim\": true}, {\"alias\": \"acquirer\", \"type\": \"STRING\", \"name\": \"acquirer\", \"isdim\": true}, {\"alias\": \"merchant_type\", \"type\": \"STRING\", \"name\": \"merchant_type\", \"isdim\": true}]}]",
+    "dataset_tablenames": "[\"iceberg.rsingh_spend_anl_fed.v_customer_spend_360\"]",
+    "uuid": "62d6664c-51f8-5989-aa09-f63c59609fee",
+    "imported_uuid": null,
+    "cache_sequence": 0,
+    "dataset_settings": "{}",
+    "search_enabled": false,
+    "dashboards": [
+     9005
+    ],
+    "version_id": 9120,
+    "version_group_id": 9120,
+    "is_active_version": true,
+    "version_name": "spend-analytics",
+    "is_named_version": false
+   }
+  }
+ ],
+ "version": {
+  "Arcviz Version": "8.1.4.1000",
+  "Raw Timestamp of last commit": "1789380895",
+  "Timestamp of last commit": "Mon Sep 14 12:14:55 2026 +0200",
+  "SHA of last commit": "f57d558a7dcd7cda432e8fffd9d3c1fc60cdfad9",
+  "Description": "8.1.4.1000-4"
+ }
+}
