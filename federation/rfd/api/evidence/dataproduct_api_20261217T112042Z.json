@@ -1,0 +1,1249 @@
+{
+ "collected_at": "2026-12-17T11:20:42+00:00",
+ "gateway": "127.0.0.1:8089 (laptop)",
+ "trino": {
+  "host": "federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site",
+  "version": "cloudera-0.481.1.2026.0.24.0-37-003aafd"
+ },
+ "software": {
+  "python": "3.11.16",
+  "fastapi": "0.165.0",
+  "uvicorn": "0.54.0",
+  "pydantic": "2.13.5",
+  "trino": "0.341.0",
+  "requests": "2.34.2"
+ },
+ "client_os": "Darwin 25.6.0 (arm64)",
+ "warmup_ms": 761,
+ "api_admins": [
+  "rsingh"
+ ],
+ "calls": [
+  {
+   "step": "health",
+   "caller": "no-login",
+   "user": null,
+   "method": "GET",
+   "path": "/health",
+   "request_body": null,
+   "status": 200,
+   "reason": "OK",
+   "location": null,
+   "client_ms": 2,
+   "response": {
+    "status": "ok",
+    "trino": "federal-trino.dw-federal-cdp-env.dp5i-5vkq.cloudera.site:443",
+    "products": 4
+   },
+   "note": "no login needed",
+   "at": "2026-12-17T11:20:43+00:00"
+  },
+  {
+   "step": "catalogue",
+   "caller": "manager",
+   "user": "rsingh",
+   "method": "GET",
+   "path": "/v1/products",
+   "request_body": null,
+   "status": 200,
+   "reason": "OK",
+   "location": null,
+   "client_ms": 2,
+   "response": [
+    {
+     "name": "customer-profile",
+     "description": "One customer's profile from Oracle FED_DEMO.CUSTOMER_PROFILE (PII masked per caller)",
+     "params": {
+      "customer_id": {
+       "type": "integer"
+      }
+     },
+     "custom": false,
+     "href": "/v1/products/customer-profile/data"
+    },
+    {
+     "name": "customers-by-state",
+     "description": "Customers of one home state and segment (Oracle), capped by limit",
+     "params": {
+      "state": {
+       "type": "varchar",
+       "default": "Maharashtra"
+      },
+      "segment": {
+       "type": "varchar",
+       "default": "NRI"
+      },
+      "limit": {
+       "type": "integer",
+       "default": 20
+      }
+     },
+     "custom": false,
+     "href": "/v1/products/customers-by-state/data"
+    },
+    {
+     "name": "merchant",
+     "description": "One merchant from MySQL fed_demo.merchant_master",
+     "params": {
+      "merchant_id": {
+       "type": "integer"
+      }
+     },
+     "custom": false,
+     "href": "/v1/products/merchant/data"
+    },
+    {
+     "name": "zone-spend-tiers",
+     "description": "D3: 90-day spend tiers of one zone, Iceberg txn_fact joined with Oracle customers",
+     "params": {
+      "zone": {
+       "type": "varchar",
+       "default": "South"
+      },
+      "days": {
+       "type": "integer",
+       "default": 90
+      }
+     },
+     "custom": false,
+     "href": "/v1/products/zone-spend-tiers/data"
+    }
+   ],
+   "note": "",
+   "at": "2026-12-17T11:20:43+00:00"
+  },
+  {
+   "step": "definition",
+   "caller": "analyst",
+   "user": "federal02",
+   "method": "GET",
+   "path": "/v1/products/customers-by-state",
+   "request_body": null,
+   "status": 200,
+   "reason": "OK",
+   "location": null,
+   "client_ms": 2,
+   "response": {
+    "name": "customers-by-state",
+    "description": "Customers of one home state and segment (Oracle), capped by limit",
+    "sql": "SELECT customer_id, full_name, email, segment, home_state, country_of_residence FROM oracle.fed_demo.customer_profile WHERE home_state = :state AND segment = :segment ORDER BY customer_id LIMIT :limit",
+    "params": {
+     "state": {
+      "type": "varchar",
+      "default": "Maharashtra"
+     },
+     "segment": {
+      "type": "varchar",
+      "default": "NRI"
+     },
+     "limit": {
+      "type": "integer",
+      "default": 20
+     }
+    }
+   },
+   "note": "",
+   "at": "2026-12-17T11:20:43+00:00"
+  },
+  {
+   "step": "resource",
+   "caller": "manager",
+   "user": "rsingh",
+   "method": "GET",
+   "path": "/v1/customers/51",
+   "request_body": null,
+   "status": 200,
+   "reason": "OK",
+   "location": null,
+   "client_ms": 362,
+   "response": {
+    "customer": {
+     "customer_id": 51,
+     "full_name": "Rohan Banerjee",
+     "email": "rohan.banerjee.51@example.com",
+     "credit_card": "4012888913678427",
+     "segment": "NRI",
+     "home_state": "Karnataka",
+     "country_of_residence": "US"
+    },
+    "user": "rsingh",
+    "trino_query_id": "20261217_112044_00512_5xccg",
+    "elapsed_ms": 114
+   },
+   "note": "",
+   "at": "2026-12-17T11:20:44+00:00"
+  },
+  {
+   "step": "resource",
+   "caller": "analyst",
+   "user": "federal02",
+   "method": "GET",
+   "path": "/v1/customers/51",
+   "request_body": null,
+   "status": 200,
+   "reason": "OK",
+   "location": null,
+   "client_ms": 426,
+   "response": {
+    "customer": {
+     "customer_id": 51,
+     "full_name": "Rohan Banerjee",
+     "email": "282FA73CFE564309334AD7926E485D278DCEB02E893548DF2B59D82CDD0E715F",
+     "credit_card": "XXXXXXXXXXXX8427",
+     "segment": "NRI",
+     "home_state": "Karnataka",
+     "country_of_residence": "US"
+    },
+    "user": "federal02",
+    "trino_query_id": "20261217_112044_00513_5xccg",
+    "elapsed_ms": 92
+   },
+   "note": "",
+   "at": "2026-12-17T11:20:44+00:00"
+  },
+  {
+   "step": "row filter",
+   "caller": "manager",
+   "user": "rsingh",
+   "method": "GET",
+   "path": "/v1/customers/1",
+   "request_body": null,
+   "status": 200,
+   "reason": "OK",
+   "location": null,
+   "client_ms": 433,
+   "response": {
+    "customer": {
+     "customer_id": 1,
+     "full_name": "Gurpreet Fernandes",
+     "email": "gurpreet.fernandes.1@example.com",
+     "credit_card": "4012889228163543",
+     "segment": "SME",
+     "home_state": "West Bengal",
+     "country_of_residence": "IN"
+    },
+    "user": "rsingh",
+    "trino_query_id": "20261217_112045_00514_5xccg",
+    "elapsed_ms": 88
+   },
+   "note": "",
+   "at": "2026-12-17T11:20:44+00:00"
+  },
+  {
+   "step": "row filter",
+   "caller": "analyst",
+   "user": "federal02",
+   "method": "GET",
+   "path": "/v1/customers/1",
+   "request_body": null,
+   "status": 404,
+   "reason": "Not Found",
+   "location": null,
+   "client_ms": 435,
+   "response": {
+    "detail": "customer 1 not found or not visible to federal02"
+   },
+   "note": "customer 1 lives in IN; the analyst's filter is US only",
+   "at": "2026-12-17T11:20:45+00:00"
+  },
+  {
+   "step": "product",
+   "caller": "manager",
+   "user": "rsingh",
+   "method": "GET",
+   "path": "/v1/products/customers-by-state/data?state=Maharashtra&limit=3",
+   "request_body": null,
+   "status": 200,
+   "reason": "OK",
+   "location": null,
+   "client_ms": 595,
+   "response": {
+    "product": "customers-by-state",
+    "params": {
+     "state": "Maharashtra",
+     "limit": "3"
+    },
+    "trino_query_id": "20261217_112045_00516_5xccg",
+    "user": "rsingh",
+    "columns": [
+     "customer_id",
+     "full_name",
+     "email",
+     "segment",
+     "home_state",
+     "country_of_residence"
+    ],
+    "rows": [
+     [
+      339,
+      "Lakshmi Bose",
+      "lakshmi.bose.339@example.com",
+      "NRI",
+      "Maharashtra",
+      "US"
+     ],
+     [
+      404,
+      "Sai Patel",
+      "sai.patel.404@example.com",
+      "NRI",
+      "Maharashtra",
+      "US"
+     ],
+     [
+      464,
+      "Joseph Mishra",
+      "joseph.mishra.464@example.com",
+      "NRI",
+      "Maharashtra",
+      "AE"
+     ]
+    ],
+    "row_count": 3,
+    "truncated": false,
+    "elapsed_ms": 337,
+    "wall_ms": 591
+   },
+   "note": "",
+   "at": "2026-12-17T11:20:46+00:00"
+  },
+  {
+   "step": "product",
+   "caller": "analyst",
+   "user": "federal02",
+   "method": "GET",
+   "path": "/v1/products/customers-by-state/data?state=Maharashtra&limit=3",
+   "request_body": null,
+   "status": 200,
+   "reason": "OK",
+   "location": null,
+   "client_ms": 410,
+   "response": {
+    "product": "customers-by-state",
+    "params": {
+     "state": "Maharashtra",
+     "limit": "3"
+    },
+    "trino_query_id": "20261217_112046_00517_5xccg",
+    "user": "federal02",
+    "columns": [
+     "customer_id",
+     "full_name",
+     "email",
+     "segment",
+     "home_state",
+     "country_of_residence"
+    ],
+    "rows": [
+     [
+      339,
+      "Lakshmi Bose",
+      "709C44D5B2F17B2DF2A341A49E5956E1D3B0AA534DC5E88F112D5E3F32F648CF",
+      "NRI",
+      "Maharashtra",
+      "US"
+     ],
+     [
+      404,
+      "Sai Patel",
+      "0E998EFF8A60C50B268C076B5E541B24F7E5AB6D56ADA3C2D20CB969C7D33122",
+      "NRI",
+      "Maharashtra",
+      "US"
+     ],
+     [
+      6011,
+      "Saanvi Pandey",
+      "5D42D8CAD6DB76255C3DF2B910E76B48DAD5CD00EDBB279EF922F4AAC56AE11B",
+      "NRI",
+      "Maharashtra",
+      "US"
+     ]
+    ],
+    "row_count": 3,
+    "truncated": false,
+    "elapsed_ms": 159,
+    "wall_ms": 406
+   },
+   "note": "",
+   "at": "2026-12-17T11:20:46+00:00"
+  },
+  {
+   "step": "product",
+   "caller": "analyst",
+   "user": "federal02",
+   "method": "GET",
+   "path": "/v1/products/merchant/data?merchant_id=43004",
+   "request_body": null,
+   "status": 200,
+   "reason": "OK",
+   "location": null,
+   "client_ms": 549,
+   "response": {
+    "product": "merchant",
+    "params": {
+     "merchant_id": "43004"
+    },
+    "trino_query_id": "20261217_112047_00518_5xccg",
+    "user": "federal02",
+    "columns": [
+     "merchant_id",
+     "name",
+     "category",
+     "mcc",
+     "city",
+     "state",
+     "is_online",
+     "acquirer"
+    ],
+    "rows": [
+     [
+      43004,
+      "Travel Joshi #43004",
+      "TRAVEL",
+      7011,
+      "Chennai",
+      "Tamil Nadu",
+      1,
+      "RAZORPAY_PG"
+     ]
+    ],
+    "row_count": 1,
+    "truncated": false,
+    "elapsed_ms": 283,
+    "wall_ms": 544
+   },
+   "note": "",
+   "at": "2026-12-17T11:20:46+00:00"
+  },
+  {
+   "step": "bad parameter",
+   "caller": "analyst",
+   "user": "federal02",
+   "method": "GET",
+   "path": "/v1/products/merchant/data?merchant_id=abc",
+   "request_body": null,
+   "status": 400,
+   "reason": "Bad Request",
+   "location": null,
+   "client_ms": 4,
+   "response": {
+    "detail": "parameter 'merchant_id' must be integer"
+   },
+   "note": "",
+   "at": "2026-12-17T11:20:46+00:00"
+  },
+  {
+   "step": "bad parameter",
+   "caller": "analyst",
+   "user": "federal02",
+   "method": "GET",
+   "path": "/v1/products/merchant/data?shop=1",
+   "request_body": null,
+   "status": 400,
+   "reason": "Bad Request",
+   "location": null,
+   "client_ms": 3,
+   "response": {
+    "detail": "unknown parameter(s) ['shop']; expected ['merchant_id']"
+   },
+   "note": "",
+   "at": "2026-12-17T11:20:46+00:00"
+  },
+  {
+   "step": "PUT create",
+   "caller": "manager",
+   "user": "rsingh",
+   "method": "PUT",
+   "path": "/v1/products/merchant-by-category",
+   "request_body": {
+    "description": "Online merchants of one category (MySQL)",
+    "sql": "SELECT merchant_id, name, city, acquirer FROM mysql.fed_demo.merchant_master WHERE category = :category AND is_online = 1 ORDER BY merchant_id LIMIT :limit",
+    "params": {
+     "category": {
+      "type": "varchar",
+      "default": "DINING"
+     },
+     "limit": {
+      "type": "integer",
+      "default": 5
+     }
+    }
+   },
+   "status": 201,
+   "reason": "Created",
+   "location": null,
+   "client_ms": 358,
+   "response": {
+    "name": "merchant-by-category",
+    "created": true,
+    "href": "/v1/products/merchant-by-category/data"
+   },
+   "note": "",
+   "at": "2026-12-17T11:20:47+00:00"
+  },
+  {
+   "step": "PUT replace",
+   "caller": "manager",
+   "user": "rsingh",
+   "method": "PUT",
+   "path": "/v1/products/merchant-by-category",
+   "request_body": {
+    "description": "Online merchants of one category (MySQL), with MCC",
+    "sql": "SELECT merchant_id, name, mcc, city, acquirer FROM mysql.fed_demo.merchant_master WHERE category = :category AND is_online = 1 ORDER BY merchant_id LIMIT :limit",
+    "params": {
+     "category": {
+      "type": "varchar",
+      "default": "DINING"
+     },
+     "limit": {
+      "type": "integer",
+      "default": 5
+     }
+    }
+   },
+   "status": 200,
+   "reason": "OK",
+   "location": null,
+   "client_ms": 354,
+   "response": {
+    "name": "merchant-by-category",
+    "created": false,
+    "href": "/v1/products/merchant-by-category/data"
+   },
+   "note": "",
+   "at": "2026-12-17T11:20:47+00:00"
+  },
+  {
+   "step": "PUT refused",
+   "caller": "analyst",
+   "user": "federal02",
+   "method": "PUT",
+   "path": "/v1/products/my-product",
+   "request_body": {
+    "description": "x",
+    "sql": "SELECT 1"
+   },
+   "status": 403,
+   "reason": "Forbidden",
+   "location": null,
+   "client_ms": 3,
+   "response": {
+    "detail": "federal02 may read products but not change them (API_ADMINS)"
+   },
+   "note": "",
+   "at": "2026-12-17T11:20:47+00:00"
+  },
+  {
+   "step": "PUT refused",
+   "caller": "manager",
+   "user": "rsingh",
+   "method": "PUT",
+   "path": "/v1/products/bad-write",
+   "request_body": {
+    "description": "x",
+    "sql": "DELETE FROM mysql.fed_demo.merchant_master"
+   },
+   "status": 400,
+   "reason": "Bad Request",
+   "location": null,
+   "client_ms": 3,
+   "response": {
+    "detail": "only SELECT / WITH statements are allowed (sources are read-only)"
+   },
+   "note": "",
+   "at": "2026-12-17T11:20:47+00:00"
+  },
+  {
+   "step": "read new product",
+   "caller": "analyst",
+   "user": "federal02",
+   "method": "GET",
+   "path": "/v1/products/merchant-by-category/data?category=TRAVEL&limit=3",
+   "request_body": null,
+   "status": 200,
+   "reason": "OK",
+   "location": null,
+   "client_ms": 564,
+   "response": {
+    "product": "merchant-by-category",
+    "params": {
+     "category": "TRAVEL",
+     "limit": "3"
+    },
+    "trino_query_id": "20261217_112048_00521_5xccg",
+    "user": "federal02",
+    "columns": [
+     "merchant_id",
+     "name",
+     "mcc",
+     "city",
+     "acquirer"
+    ],
+    "rows": [
+     [
+      43004,
+      "Travel Joshi #43004",
+      7011,
+      "Chennai",
+      "RAZORPAY_PG"
+     ],
+     [
+      43005,
+      "Travel Kulkarni #43005",
+      4722,
+      "Bhubaneswar",
+      "HDFC_ACQ"
+     ],
+     [
+      43006,
+      "Travel Sharma #43006",
+      4722,
+      "Guwahati",
+      "YES_ACQ"
+     ]
+    ],
+    "row_count": 3,
+    "truncated": false,
+    "elapsed_ms": 304,
+    "wall_ms": 561
+   },
+   "note": "",
+   "at": "2026-12-17T11:20:48+00:00"
+  },
+  {
+   "step": "POST async",
+   "caller": "analyst",
+   "user": "federal02",
+   "method": "POST",
+   "path": "/v1/queries",
+   "request_body": {
+    "product": "zone-spend-tiers",
+    "params": {
+     "zone": "West"
+    }
+   },
+   "status": 202,
+   "reason": "Accepted",
+   "location": "/v1/queries/7f42bf0e5302",
+   "client_ms": 3,
+   "response": {
+    "id": "7f42bf0e5302",
+    "state": "QUEUED",
+    "href": "/v1/queries/7f42bf0e5302"
+   },
+   "note": "",
+   "at": "2026-12-17T11:20:48+00:00"
+  },
+  {
+   "step": "POST async",
+   "caller": "analyst",
+   "user": "federal02",
+   "method": "GET",
+   "path": "/v1/queries/7f42bf0e5302",
+   "request_body": null,
+   "status": 200,
+   "reason": "OK",
+   "location": null,
+   "client_ms": 1,
+   "response": {
+    "id": "7f42bf0e5302",
+    "user": "federal02",
+    "state": "RUNNING",
+    "submitted_at": 1797506448.260031,
+    "product": "zone-spend-tiers",
+    "trino_query_id": null
+   },
+   "note": "first poll, straight after the POST",
+   "at": "2026-12-17T11:20:48+00:00"
+  },
+  {
+   "step": "privacy",
+   "caller": "manager",
+   "user": "rsingh",
+   "method": "GET",
+   "path": "/v1/queries/7f42bf0e5302",
+   "request_body": null,
+   "status": 404,
+   "reason": "Not Found",
+   "location": null,
+   "client_ms": 1,
+   "response": {
+    "detail": "no query 7f42bf0e5302"
+   },
+   "note": "the manager asks for the analyst's query id",
+   "at": "2026-12-17T11:20:48+00:00"
+  },
+  {
+   "step": "POST async",
+   "caller": "analyst",
+   "user": "federal02",
+   "method": "GET",
+   "path": "/v1/queries/7f42bf0e5302",
+   "request_body": null,
+   "status": 200,
+   "reason": "OK",
+   "location": null,
+   "client_ms": 2,
+   "response": {
+    "id": "7f42bf0e5302",
+    "user": "federal02",
+    "state": "FINISHED",
+    "submitted_at": 1797506448.260031,
+    "product": "zone-spend-tiers",
+    "trino_query_id": "20261217_112048_00522_5xccg",
+    "columns": [
+     "tier",
+     "segment",
+     "customers",
+     "spend_90d"
+    ],
+    "rows": [
+     [
+      "GOLD",
+      "NRI",
+      2012,
+      976721246
+     ],
+     [
+      "PLATINUM",
+      "NRI",
+      3997,
+      3513861632.77
+     ],
+     [
+      "SILVER",
+      "NRI",
+      17597,
+      362082765.82
+     ]
+    ],
+    "row_count": 3,
+    "truncated": false,
+    "elapsed_ms": 1491,
+    "wall_ms": 1737,
+    "finished_at": 1797506449.9967518
+   },
+   "note": "final poll after 3 polls (1 s apart)",
+   "at": "2026-12-17T11:20:50+00:00"
+  },
+  {
+   "step": "POST async",
+   "caller": "manager",
+   "user": "rsingh",
+   "method": "POST",
+   "path": "/v1/queries",
+   "request_body": {
+    "product": "zone-spend-tiers",
+    "params": {
+     "zone": "West"
+    }
+   },
+   "status": 202,
+   "reason": "Accepted",
+   "location": "/v1/queries/a54fc29b198e",
+   "client_ms": 3,
+   "response": {
+    "id": "a54fc29b198e",
+    "state": "QUEUED",
+    "href": "/v1/queries/a54fc29b198e"
+   },
+   "note": "",
+   "at": "2026-12-17T11:20:50+00:00"
+  },
+  {
+   "step": "POST async",
+   "caller": "manager",
+   "user": "rsingh",
+   "method": "GET",
+   "path": "/v1/queries/a54fc29b198e",
+   "request_body": null,
+   "status": 200,
+   "reason": "OK",
+   "location": null,
+   "client_ms": 3,
+   "response": {
+    "id": "a54fc29b198e",
+    "user": "rsingh",
+    "state": "FINISHED",
+    "submitted_at": 1797506450.285214,
+    "product": "zone-spend-tiers",
+    "trino_query_id": "20261217_112050_00523_5xccg",
+    "columns": [
+     "tier",
+     "segment",
+     "customers",
+     "spend_90d"
+    ],
+    "rows": [
+     [
+      "GOLD",
+      "AFFLUENT",
+      42092,
+      19454567795.88
+     ],
+     [
+      "GOLD",
+      "MASS",
+      60148,
+      17494483459.52
+     ],
+     [
+      "GOLD",
+      "NRI",
+      6658,
+      3211829660.91
+     ],
+     [
+      "GOLD",
+      "SALARIED",
+      113184,
+      33026960080.03
+     ],
+     [
+      "GOLD",
+      "SENIOR",
+      8302,
+      2311182062.24
+     ],
+     [
+      "GOLD",
+      "SME",
+      39308,
+      13096032832.02
+     ],
+     [
+      "PLATINUM",
+      "AFFLUENT",
+      37146,
+      30596779491.3
+     ],
+     [
+      "PLATINUM",
+      "MASS",
+      808,
+      588529690.54
+     ],
+     [
+      "PLATINUM",
+      "NRI",
+      13203,
+      11680060288.1
+     ],
+     [
+      "PLATINUM",
+      "SALARIED",
+      1516,
+      1106608553.39
+     ],
+     [
+      "PLATINUM",
+      "SENIOR",
+      89,
+      67563613.64
+     ],
+     [
+      "PLATINUM",
+      "SME",
+      1803,
+      1338576715.29
+     ],
+     [
+      "SILVER",
+      "AFFLUENT",
+      233020,
+      4163077669.71
+     ],
+     [
+      "SILVER",
+      "MASS",
+      352593,
+      9508894742.05
+     ],
+     [
+      "SILVER",
+      "NRI",
+      58508,
+      1221068654.86
+     ],
+     [
+      "SILVER",
+      "SALARIED",
+      659011,
+      17664138458.64
+     ],
+     [
+      "SILVER",
+      "SENIOR",
+      67728,
+      2074129810.83
+     ],
+     [
+      "SILVER",
+      "SME",
+      147509,
+      2480997927.73
+     ]
+    ],
+    "row_count": 18,
+    "truncated": false,
+    "elapsed_ms": 3059,
+    "wall_ms": 3323,
+    "finished_at": 1797506453.608354
+   },
+   "note": "final poll after 5 polls (1 s apart)",
+   "at": "2026-12-17T11:20:54+00:00"
+  },
+  {
+   "step": "POST denied",
+   "caller": "analyst",
+   "user": "federal02",
+   "method": "POST",
+   "path": "/v1/queries",
+   "request_body": {
+    "sql": "SELECT count(*) FROM mysql.fed_demo.crm_interactions"
+   },
+   "status": 202,
+   "reason": "Accepted",
+   "location": "/v1/queries/d46e983cd331",
+   "client_ms": 4,
+   "response": {
+    "id": "d46e983cd331",
+    "state": "QUEUED",
+    "href": "/v1/queries/d46e983cd331"
+   },
+   "note": "",
+   "at": "2026-12-17T11:20:54+00:00"
+  },
+  {
+   "step": "POST denied",
+   "caller": "analyst",
+   "user": "federal02",
+   "method": "GET",
+   "path": "/v1/queries/d46e983cd331",
+   "request_body": null,
+   "status": 200,
+   "reason": "OK",
+   "location": null,
+   "client_ms": 3,
+   "response": {
+    "id": "d46e983cd331",
+    "user": "federal02",
+    "state": "FAILED",
+    "submitted_at": 1797506454.3275259,
+    "product": null,
+    "error": {
+     "error": "PERMISSION_DENIED",
+     "message": "Access Denied: Cannot select from columns [] in table or view crm_interactions",
+     "query_id": "20261217_112054_00524_5xccg"
+    },
+    "finished_at": 1797506454.5847192,
+    "trino_query_id": null
+   },
+   "note": "final poll after 2 polls (1 s apart)",
+   "at": "2026-12-17T11:20:55+00:00"
+  },
+  {
+   "step": "POST refused",
+   "caller": "analyst",
+   "user": "federal02",
+   "method": "POST",
+   "path": "/v1/queries",
+   "request_body": {
+    "sql": "DELETE FROM mysql.fed_demo.merchant_master"
+   },
+   "status": 400,
+   "reason": "Bad Request",
+   "location": null,
+   "client_ms": 3,
+   "response": {
+    "detail": "only SELECT / WITH statements are allowed (sources are read-only)"
+   },
+   "note": "",
+   "at": "2026-12-17T11:20:55+00:00"
+  },
+  {
+   "step": "POST refused",
+   "caller": "analyst",
+   "user": "federal02",
+   "method": "POST",
+   "path": "/v1/queries",
+   "request_body": {
+    "sql": "SELECT 1; DROP TABLE x"
+   },
+   "status": 400,
+   "reason": "Bad Request",
+   "location": null,
+   "client_ms": 3,
+   "response": {
+    "detail": "one statement only"
+   },
+   "note": "",
+   "at": "2026-12-17T11:20:55+00:00"
+  },
+  {
+   "step": "DELETE cancel",
+   "caller": "analyst",
+   "user": "federal02",
+   "method": "POST",
+   "path": "/v1/queries",
+   "request_body": {
+    "product": "zone-spend-tiers",
+    "params": {
+     "zone": "North",
+     "days": 365
+    }
+   },
+   "status": 202,
+   "reason": "Accepted",
+   "location": "/v1/queries/889549657749",
+   "client_ms": 4,
+   "response": {
+    "id": "889549657749",
+    "state": "QUEUED",
+    "href": "/v1/queries/889549657749"
+   },
+   "note": "",
+   "at": "2026-12-17T11:20:55+00:00"
+  },
+  {
+   "step": "DELETE cancel",
+   "caller": "analyst",
+   "user": "federal02",
+   "method": "DELETE",
+   "path": "/v1/queries/889549657749",
+   "request_body": null,
+   "status": 202,
+   "reason": "Accepted",
+   "location": null,
+   "client_ms": 184,
+   "response": {
+    "id": "889549657749",
+    "state": "CANCELING"
+   },
+   "note": "",
+   "at": "2026-12-17T11:20:57+00:00"
+  },
+  {
+   "step": "DELETE cancel",
+   "caller": "analyst",
+   "user": "federal02",
+   "method": "GET",
+   "path": "/v1/queries/889549657749",
+   "request_body": null,
+   "status": 200,
+   "reason": "OK",
+   "location": null,
+   "client_ms": 3,
+   "response": {
+    "id": "889549657749",
+    "user": "federal02",
+    "state": "CANCELED",
+    "submitted_at": 1797506455.352855,
+    "product": "zone-spend-tiers",
+    "error": {
+     "error": "USER_CANCELED",
+     "message": "Query was canceled",
+     "query_id": "20261217_112055_00525_5xccg"
+    },
+    "finished_at": 1797506457.542454,
+    "trino_query_id": null
+   },
+   "note": "final poll after 1 polls (1 s apart)",
+   "at": "2026-12-17T11:20:57+00:00"
+  },
+  {
+   "step": "auth",
+   "caller": "no-login",
+   "user": null,
+   "method": "GET",
+   "path": "/v1/customers/51",
+   "request_body": null,
+   "status": 401,
+   "reason": "Unauthorized",
+   "location": null,
+   "client_ms": 2,
+   "response": {
+    "detail": "Not authenticated"
+   },
+   "note": "",
+   "at": "2026-12-17T11:20:57+00:00"
+  },
+  {
+   "step": "auth",
+   "caller": "wrong-password",
+   "user": "federal02",
+   "method": "GET",
+   "path": "/v1/customers/51",
+   "request_body": null,
+   "status": 401,
+   "reason": "Unauthorized",
+   "location": null,
+   "client_ms": 226,
+   "response": {
+    "detail": {
+     "error": "HttpError",
+     "message": "error 401: b'Access Denied: Invalid credentials'",
+     "query_id": null
+    }
+   },
+   "note": "",
+   "at": "2026-12-17T11:20:57+00:00"
+  },
+  {
+   "step": "DELETE product",
+   "caller": "manager",
+   "user": "rsingh",
+   "method": "DELETE",
+   "path": "/v1/products/merchant-by-category",
+   "request_body": null,
+   "status": 204,
+   "reason": "No Content",
+   "location": null,
+   "client_ms": 5,
+   "response": null,
+   "note": "",
+   "at": "2026-12-17T11:20:57+00:00"
+  },
+  {
+   "step": "DELETE product",
+   "caller": "manager",
+   "user": "rsingh",
+   "method": "GET",
+   "path": "/v1/products/merchant-by-category",
+   "request_body": null,
+   "status": 404,
+   "reason": "Not Found",
+   "location": null,
+   "client_ms": 3,
+   "response": {
+    "detail": "no data product 'merchant-by-category'"
+   },
+   "note": "after the delete",
+   "at": "2026-12-17T11:20:57+00:00"
+  }
+ ],
+ "trino_queries": [
+  {
+   "query_id": "20261217_112044_00512_5xccg",
+   "user": "rsingh",
+   "source": "rfd-dataproduct-api",
+   "state": "FINISHED",
+   "error_code": null,
+   "queued_ms": 0,
+   "analysis_ms": 12,
+   "created": "2026-12-17 11:20:44.371000+00:00",
+   "query": "EXECUTE IMMEDIATE 'SELECT customer_id, full_name, email, credit_card, segment, home_state, country_of_residence FROM oracle.fed_demo.customer_profile WHERE cust"
+  },
+  {
+   "query_id": "20261217_112044_00513_5xccg",
+   "user": "federal02",
+   "source": "rfd-dataproduct-api",
+   "state": "FINISHED",
+   "error_code": null,
+   "queued_ms": 0,
+   "analysis_ms": 15,
+   "created": "2026-12-17 11:20:44.817000+00:00",
+   "query": "EXECUTE IMMEDIATE 'SELECT customer_id, full_name, email, credit_card, segment, home_state, country_of_residence FROM oracle.fed_demo.customer_profile WHERE cust"
+  },
+  {
+   "query_id": "20261217_112045_00514_5xccg",
+   "user": "rsingh",
+   "source": "rfd-dataproduct-api",
+   "state": "FINISHED",
+   "error_code": null,
+   "queued_ms": 0,
+   "analysis_ms": 10,
+   "created": "2026-12-17 11:20:45.256000+00:00",
+   "query": "EXECUTE IMMEDIATE 'SELECT customer_id, full_name, email, credit_card, segment, home_state, country_of_residence FROM oracle.fed_demo.customer_profile WHERE cust"
+  },
+  {
+   "query_id": "20261217_112045_00516_5xccg",
+   "user": "rsingh",
+   "source": "rfd-dataproduct-api",
+   "state": "FINISHED",
+   "error_code": null,
+   "queued_ms": 0,
+   "analysis_ms": 14,
+   "created": "2026-12-17 11:20:46.039000+00:00",
+   "query": "EXECUTE IMMEDIATE 'SELECT customer_id, full_name, email, segment, home_state, country_of_residence FROM oracle.fed_demo.customer_profile WHERE home_state = ? AN"
+  },
+  {
+   "query_id": "20261217_112046_00517_5xccg",
+   "user": "federal02",
+   "source": "rfd-dataproduct-api",
+   "state": "FINISHED",
+   "error_code": null,
+   "queued_ms": 0,
+   "analysis_ms": 13,
+   "created": "2026-12-17 11:20:46.628000+00:00",
+   "query": "EXECUTE IMMEDIATE 'SELECT customer_id, full_name, email, segment, home_state, country_of_residence FROM oracle.fed_demo.customer_profile WHERE home_state = ? AN"
+  },
+  {
+   "query_id": "20261217_112047_00518_5xccg",
+   "user": "federal02",
+   "source": "rfd-dataproduct-api",
+   "state": "FINISHED",
+   "error_code": null,
+   "queued_ms": 0,
+   "analysis_ms": 18,
+   "created": "2026-12-17 11:20:47.051000+00:00",
+   "query": "EXECUTE IMMEDIATE 'SELECT merchant_id, name, category, mcc, city, state, is_online, acquirer FROM mysql.fed_demo.merchant_master WHERE merchant_id = ?' USING 43"
+  },
+  {
+   "query_id": "20261217_112048_00521_5xccg",
+   "user": "federal02",
+   "source": "rfd-dataproduct-api",
+   "state": "FINISHED",
+   "error_code": null,
+   "queued_ms": 0,
+   "analysis_ms": 17,
+   "created": "2026-12-17 11:20:48.319000+00:00",
+   "query": "EXECUTE IMMEDIATE 'SELECT merchant_id, name, mcc, city, acquirer FROM mysql.fed_demo.merchant_master WHERE category = ? AND is_online = 1 ORDER BY merchant_id L"
+  },
+  {
+   "query_id": "20261217_112048_00522_5xccg",
+   "user": "federal02",
+   "source": "rfd-dataproduct-api",
+   "state": "FINISHED",
+   "error_code": null,
+   "queued_ms": 0,
+   "analysis_ms": 85,
+   "created": "2026-12-17 11:20:48.873000+00:00",
+   "query": "EXECUTE IMMEDIATE 'WITH bounds AS (SELECT max(txn_date) AS max_d FROM iceberg.rsingh_spend_anl_fed.txn_fact), cust AS ( SELECT t.customer_id, sum(t.amount_inr) "
+  },
+  {
+   "query_id": "20261217_112050_00523_5xccg",
+   "user": "rsingh",
+   "source": "rfd-dataproduct-api",
+   "state": "FINISHED",
+   "error_code": null,
+   "queued_ms": 0,
+   "analysis_ms": 47,
+   "created": "2026-12-17 11:20:50.916000+00:00",
+   "query": "EXECUTE IMMEDIATE 'WITH bounds AS (SELECT max(txn_date) AS max_d FROM iceberg.rsingh_spend_anl_fed.txn_fact), cust AS ( SELECT t.customer_id, sum(t.amount_inr) "
+  },
+  {
+   "query_id": "20261217_112054_00524_5xccg",
+   "user": "federal02",
+   "source": "rfd-dataproduct-api",
+   "state": "FAILED",
+   "error_code": "PERMISSION_DENIED",
+   "queued_ms": 0,
+   "analysis_ms": 23,
+   "created": "2026-12-17 11:20:54.953000+00:00",
+   "query": "SELECT count(*) FROM mysql.fed_demo.crm_interactions"
+  },
+  {
+   "query_id": "20261217_112055_00525_5xccg",
+   "user": "federal02",
+   "source": "rfd-dataproduct-api",
+   "state": "FAILED",
+   "error_code": "USER_CANCELED",
+   "queued_ms": 0,
+   "analysis_ms": 61,
+   "created": "2026-12-17 11:20:55.980000+00:00",
+   "query": "EXECUTE IMMEDIATE 'WITH bounds AS (SELECT max(txn_date) AS max_d FROM iceberg.rsingh_spend_anl_fed.txn_fact), cust AS ( SELECT t.customer_id, sum(t.amount_inr) "
+  }
+ ]
+}
