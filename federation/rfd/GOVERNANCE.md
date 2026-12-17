@@ -59,7 +59,7 @@ recreate it.
 
 ## 2. New: rsingh-rfd-* Ranger policies (source systems and the analyst's access)
 
-Oracle and MySQL tables are not in Atlas, so no tag can reach them. Fifteen policies in
+Oracle and MySQL tables are not in Atlas, so no tag can reach them. Seventeen policies in
 `federation/rfd/ranger/*.json` (each file names its service), applied by
 `federation/rfd/ranger/apply_policies.py`:
 - dry run by default; `--apply` creates or updates;
@@ -87,6 +87,8 @@ logged in for the first time.
 | 13 | rsingh-rfd-rowfilter-lake-customer | cm_hive | row filter | rsingh_spend_anl_fed . customer_dim | `country_of_residence = 'US'` (Impala, Hive) |
 | 14 | rsingh-rfd-rowfilter-lake-customer-trino | cm_trino | row filter | hive, iceberg . rsingh_spend_anl_fed . customer_dim | `country_of_residence = 'US'` (Trino) |
 | 15 | rsingh-rfd-analyst-use-hive-default | cm_trino | access | hive . default | use, show (no table access) |
+| 16 | rsingh-rfd-analyst-information-schema | cm_trino | access | hive, iceberg, oracle, mysql . information_schema . * . * | select, show (metadata only) |
+| 17 | rsingh-rfd-analyst-hive-metadata-read | cm_hive | access | global, rsingh_spend_anl_fed, default . * . * | read (Trino's ShowSchemas / ShowTables checks) |
 
 Why 7-11: a CDP user with a workload password still cannot run a Trino query here. In turn, Trino
 refused `federal02` with "cannot become user", "Cannot execute query", "Cannot access catalog
@@ -102,6 +104,15 @@ is use/show only. Checked as `federal02` after the change: the `USE` succeeds, `
 hive, iceberg, mysql, oracle; `crm_interactions` is still denied; Oracle and lake masks and the US row
 filter are unchanged. Reading the lake tables through the `hive` catalog fails anyway (they are
 Iceberg tables: `UNSUPPORTED_TABLE_TYPE`).
+
+Why 16 and 17 (same day, about 06:17-06:19 UTC): Hue then listed the catalogs but failed on
+`SHOW SCHEMAS FROM <catalog>`, so it still fell back to `USE "default"`. The Ranger audit showed two
+checks. For oracle and mysql, cm_trino wanted `select` on `information_schema.schemata` (policy 16).
+For hive and iceberg, Trino checks **cm_hive** with action `read` at database level: `ShowSchemas` on
+the resource `global`, and `ShowTables` on the database (policy 17). `rsingh` passes both through the
+Ranger admin group in the shared `all - ...` policies. After 16 and 17, `federal02` lists
+`iceberg`: information_schema, rsingh_spend_anl_fed (and its tables); `oracle`/`mysql`: fed_demo; the
+masks, the US row filter and the `crm_interactions` denial were re-checked and are unchanged.
 
 ## 3. The four shared PII tag policies now include federal02 (Ravi's decision, 2026-12-14)
 

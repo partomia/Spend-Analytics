@@ -1,0 +1,47 @@
+{
+ "service": "cm_hive",
+ "isEnabled": true,
+ "isAuditEnabled": true,
+ "name": "rsingh-rfd-analyst-hive-metadata-read",
+ "policyType": 0,
+ "description": "RFD PoC: lets the analyst users list schemas and tables through Trino's hive and iceberg catalogs (Trino checks cm_hive with action read: ShowSchemas on 'global', ShowTables on the database). Needed by Hue's Trino editor; table reads stay governed by the select grants, masks and row filters",
+ "resources": {
+  "database": {
+   "values": [
+    "global",
+    "rsingh_spend_anl_fed",
+    "default"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  },
+  "table": {
+   "values": [
+    "*"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  },
+  "column": {
+   "values": [
+    "*"
+   ],
+   "isExcludes": false,
+   "isRecursive": false
+  }
+ },
+ "policyItems": [
+  {
+   "users": [
+    "federal01",
+    "federal02"
+   ],
+   "accesses": [
+    {
+     "type": "read",
+     "isAllowed": true
+    }
+   ]
+  }
+ ]
+}
