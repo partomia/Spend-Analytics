@@ -26,3 +26,7 @@
 - Hue sends the editor buffer as one statement unless statements end with `;` (Trino SYNTAX_ERROR); run one
   statement at a time.
 - A statement that UNIONs a table the user is denied fails as a whole: keep deliberate denials in their own query.
+- Hue on Trino opens every session with `USE "hive"."default"` and its database picker cannot set a catalog. SQL
+  that relied on a JDBC default catalog (`catalog=iceberg`) then resolves lake tables in `hive` and fails with
+  `UNSUPPORTED_TABLE_TYPE` (Iceberg tables). Name the catalog in every Trino saved query
+  (`iceberg.<schema>.<table>`); validate cheaply with `EXPLAIN (TYPE VALIDATE)` after `USE "hive"."default"`.
