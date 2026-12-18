@@ -34,6 +34,54 @@ evidence files). Demo: `DEMO_RUNBOOK.md`.
 | UC6 RBAC, masking, row filter | Done | Analyst: hashed email, last-4 card, year-only onboard date, US rows only on Oracle and the lake copy, on Trino, Impala and Hive; RBAC denial outside the grants; manager unchanged | `GOVERNANCE.md`, `evidence/rfd2b/governance_*_20261214_*.json`, `d3_by_user_*.json` |
 | UC7 BI on Cloudera Data Visualization | Done | 4 dashboards (22 visuals) plus the analyst view; Executive first load 1.0-4.3 s on the labelled pre-aggregate (was 18.9-54.9 s) | `docs/RFD_CDV_DASHBOARD.md`, `evidence/rfd2b/rfd_cdv_*.json` |
 
+## Trino vs Impala: which is faster, and why
+
+Both are MPP engines. **On equal compute Impala is faster. Give each engine its deployed size and Trino is
+faster on the heavy query, because it puts more cores on one query.** Both results are measured, and they don't
+contradict each other.
+
+| Comparison | Query | Impala | Trino | Result |
+|---|---|---:|---:|---|
+| Equal compute (32 vCPU each, tuned, cache on, warm median) | D3 federated tiering | 2.9 s | 6.5 s | Impala 2.2x faster |
+| Equal compute | D4 5-way join, 1.37B rows | 34.1 s | 81.6 s | Impala 2.4x faster |
+| Equal compute, CPU used | D4 | 892 CPU-s | about 2,400 CPU-s | Impala uses about 2.6x less CPU for the same answer |
+| Production size (as deployed) | D4 | 47.7 s (one 32-vCPU group) | 19.1 s (160 vCPU) | Trino faster with 5x the compute |
+| Production size | D3 | 3.5 s | 4.2 s | Impala still ahead |
+
+The CPU row is the key. Impala does the same work in less CPU time per core. Trino wins at production size only
+because it puts more cores on the query. Sources: `BENCHMARK.md`, `TUNING.md`, `PARITY_AUDIT.md`, `prodsize_*`
+evidence.
+
+**Why Impala is faster per core** (CPU-seconds are measured; how the gap splits between these causes is inferred
+from the engines' architectures):
+1. **Native code.** Impala is C++ and compiles each query's hot paths (expressions, hash join, aggregation,
+   Parquet decoding) into machine code with LLVM. Trino runs on the JVM. It also generates bytecode per query,
+   but it pays for garbage collection, object overhead and less control over memory layout. D4 is CPU-bound,
+   so this is the main lever.
+2. **A built-in Parquet scanner.** Impala's own native scanner is tightly coupled to its execution engine. Trino
+   reaches every source through a general connector interface, so any source can be plugged in, at some cost on
+   the hot path.
+3. **Multi-threaded joins once tuned.** `MT_DOP=16` took Impala's D4 from 212.6 s to 35.3 s. Admission control
+   caps a query at 12 cores per node. Trino's settings changed nothing (`task_concurrency=16` and
+   broadcast joins were tested).
+4. **Metadata kept in memory.** Impala's catalog service keeps table metadata between queries. Trino read it
+   from the Hive Metastore on every query, because no cache was configured. This matters on short queries
+   like D3, not on D4.
+5. **The data cache is not the reason.** Cold against cold, Impala still leads 1.8x on D3 and 2.3x on D4. The
+   cache explains at most about 0.4x of the D3 lead and almost none of D4's.
+
+**Why Trino wins at production size, and where Impala can't follow:**
+1. **One query can use the whole cluster.** Trino spreads every query's stages across all workers (10 workers,
+   160 vCPU) and streams data between stages. Impala's admission control runs a query on one executor group
+   (2 executors, 32 vCPU). More executors let Impala run more queries at once; they don't make one query
+   faster. D4 went from 81.6 s to 19.1 s on Trino with 5x the compute.
+2. **Federation.** Only Trino reads Oracle live. Impala and Hive read a lake copy of the Oracle table
+   (`customer_dim`), so on D3 Impala does less work than Trino. On the same lake copy, Trino runs D3 at about
+   Impala's level. The live read adds about 4 s, set by the small 2-vCPU Oracle source.
+
+**In one line:** Impala is the more efficient engine per core on lake-only SQL. Trino scales one query across
+the cluster and joins live sources without copying them. The choice depends on the workload.
+
 ## Environment (read from the CDP API, not assumed)
 
 | Component | Software | Compute | Role |
