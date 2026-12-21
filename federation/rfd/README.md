@@ -82,6 +82,54 @@ from the engines' architectures):
 **In one line:** Impala is the more efficient engine per core on lake-only SQL. Trino scales one query across
 the cluster and joins live sources without copying them. The choice depends on the workload.
 
+## Latency in Cloudera Trino: the layers, and what was measured
+
+A query's time is a stack of layers, and each layer needs a different fix:
+
+| # | Layer | What happens | Main lever |
+|---|---|---|---|
+| 1 | Warehouse availability | A suspended warehouse (CDW auto-suspend) has to start before the first query | Auto-suspend setting, warm-up |
+| 2 | Network and connection | Client to coordinator round trip, TLS, login | Same region, reuse connections |
+| 3 | Queueing | Resource-group admission (16 soft / 80 hard concurrent queries) | Resource groups, autoscaling |
+| 4 | Fixed per-query overhead | Parsing, metadata lookup (Hive Metastore, JDBC metadata), planning, scheduling | Metadata caches |
+| 5 | Execution | Scans (S3 or the local file cache), joins, aggregation | Workers, file cache, tuning |
+| 6 | Live source read | JDBC read from Oracle/MySQL; one split, so serial | Pushdown, parallel range reads, lake copy |
+| 7 | Result delivery | Every row passes through the coordinator in pages (`nextUri`) | Spooling protocol, parallel connections |
+| 8 | Layer on top | API container, BI tool, its queue and cache | Replicas, BI result cache, pre-aggregates |
+
+Trino is built for interactive analytics in sub-second to second ranges, not millisecond point reads: every
+query pays a fixed coordinator overhead. Cold = file cache empty, data from S3; warm = data from local NVMe.
+
+**Measured, layer by layer:**
+
+| Layer | Measurement | Result | Source |
+|---|---|---|---|
+| 1 | Auto-suspend; start time | Auto-suspend after 3,000 s; start about 2-4 min (seen in operation, not timed); no Trino autoscaling (0-0) | `SIZING.md`, `DEMO_RUNBOOK.md` |
+| 2 | `/v1/info` from the laptop over the internet to ap-south-1 | 35-44 ms (network round trip, no query) | `api/evidence/trino_rest_20261217T114036Z.json` |
+| 2 | JDBC cold start from a CAI job in the same region (connect to first row, TLS, login) | 1.19-1.54 s | `../client_fetch/CLIENT_FETCH.md` |
+| 2 | Round trips from Trino to the Oracle/MySQL EC2 host (same region) | about 1 ms; 81 fetches per D3 run about 0.1 s (inferred) | `BENCHMARK.md` |
+| 3 | Queued time, client fetch run | under 1 ms (no contention) | `../client_fetch/CLIENT_FETCH.md` |
+| 4 | Trivial query, Trino elapsed, median of 10 | Oracle 79 ms, MySQL 74 ms, Iceberg 101 ms (planning and metadata, not network: no Metastore cache) | `BENCHMARK.md` |
+| 4 | Small queries over REST from the laptop, end to end | about 180-200 ms; errors and denials about 70-110 ms | `api/evidence/trino_rest_20261217T114036Z.json` |
+| 5 | D3 federated, 10 workers | cold 5.6 s, warm 4.2 s (lake copy: 2.4 / 2.1 s) | `evidence/rfd2b/prodsize_trino_cell_20261214T173545Z.json` |
+| 5 | D4 heavy, 10 workers | cold 20.5 s, warm 19.1 s (CPU-bound: cold-to-warm gain 1.04x, against 1.8x on D3) | same, `PARITY_AUDIT.md` |
+| 6 | Oracle live read, D3 (2M rows) | scan 3.71 s, Oracle's own execution 1.29 s (35%); remainder a single-split serial read (inferred) | `BENCHMARK.md` |
+| 6 | Parallel range reads, D3 | 4.29 s to 2.85 s (N = 4); lake copy 2.02 s | `BENCHMARK.md` |
+| 7 | 1M rows, 14 columns, one JDBC connection | 7.1 s (about 18 MB/s), Trino execution 7.0 s; fetch size no effect | `../client_fetch/CLIENT_FETCH.md` |
+| 7 | Same 1M rows over N parallel connections | 4: 2.22 s, 8: 1.47 s, 16: 1.55 s (client becomes the limit) | same |
+| 7 | Spooling protocol | not enabled; cannot be configured through the exposed warehouse settings | same |
+| 8 | CAI model API, 1 replica of 1 vCPU | single call 6.9 s (Trino 4.1 s); p50/p95 7.76 / 9.21 s at concurrency 2, 13.92 / 21.01 s at 4 (one HTTP 500 at the 30 s gateway limit) | `D7_API.md` |
+| 8 | Data Visualization dashboards | Executive first load up to 209 s on 2 workers, 1.0-4.3 s with the labelled pre-aggregate; tiering and governance 2-10 s; repeat view from the result cache 0.8 s | `docs/RFD_CDV_DASHBOARD.md` |
+
+**Not measured (gaps):** Trino under concurrent load (p50/p95 with many users, resource-group queueing); the
+warehouse start time as a timed number; latency with spooling (not available); Metastore cache on vs off (likely
+lowers the ~100 ms Iceberg overhead).
+
+**In one line:** the fixed cost per query is about 75-100 ms. Small governed queries over REST answer in about
+0.2 s and federated analytics in 2-6 s at production size. The big latency risks are outside the engine's compute:
+a suspended warehouse, single-split live source reads, row delivery through the coordinator, and the replica
+count of the layer on top.
+
 ## Environment (read from the CDP API, not assumed)
 
 | Component | Software | Compute | Role |
