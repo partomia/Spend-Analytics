@@ -1,0 +1,16 @@
+uc2_two_source: 4.8 s wall (4.6 s in Trino), 60 rows, physical input 2.51 GB (2,458,944,004 rows), CPU 79.2 s, peak memory 0.95 GB, query 20261211_230642_00966_5j9ww
+    {'zone': 'South', 'category': 'APPAREL', 'segment': 'AFFLUENT', 'tier': 'GOLD', 'customers': 3162, 'txns': 288224, 'spend_90d': 2116692226.88, 'avg_spend_per_customer': 669415.63}
+    {'zone': 'South', 'category': 'APPAREL', 'segment': 'AFFLUENT', 'tier': 'PLATINUM', 'customers': 2364, 'txns': 236736, 'spend_90d': 2601987576.64, 'avg_spend_per_customer': 1100671.56}
+    {'zone': 'South', 'category': 'APPAREL', 'segment': 'AFFLUENT', 'tier': 'SILVER', 'customers': 2203, 'txns': 138560, 'spend_90d': 689115264.0, 'avg_spend_per_customer': 312807.66}
+    {'zone': 'South', 'category': 'APPAREL', 'segment': 'MASS', 'tier': 'GOLD', 'customers': 5628, 'txns': 706528, 'spend_90d': 2572941458.24, 'avg_spend_per_customer': 457167.99}
+    {'zone': 'South', 'category': 'APPAREL', 'segment': 'MASS', 'tier': 'PLATINUM', 'customers': 469, 'txns': 68864, 'spend_90d': 326656008.96, 'avg_spend_per_customer': 696494.69}
+    {'zone': 'South', 'category': 'APPAREL', 'segment': 'MASS', 'tier': 'SILVER', 'customers': 20959, 'txns': 1428960, 'spend_90d': 3566046288.32, 'avg_spend_per_customer': 170143.91}
+uc2_four_source: 3.6 s wall (3.4 s in Trino), 88 rows, physical input 1.77 GB (2,278,531,394 rows), CPU 55.7 s, peak memory 0.24 GB, query 20261211_230647_00967_5j9ww
+    {'tier': 'GOLD', 'segment': 'AFFLUENT', 'persona_name': 'Tier-1 traveller', 'customers': 1419, 'spend_90d': 4587935823.04, 'customers_with_open_tickets': 113, 'open_tickets': 120}
+    {'tier': 'GOLD', 'segment': 'AFFLUENT', 'persona_name': 'Tier-1 digital gadget buyer', 'customers': 1412, 'spend_90d': 4343981420.48, 'customers_with_open_tickets': 74, 'open_tickets': 79}
+    {'tier': 'GOLD', 'segment': 'AFFLUENT', 'persona_name': 'Tier-1 digital foodie', 'customers': 477, 'spend_90d': 1088993625.92, 'customers_with_open_tickets': 28, 'open_tickets': 29}
+    {'tier': 'GOLD', 'segment': 'AFFLUENT', 'persona_name': 'Tier-2 school-fee family', 'customers': 434, 'spend_90d': 1042620549.76, 'customers_with_open_tickets': 30, 'open_tickets': 31}
+    {'tier': 'GOLD', 'segment': 'AFFLUENT', 'persona_name': 'Tier-1 digital EMI borrower', 'customers': 76, 'spend_90d': 161962720.96, 'customers_with_open_tickets': 7, 'open_tickets': 7}
+    {'tier': 'GOLD', 'segment': 'AFFLUENT', 'persona_name': 'Tier-2 commuter', 'customers': 34, 'spend_90d': 65540078.08, 'customers_with_open_tickets': 0, 'open_tickets': 0}
+
+saved federation/rfd/logs/phase2_uc2_20261212_043651.json

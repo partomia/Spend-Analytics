@@ -1,0 +1,59 @@
+[
+ {
+  "dashboard": "RFD PoC - Operations",
+  "visual": "Failure rate by channel, 2026 (%)",
+  "seconds": 10.0,
+  "ok": true,
+  "rows": 6,
+  "first": [
+   "UPI_P2P",
+   "2.6300000000000000"
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Operations",
+  "visual": "Failure rate by hour of day and channel, 2026 (%)",
+  "seconds": 9.7,
+  "ok": true,
+  "rows": 144,
+  "first": [
+   4,
+   "CARD_ECOM",
+   "3.9400000000000000"
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Operations",
+  "visual": "UPI failure rate by state, Aug-2025 (%): the outage",
+  "seconds": 2.1,
+  "ok": true,
+  "rows": 10,
+  "first": [
+   "Meghalaya",
+   "2.2800000000000000"
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Operations",
+  "visual": "UPI failure rate, Maharashtra vs all states, 2025 (%)",
+  "seconds": 6.6,
+  "ok": true,
+  "rows": 12,
+  "first": [
+   "2025-08-01",
+   "9.0100000000000000",
+   "3.2100000000000000"
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Operations",
+  "visual": "ATM share of transactions, 36 months (%): the decline",
+  "seconds": 45.9,
+  "ok": true,
+  "rows": 36,
+  "first": [
+   "2025-09-01",
+   "10.0700000000000000"
+  ]
+ }
+]

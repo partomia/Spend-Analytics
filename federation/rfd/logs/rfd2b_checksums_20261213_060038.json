@@ -1,0 +1,45 @@
+{
+ "at": "2026-12-13T00:21:05Z",
+ "d3": {
+  "trino_federated": {
+   "rows": 316,
+   "sum_spend_90d": 139966112066.0,
+   "sum_txns": 20805082,
+   "wall_s": 6.2
+  },
+  "impala": {
+   "rows": 316,
+   "sum_spend_90d": 139966112066.0,
+   "sum_txns": 20805082,
+   "wall_s": 22.4
+  },
+  "hive": {
+   "rows": 316,
+   "sum_spend_90d": 139966112066.0,
+   "sum_txns": 20805082,
+   "wall_s": 106.4
+  },
+  "equal": true
+ },
+ "d4": {
+  "trino_mv": {
+   "rows": 8640,
+   "sum_total_amt": 4592296344207.0,
+   "sum_txn_cnt": 1370293929,
+   "wall_s": 0.9
+  },
+  "impala": {
+   "rows": 8640,
+   "sum_total_amt": 4592296344207.0,
+   "sum_txn_cnt": 1370293929,
+   "wall_s": 238.5
+  },
+  "hive": {
+   "rows": 8640,
+   "sum_total_amt": 4592296344207.0,
+   "sum_txn_cnt": 1370293929,
+   "wall_s": 191.1
+  },
+  "equal": true
+ }
+}

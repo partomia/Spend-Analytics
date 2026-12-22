@@ -1,0 +1,59 @@
+{
+  "stepd": {
+    "queries": [
+      {
+        "query_id": "20261211_230358_00961_5j9ww",
+        "state": "FINISHED",
+        "elapsed_s": 45.09,
+        "cpu_s": 1329.6,
+        "peak_mem_gb": 3.165501782,
+        "input_gb": 4.7809956
+      },
+      {
+        "query_id": "20261211_230444_00962_5j9ww",
+        "state": "FINISHED",
+        "elapsed_s": 45.16,
+        "cpu_s": 1305.6000000000001,
+        "peak_mem_gb": 3.382364164,
+        "input_gb": 4.779668496
+      },
+      {
+        "query_id": "20261211_230531_00963_5j9ww",
+        "state": "FINISHED",
+        "elapsed_s": 48.26,
+        "cpu_s": 1411.2,
+        "peak_mem_gb": 2.459445886,
+        "input_gb": 8.417981246
+      },
+      {
+        "query_id": "20261211_230642_00966_5j9ww",
+        "state": "FINISHED",
+        "elapsed_s": 4.59,
+        "cpu_s": 79.2,
+        "peak_mem_gb": 0.951511402,
+        "input_gb": 2.51438135
+      },
+      {
+        "query_id": "20261211_230647_00967_5j9ww",
+        "state": "FINISHED",
+        "elapsed_s": 3.43,
+        "cpu_s": 55.68,
+        "peak_mem_gb": 0.236111709,
+        "input_gb": 1.773145775
+      }
+    ],
+    "users": [
+      {
+        "user": "rsingh",
+        "queries": "101",
+        "finished": "94",
+        "failed": "6",
+        "wall_s": "699.200000",
+        "first_query": "2026-12-11 22:44:27.031000+00:00",
+        "last_query": "2026-12-11 23:07:02.261000+00:00",
+        "cpu_s": "14931.1",
+        "max_peak_gb": "7.46"
+      }
+    ]
+  }
+}

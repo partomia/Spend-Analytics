@@ -1,0 +1,42 @@
+{
+  "uc3": {
+    "hive": {
+      "query_id": "hive_20261211230157_cdb05b45-98f7-475e-b067-f6465dd98d5e",
+      "wall_s": 84.30310010910034,
+      "scanned_bytes": 4429664075.0,
+      "cpu_s": 1411.913183123,
+      "peak_mem_bytes": NaN,
+      "checksum": {
+        "rows": 6300,
+        "sum_total_amt": 3584933224741,
+        "sum_txn_cnt": 1040497216
+      }
+    },
+    "impala": {
+      "query_id": "554196ec62a2e85c:a3118df000000000",
+      "wall_s": 20.421900987625122,
+      "scanned_bytes": 4727658922.0,
+      "cpu_s": 249.0,
+      "peak_mem_bytes": 6765705953.280001,
+      "peak_mem_max_node_bytes": 716680724.48,
+      "nodes": 11,
+      "stats_warning": [
+        "WARNING: The following tables are missing relevant table and/or column statistics."
+      ],
+      "checksum": {
+        "rows": 6300,
+        "sum_total_amt": 3584933224741,
+        "sum_txn_cnt": 1040497216
+      }
+    },
+    "trino_cold": {
+      "error": "TrinoExternalError: TrinoExternalError(type=EXTERNAL, name=UNSUPPORTED_TABLE_TYPE, message=\"Not an Iceberg table: rsingh_spend_anl_fed.spend_event_1b\", query_id=20261211_230343_00958_5j9ww)"
+    },
+    "trino_warm": {
+      "error": "TrinoExternalError: TrinoExternalError(type=EXTERNAL, name=UNSUPPORTED_TABLE_TYPE, message=\"Not an Iceberg table: rsingh_spend_anl_fed.spend_event_1b\", query_id=20261211_230344_00959_5j9ww)"
+    },
+    "trino_iceberg": {
+      "error": "TrinoExternalError: TrinoExternalError(type=EXTERNAL, name=UNSUPPORTED_TABLE_TYPE, message=\"Not an Iceberg table: rsingh_spend_anl_fed.customer_dim\", query_id=20261211_230344_00960_5j9ww)"
+    }
+  }
+}

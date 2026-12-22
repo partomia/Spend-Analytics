@@ -1,0 +1,2 @@
+driver --proxy-user rsingh --properties-file /opt/spark/conf/spark.properties --class org.apache.spark.deploy.PythonRunner file:///app/mount/refresh_exec_agg.py
+skip: sources unchanged since the last refresh {"txn_fact": 4958297566593958439, "category_dim": 5206265395992137482}

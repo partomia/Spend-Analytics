@@ -1,0 +1,68 @@
+round 1 hive: started 04:52:19
+round 1 hive: 71.4 s, 0.00 GB, CPU 1281.2 s, 6,300 rows
+round 1 impala: started 04:53:32
+round 1 impala: 19.5 s, 4.73 GB, CPU 235.0 s, 6,300 rows
+round 1 trino_hive: started 04:53:53
+round 1 trino_hive: 44.4 s, 4.78 GB, CPU 1309.2 s, 6,300 rows
+round 1 trino_iceberg: started 04:54:38
+round 1 trino_iceberg: 46.9 s, 8.42 GB, CPU 1390.8 s, 6,300 rows
+round 1 uc2_two_source: started 04:55:25
+round 1 uc2_two_source: 4.3 s, 2.51 GB, CPU 83.4 s, 60 rows
+round 1 uc2_four_source: started 04:55:30
+round 1 uc2_four_source: 3.2 s, 1.77 GB, CPU 55.4 s, 88 rows
+round 2 hive: started 04:55:33
+round 2 hive: 71.0 s, 0.00 GB, CPU 1290.2 s, 6,300 rows
+round 2 impala: started 04:56:46
+round 2 impala: 19.5 s, 4.73 GB, CPU 234.0 s, 6,300 rows
+round 2 trino_hive: started 04:57:07
+round 2 trino_hive: 44.8 s, 4.78 GB, CPU 1303.8 s, 6,300 rows
+round 2 trino_iceberg: started 04:57:52
+round 2 trino_iceberg: 47.2 s, 8.42 GB, CPU 1381.2 s, 6,300 rows
+round 2 uc2_two_source: started 04:58:40
+round 2 uc2_two_source: 4.3 s, 2.51 GB, CPU 81.0 s, 60 rows
+round 2 uc2_four_source: started 04:58:44
+round 2 uc2_four_source: 3.1 s, 1.77 GB, CPU 54.6 s, 88 rows
+round 3 hive: started 04:58:48
+round 3 hive: 72.0 s, 0.00 GB, CPU 1286.3 s, 6,300 rows
+round 3 impala: started 05:00:02
+round 3 impala: 19.4 s, 4.73 GB, CPU 235.0 s, 6,300 rows
+round 3 trino_hive: started 05:00:22
+round 3 trino_hive: 45.8 s, 4.78 GB, CPU 1303.8 s, 6,300 rows
+round 3 trino_iceberg: started 05:01:09
+round 3 trino_iceberg: 46.5 s, 8.42 GB, CPU 1375.8 s, 6,300 rows
+round 3 uc2_two_source: started 05:01:55
+round 3 uc2_two_source: 4.0 s, 2.51 GB, CPU 82.8 s, 60 rows
+round 3 uc2_four_source: started 05:02:00
+round 3 uc2_four_source: 3.4 s, 1.77 GB, CPU 52.8 s, 88 rows
+
+| Engine / query | Runs | Wall s median (min-max) | Scanned GB | CPU s median | Peak memory GB median | Speed-up vs Hive (median) | Rows |
+|---|---:|---|---:|---:|---:|---:|---:|
+| Hive VW, direct | 3 | 71.4 (71.0-72.0) | 0.00 | 1,286.3 | n/a | 1.00x | 6,300 |
+| Impala VW, direct | 3 | 19.5 (19.4-19.5) | 4.73 | 235.0 | 6.72 | 3.67x | 6,300 |
+| Trino, Hive Parquet | 3 | 44.8 (44.4-45.8) | 4.78 | 1,303.8 | 1.77 | 1.59x | 6,300 |
+| Trino, Iceberg copy | 3 | 46.9 (46.5-47.2) | 8.42 | 1,381.2 | 1.32 | 1.52x | 6,300 |
+| UC2 two-source (Trino) | 3 | 4.3 (4.0-4.3) | 2.51 | 82.8 | 0.87 | - | 60 |
+| UC2 four-source (Trino) | 3 | 3.2 (3.1-3.4) | 1.77 | 54.6 | 0.19 | - | 88 |
+
+Per query (Trino query info API):
+| Query | State | Elapsed s | CPU s | Peak user memory GB | Physical input GB |
+|---|---|---:|---:|---:|---:|
+| 20261211_232353_00972_5j9ww | FINISHED | 43.9 | 1309.2 | 3.36 | 4.78 |
+| 20261211_232708_00976_5j9ww | FINISHED | 44.2 | 1303.8 | 1.69 | 4.78 |
+| 20261211_233023_00980_5j9ww | FINISHED | 45.2 | 1303.8 | 1.77 | 4.78 |
+| 20261211_232438_00973_5j9ww | FINISHED | 46.5 | 1390.8 | 2.47 | 8.42 |
+| 20261211_232752_00977_5j9ww | FINISHED | 46.8 | 1381.2 | 1.31 | 8.42 |
+| 20261211_233109_00981_5j9ww | FINISHED | 46.0 | 1375.8 | 1.32 | 8.42 |
+| 20261211_232525_00974_5j9ww | FINISHED | 4.1 | 83.4 | 0.78 | 2.51 |
+| 20261211_232840_00978_5j9ww | FINISHED | 4.1 | 81.0 | 0.87 | 2.51 |
+| 20261211_233156_00982_5j9ww | FINISHED | 3.8 | 82.8 | 0.97 | 2.51 |
+| 20261211_232530_00975_5j9ww | FINISHED | 3.0 | 55.4 | 0.19 | 1.77 |
+| 20261211_232845_00979_5j9ww | FINISHED | 2.9 | 54.6 | 0.47 | 1.77 |
+| 20261211_233200_00983_5j9ww | FINISHED | 3.2 | 52.8 | 0.15 | 1.77 |
+
+Per user, today (system.runtime.queries; CPU and peak memory from the query info API):
+| User | Queries | Finished | Failed | Wall s (sum) | CPU s (sum) | Largest peak memory GB | First | Last |
+|---|---:|---:|---:|---:|---:|---:|---|---|
+| rsingh | 101 | 94 | 6 | 989.2 | 23401.6 | 7.46 | 2026-12-11 22:45:40 | 2026-12-11 23:32:08 |
+
+saved federation/rfd/logs/phase2_bench_20261212_050227.json

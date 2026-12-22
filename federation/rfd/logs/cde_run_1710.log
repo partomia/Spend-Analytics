@@ -1,0 +1,9 @@
+driver --proxy-user rsingh --properties-file /opt/spark/conf/spark.properties --class org.apache.spark.deploy.PythonRunner file:///app/mount/generate_txn_fact.py --params gen_params.json --fraction 0.1 --skip-dims --bytes-per-row 24
+[fact] 2024-01: 4,553,000 rows, 1 file(s), 73.2s
+[fact] 2024-02: 4,402,068 rows, 1 file(s), 58.7s
+[fact] 2024-03: 4,734,186 rows, 1 file(s), 65.5s
+[fact] 2024-04: 4,433,608 rows, 1 file(s), 57.5s
+[fact] 2024-05: 4,615,684 rows, 1 file(s), 59.2s
+[fact] 2024-06: 4,583,298 rows, 1 file(s), 59.4s
+[fact] 2024-07: 4,748,510 rows, 1 file(s), 60.4s
+[fact] 2024-08: 4,912,885 rows, 1 file(s), 66.2s

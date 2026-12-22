@@ -1,0 +1,250 @@
+[
+ {
+  "dashboard": "RFD PoC - Executive",
+  "visual": "Spend 2026 (INR crore)",
+  "seconds": 20.6,
+  "ok": true,
+  "rows": 1,
+  "first": [
+   239298.9
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Executive",
+  "visual": "Transactions 2026 (millions)",
+  "seconds": 17.5,
+  "ok": true,
+  "rows": 1,
+  "first": [
+   742
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Executive",
+  "visual": "Spend growth 2026 vs 2025 (%)",
+  "seconds": 37.6,
+  "ok": true,
+  "rows": 1,
+  "first": [
+   8.8
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Executive",
+  "visual": "Monthly spend by channel, 36 months (INR crore)",
+  "seconds": 52.8,
+  "ok": true,
+  "rows": 216,
+  "first": [
+   "2025-05-01",
+   "UPI_P2M",
+   7831.5
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Executive",
+  "visual": "YoY spend growth by channel, 2026 vs 2025 (%)",
+  "seconds": 37.8,
+  "ok": true,
+  "rows": 6,
+  "first": [
+   "CARD_POS",
+   1.1
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Executive",
+  "visual": "Top 10 states by spend, 2026 (INR crore)",
+  "seconds": 20.7,
+  "ok": true,
+  "rows": 10,
+  "first": [
+   "Kerala",
+   9152.7
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Executive",
+  "visual": "Zone x category spend, 2026 (INR crore; heat-map grid as a table)",
+  "seconds": 21.1,
+  "ok": true,
+  "rows": 96,
+  "first": [
+   "Central",
+   "GROCERY",
+   571.7
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Customer tiering",
+  "visual": "PLATINUM customers",
+  "seconds": 7.1,
+  "ok": true,
+  "rows": 1,
+  "first": [
+   108985
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Customer tiering",
+  "visual": "GOLD customers",
+  "seconds": 3.1,
+  "ok": true,
+  "rows": 1,
+  "first": [
+   496553
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Customer tiering",
+  "visual": "NRI customers active in 90 days",
+  "seconds": 3.9,
+  "ok": true,
+  "rows": 1,
+  "first": [
+   84868
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Customer tiering",
+  "visual": "Customers by tier and segment",
+  "seconds": 4.3,
+  "ok": true,
+  "rows": 18,
+  "first": [
+   "AFFLUENT",
+   "SILVER",
+   51952
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Customer tiering",
+  "visual": "Customers by tier and home zone",
+  "seconds": 4.2,
+  "ok": true,
+  "rows": 18,
+  "first": [
+   "North",
+   "PLATINUM",
+   16663
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Customer tiering",
+  "visual": "NRI customers by country of residence and tier",
+  "seconds": 4.1,
+  "ok": true,
+  "rows": 15,
+  "first": [
+   "GB",
+   "GOLD",
+   7878
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Customer tiering",
+  "visual": "Average 90-day spend by tier and segment (INR)",
+  "seconds": 4.6,
+  "ok": true,
+  "rows": 18,
+  "first": [
+   "GOLD",
+   "AFFLUENT",
+   388241.0,
+   216528
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Operations",
+  "visual": "Failure rate by channel, 2026 (%)",
+  "seconds": 9.3,
+  "ok": true,
+  "rows": 6,
+  "first": [
+   "CARD_ECOM",
+   "2.9400000000000000"
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Operations",
+  "visual": "Failure rate by hour of day and channel, 2026 (%)",
+  "seconds": 9.5,
+  "ok": true,
+  "rows": 144,
+  "first": [
+   13,
+   "UPI_P2M",
+   "1.9900000000000000"
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Operations",
+  "visual": "UPI failure rate by state, Aug-2025 (%): the outage",
+  "seconds": 1.8,
+  "ok": true,
+  "rows": 10,
+  "first": [
+   "Karnataka",
+   "2.2400000000000000"
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Operations",
+  "visual": "UPI failure rate, Maharashtra vs all states, 2025 (%)",
+  "seconds": 6.3,
+  "ok": true,
+  "rows": 12,
+  "first": [
+   "2025-12-01",
+   "2.2500000000000000",
+   "2.2600000000000000"
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Operations",
+  "visual": "ATM share of transactions, 36 months (%): the decline",
+  "seconds": 44.0,
+  "ok": true,
+  "rows": 36,
+  "first": [
+   "2025-05-01",
+   "10.9500000000000000"
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Governance",
+  "visual": "Customers with spend on 31-Dec-2026 (row filter: analyst sees IN only)",
+  "seconds": 2.3,
+  "ok": true,
+  "rows": 1,
+  "first": [
+   1248869
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Governance",
+  "visual": "Spend on 31-Dec-2026 by residence (INR lakh)",
+  "seconds": 3.3,
+  "ok": true,
+  "rows": 2,
+  "first": [
+   "RESIDENT",
+   47172.4
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Governance",
+  "visual": "Top 20 customers, Kerala, 31-Dec-2026: masked vs clear PII",
+  "seconds": 2.5,
+  "ok": true,
+  "rows": 20,
+  "first": [
+   1302693,
+   "Gurpreet Mehta",
+   "gurpreet.mehta.1302693@example.com",
+   "4222227651442751",
+   "US",
+   4345.42
+  ]
+ }
+]

@@ -1,0 +1,20 @@
+hive: started 04:31:55
+hive: 84.3 s, 4.43 GB scanned, CPU 1411.9 s, result {'rows': 6300, 'sum_total_amt': 3584933224741, 'sum_txn_cnt': 1040497216}
+impala: started 04:33:21
+impala: 20.4 s, 4.73 GB scanned, CPU 249.0 s, result {'rows': 6300, 'sum_total_amt': 3584933224741, 'sum_txn_cnt': 1040497216}
+trino_cold: started 04:33:43
+trino_cold: FAILED TrinoExternalError: TrinoExternalError(type=EXTERNAL, name=UNSUPPORTED_TABLE_TYPE, message="Not an Iceberg table: rsingh_spend_anl_fed.spend_event_1b", query_id=20261211_230343_00958_5j9ww)
+trino_warm: started 04:33:43
+trino_warm: FAILED TrinoExternalError: TrinoExternalError(type=EXTERNAL, name=UNSUPPORTED_TABLE_TYPE, message="Not an Iceberg table: rsingh_spend_anl_fed.spend_event_1b", query_id=20261211_230344_00959_5j9ww)
+trino_iceberg: started 04:33:43
+trino_iceberg: FAILED TrinoExternalError: TrinoExternalError(type=EXTERNAL, name=UNSUPPORTED_TABLE_TYPE, message="Not an Iceberg table: rsingh_spend_anl_fed.customer_dim", query_id=20261211_230344_00960_5j9ww)
+
+| Engine | Run | Wall s | Scanned GB | CPU s | Peak memory GB | Speed-up vs Hive | Rows | Result matches Hive |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| Hive VW (LLAP) | direct | 84.3 | 4.43 | 1,411.9 | n/a | 1.0x | 6,300 | yes |
+| Impala VW | direct | 20.4 | 4.73 | 249.0 | 6.77 | 4.1x | 6,300 | yes |
+| Trino | cold, Hive Parquet | failed: TrinoExternalError: TrinoExternalError(type=EXTERNAL, name=UNSUPPORTED_TABLE_TYP | | | | | | |
+| Trino | warm, Hive Parquet | failed: TrinoExternalError: TrinoExternalError(type=EXTERNAL, name=UNSUPPORTED_TABLE_TYP | | | | | | |
+| Trino | Iceberg copy | failed: TrinoExternalError: TrinoExternalError(type=EXTERNAL, name=UNSUPPORTED_TABLE_TYP | | | | | | |
+
+saved federation/rfd/logs/phase2_uc3_20261212_043344.json

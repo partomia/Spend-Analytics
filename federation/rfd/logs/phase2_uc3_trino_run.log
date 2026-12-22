@@ -1,0 +1,14 @@
+trino_cold: started 04:33:58
+trino_cold: 45.5 s, 4.78 GB scanned, CPU 1329.6 s, result {'rows': 6300, 'sum_total_amt': 3584933224741, 'sum_txn_cnt': 1040497216}
+trino_warm: started 04:34:44
+trino_warm: 46.1 s, 4.78 GB scanned, CPU 1305.6 s, result {'rows': 6300, 'sum_total_amt': 3584933224741, 'sum_txn_cnt': 1040497216}
+trino_iceberg: started 04:35:30
+trino_iceberg: 48.7 s, 8.42 GB scanned, CPU 1411.2 s, result {'rows': 6300, 'sum_total_amt': 3584933224741, 'sum_txn_cnt': 1040497216}
+
+| Engine | Run | Wall s | Scanned GB | CPU s | Peak memory GB | Speed-up vs Hive | Rows | Result matches Hive |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| Trino | cold, Hive Parquet | 45.5 | 4.78 | 1,329.6 | 3.17 | n/a | 6,300 | n/a |
+| Trino | warm, Hive Parquet | 46.1 | 4.78 | 1,305.6 | 3.38 | n/a | 6,300 | n/a |
+| Trino | Iceberg copy | 48.7 | 8.42 | 1,411.2 | 2.46 | n/a | 6,300 | n/a |
+
+saved federation/rfd/logs/phase2_uc3_20261212_043619.json

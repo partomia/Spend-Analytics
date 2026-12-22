@@ -1,0 +1,7 @@
+INFO  : Compiling command(queryId=hive_20261214113726_df549e60-7e82-4b75-96ed-53f0dd81bd0b): SELECT 1
+INFO  : Semantic Analysis Completed (retrial = false)
+INFO  : Created Hive schema: Schema(fieldSchemas:[FieldSchema(name:_c0, type:int, comment:null)], properties:null)
+INFO  : Completed compiling command(queryId=hive_20261214113726_df549e60-7e82-4b75-96ed-53f0dd81bd0b); Time taken: 2.696 seconds
+INFO  : Executing command(queryId=hive_20261214113726_df549e60-7e82-4b75-96ed-53f0dd81bd0b): SELECT 1
+INFO  : Completed executing command(queryId=hive_20261214113726_df549e60-7e82-4b75-96ed-53f0dd81bd0b); Time taken: 0.697 seconds
+INFO  : OK

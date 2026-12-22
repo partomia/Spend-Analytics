@@ -1,0 +1,664 @@
+{
+ "at": "2026-12-13T00:20:27.267162Z",
+ "sql": {
+  "trino_per_user": {
+   "cols": [
+    "user",
+    "queries",
+    "finished",
+    "failed",
+    "wall_s",
+    "first_query",
+    "last_query"
+   ],
+   "rows": [
+    [
+     "rsingh",
+     "17",
+     "16",
+     "0",
+     "279.600000",
+     "2026-12-12 23:38:01.067000+00:00",
+     "2026-12-13 00:20:27.964000+00:00"
+    ]
+   ]
+  },
+  "trino_per_query": {
+   "cols": [
+    "query_id",
+    "user",
+    "state",
+    "source",
+    "wall_s",
+    "queued_time_ms",
+    "planning_time_ms",
+    "query_text"
+   ],
+   "rows": [
+    [
+     "20261212_233831_00004_ghubv",
+     "rsingh",
+     "FINISHED",
+     "trino-python-client",
+     "82.200000",
+     "0",
+     "593",
+     "WITH monthly AS ( SELECT g.zone AS zone, cd.category_group AS category_group, c.segment AS segment, "
+    ],
+    [
+     "20261212_233954_00005_ghubv",
+     "rsingh",
+     "FINISHED",
+     "trino-python-client",
+     "79.400000",
+     "0",
+     "257",
+     "WITH monthly AS ( SELECT g.zone AS zone, cd.category_group AS category_group, c.segment AS segment, "
+    ],
+    [
+     "20261212_234115_00006_ghubv",
+     "rsingh",
+     "FINISHED",
+     "trino-python-client",
+     "78.700000",
+     "0",
+     "256",
+     "WITH monthly AS ( SELECT g.zone AS zone, cd.category_group AS category_group, c.segment AS segment, "
+    ],
+    [
+     "20261212_233802_00001_ghubv",
+     "rsingh",
+     "FINISHED",
+     "trino-python-client",
+     "11.200000",
+     "0",
+     "1106",
+     "WITH bounds AS ( -- the rolling window ends at the newest transaction SELECT max(txn_date) AS max_d "
+    ],
+    [
+     "20261212_233815_00002_ghubv",
+     "rsingh",
+     "FINISHED",
+     "trino-python-client",
+     "8.500000",
+     "0",
+     "266",
+     "WITH bounds AS ( -- the rolling window ends at the newest transaction SELECT max(txn_date) AS max_d "
+    ],
+    [
+     "20261212_233824_00003_ghubv",
+     "rsingh",
+     "FINISHED",
+     "trino-python-client",
+     "6.000000",
+     "0",
+     "214",
+     "WITH bounds AS ( -- the rolling window ends at the newest transaction SELECT max(txn_date) AS max_d "
+    ],
+    [
+     "20261212_234234_00007_ghubv",
+     "rsingh",
+     "FINISHED",
+     "trino-python-client",
+     "4.000000",
+     "0",
+     "179",
+     "WITH bounds AS ( -- the rolling window ends at the newest transaction SELECT max(txn_date) AS max_d "
+    ],
+    [
+     "20261212_234239_00008_ghubv",
+     "rsingh",
+     "FINISHED",
+     "trino-python-client",
+     "3.900000",
+     "0",
+     "167",
+     "WITH bounds AS ( -- the rolling window ends at the newest transaction SELECT max(txn_date) AS max_d "
+    ],
+    [
+     "20261212_234243_00009_ghubv",
+     "rsingh",
+     "FINISHED",
+     "trino-python-client",
+     "3.900000",
+     "0",
+     "200",
+     "WITH bounds AS ( -- the rolling window ends at the newest transaction SELECT max(txn_date) AS max_d "
+    ],
+    [
+     "20261212_233800_00000_ghubv",
+     "rsingh",
+     "FINISHED",
+     "trino-python-client",
+     "0.600000",
+     "11",
+     "187",
+     "SELECT 1"
+    ],
+    [
+     "20261212_234248_00010_ghubv",
+     "rsingh",
+     "FINISHED",
+     "trino-python-client",
+     "0.400000",
+     "0",
+     "33",
+     "WITH monthly AS (SELECT * FROM iceberg.rsingh_spend_anl_fed.mv_d4_monthly) SELECT zone, category_gro"
+    ],
+    [
+     "20261212_234249_00011_ghubv",
+     "rsingh",
+     "FINISHED",
+     "trino-python-client",
+     "0.300000",
+     "0",
+     "41",
+     "WITH monthly AS (SELECT * FROM iceberg.rsingh_spend_anl_fed.mv_d4_monthly) SELECT zone, category_gro"
+    ],
+    [
+     "20261212_234250_00012_ghubv",
+     "rsingh",
+     "FINISHED",
+     "trino-python-client",
+     "0.300000",
+     "0",
+     "29",
+     "WITH monthly AS (SELECT * FROM iceberg.rsingh_spend_anl_fed.mv_d4_monthly) SELECT zone, category_gro"
+    ],
+    [
+     "20261212_234256_00013_ghubv",
+     "rsingh",
+     "FINISHED",
+     "trino-python-client",
+     "0.200000",
+     "0",
+     "22",
+     "SELECT count(*) FROM system.runtime.nodes WHERE coordinator = false AND state = 'active'"
+    ],
+    [
+     "20261213_002027_00000_ghubv",
+     "rsingh",
+     "FINISHED",
+     "trino-python-client",
+     "0.200000",
+     "0",
+     "31",
+     "SELECT \"user\", count(*) AS queries, count_if(state = 'FINISHED') AS finished, count_if(state = 'FAIL"
+    ],
+    [
+     "20261212_234343_00014_ghubv",
+     "rsingh",
+     "FINISHED",
+     "trino-python-client",
+     "0.100000",
+     "0",
+     "15",
+     "SELECT count(*) FROM system.runtime.nodes WHERE coordinator = false AND state = 'active'"
+    ],
+    [
+     "20261212_235826_00015_ghubv",
+     "rsingh",
+     "FINISHED",
+     "trino-python-client",
+     "0.100000",
+     "1",
+     "20",
+     "SELECT count(*) FROM system.runtime.nodes WHERE coordinator = false AND state = 'active'"
+    ]
+   ]
+  },
+  "impala_per_user": {
+   "cols": [
+    "db_user",
+    "queries",
+    "finished",
+    "failed",
+    "wall_s",
+    "read_gb",
+    "max_node_peak_gb",
+    "admitted_gb_total"
+   ],
+   "rows": [
+    [
+     "rsingh",
+     "533",
+     "530",
+     "3",
+     "2506.8",
+     "145.52",
+     "1.64",
+     "4376.8"
+    ]
+   ]
+  },
+  "impala_per_query": {
+   "cols": [
+    "query_id",
+    "db_user",
+    "query_state",
+    "query_type",
+    "wall_s",
+    "read_gb",
+    "max_node_peak_gb",
+    "mean_node_peak_gb",
+    "backends_count",
+    "query_text"
+   ],
+   "rows": [
+    [
+     "7a4709610e16c95e:ff002b3000000000",
+     "rsingh",
+     "FINISHED",
+     "QUERY",
+     "236.4",
+     "14.84",
+     "1.64",
+     "1.09",
+     "3",
+     "WITH monthly AS ( SELECT g.zone AS zone, cd.category_group AS category_group, c.segment AS segment, "
+    ],
+    [
+     "6a42ba4c6deb0288:c2de6d6f00000000",
+     "rsingh",
+     "FINISHED",
+     "QUERY",
+     "233.5",
+     "14.84",
+     "1.58",
+     "1.05",
+     "3",
+     "WITH monthly AS ( SELECT g.zone AS zone, cd.category_group AS category_group, c.segment AS segment, "
+    ],
+    [
+     "464ef19f455d1326:16c5384700000000",
+     "rsingh",
+     "FINISHED",
+     "QUERY",
+     "228.4",
+     "14.84",
+     "1.64",
+     "1.09",
+     "3",
+     "WITH monthly AS ( SELECT g.zone AS zone, cd.category_group AS category_group, c.segment AS segment, "
+    ],
+    [
+     "26489421322bb6a2:79bd551500000000",
+     "rsingh",
+     "FINISHED",
+     "QUERY",
+     "227.5",
+     "14.84",
+     "1.63",
+     "1.09",
+     "3",
+     "WITH monthly AS ( SELECT g.zone AS zone, cd.category_group AS category_group, c.segment AS segment, "
+    ],
+    [
+     "f54bf6a0f2e2a3ac:2ce8d50b00000000",
+     "rsingh",
+     "FINISHED",
+     "QUERY",
+     "31.9",
+     "46.0",
+     "0.73",
+     "0.65",
+     "11",
+     "SELECT NDV(txn_id) AS txn_id, COUNT(CASE WHEN txn_id IS NULL THEN 1 ELSE NULL END), 8, CAST(8 as DOU"
+    ],
+    [
+     "32468546c1a5479a:3bae588c00000000",
+     "rsingh",
+     "FINISHED",
+     "QUERY",
+     "23.1",
+     "5.57",
+     "0.99",
+     "0.61",
+     "3",
+     "WITH bounds AS ( -- the rolling window ends at the newest transaction SELECT max(txn_date) AS max_d "
+    ],
+    [
+     "d84fef1a6c4f1d77:734315d300000000",
+     "rsingh",
+     "FINISHED",
+     "QUERY",
+     "21.7",
+     "5.57",
+     "1.04",
+     "0.6",
+     "3",
+     "WITH bounds AS ( -- the rolling window ends at the newest transaction SELECT max(txn_date) AS max_d "
+    ],
+    [
+     "474d0e3b76a7493e:47ba3bac00000000",
+     "rsingh",
+     "FINISHED",
+     "QUERY",
+     "15.6",
+     "5.57",
+     "1.01",
+     "0.61",
+     "3",
+     "WITH bounds AS ( -- the rolling window ends at the newest transaction SELECT max(txn_date) AS max_d "
+    ],
+    [
+     "884bd844ed398bd3:2f901b5600000000",
+     "rsingh",
+     "FINISHED",
+     "QUERY",
+     "15.1",
+     "5.57",
+     "1.0",
+     "0.6",
+     "3",
+     "WITH bounds AS ( -- the rolling window ends at the newest transaction SELECT max(txn_date) AS max_d "
+    ],
+    [
+     "ad4e517f72604f75:3aad357f00000000",
+     "rsingh",
+     "FINISHED",
+     "QUERY",
+     "10.8",
+     "1.57",
+     "0.16",
+     "0.14",
+     "11",
+     "SELECT year(txn_date) * 100 + month(txn_date) AS ym, sum(CASE WHEN channel = 'ATM' THEN 1 ELSE 0 END"
+    ],
+    [
+     "604cf817a787a691:bdb23e6500000000",
+     "rsingh",
+     "FINISHED",
+     "QUERY",
+     "10.5",
+     "4.28",
+     "1.03",
+     "0.61",
+     "3",
+     "WITH bounds AS ( -- the rolling window ends at the newest transaction SELECT max(txn_date) AS max_d "
+    ],
+    [
+     "c043cd9670c81e47:a3361ac100000000",
+     "rsingh",
+     "FINISHED",
+     "QUERY",
+     "10.3",
+     "4.28",
+     "1.02",
+     "0.62",
+     "3",
+     "WITH bounds AS ( -- the rolling window ends at the newest transaction SELECT max(txn_date) AS max_d "
+    ],
+    [
+     "bb44ea66668cf8f5:766e15cb00000000",
+     "rsingh",
+     "FINISHED",
+     "QUERY",
+     "10.1",
+     "1.28",
+     "0.09",
+     "0.08",
+     "11",
+     "SELECT year(txn_date) * 100 + month(txn_date) AS ym, count(*) AS n FROM rsingh_spend_anl_fed.txn_fac"
+    ],
+    [
+     "9841c307073b7a79:9009ec4e00000000",
+     "rsingh",
+     "FINISHED",
+     "QUERY",
+     "5.1",
+     "0.03",
+     "0.08",
+     "0.07",
+     "11",
+     "SELECT category, count(*) * 100.0 / sum(count(*)) OVER () AS pct FROM rsingh_spend_anl_fed.txn_fact "
+    ],
+    [
+     "8849cb929fc9dbdb:302e1f2b00000000",
+     "rsingh",
+     "FINISHED",
+     "QUERY",
+     "4.2",
+     "0.01",
+     "0.14",
+     "0.09",
+     "3",
+     "SELECT MAX(s.as_of) AS a FROM rsingh_spend_anl_subl_ref.source_snapshot FOR SYSTEM_VERSION AS OF 764"
+    ],
+    [
+     "104dbacbb1b8076c:162dee8700000000",
+     "rsingh",
+     "FINISHED",
+     "QUERY",
+     "4.1",
+     "0.01",
+     "0.14",
+     "0.09",
+     "3",
+     "SELECT MAX(s.as_of) AS a FROM rsingh_spend_anl_subl_ref.source_snapshot FOR SYSTEM_VERSION AS OF 764"
+    ],
+    [
+     "f148b93982ecf926:232cb6f100000000",
+     "rsingh",
+     "FINISHED",
+     "QUERY",
+     "4.0",
+     "0.01",
+     "0.14",
+     "0.09",
+     "3",
+     "SELECT MAX(s.as_of) AS a FROM rsingh_spend_anl_subl_ref.source_snapshot FOR SYSTEM_VERSION AS OF 764"
+    ],
+    [
+     "554923b5a1bd7fe7:f887cdaf00000000",
+     "rsingh",
+     "FINISHED",
+     "QUERY",
+     "3.9",
+     "0.01",
+     "0.14",
+     "0.09",
+     "3",
+     "SELECT MAX(s.as_of) AS a FROM rsingh_spend_anl_subl_ref.source_snapshot FOR SYSTEM_VERSION AS OF 764"
+    ],
+    [
+     "c74f0b324c66749c:4afca73400000000",
+     "rsingh",
+     "FINISHED",
+     "QUERY",
+     "3.5",
+     "1.47",
+     "0.26",
+     "0.2",
+     "11",
+     "WITH c AS (SELECT customer_id, sum(amount_inr) s FROM rsingh_spend_anl_fed.txn_fact WHERE status='SU"
+    ],
+    [
+     "df496ff61c6edd57:445fc19100000000",
+     "rsingh",
+     "FINISHED",
+     "QUERY",
+     "3.4",
+     "0.01",
+     "0.14",
+     "0.09",
+     "3",
+     "SELECT MAX(s.as_of) AS a FROM rsingh_spend_anl_subl_ref.source_snapshot FOR SYSTEM_VERSION AS OF 764"
+    ],
+    [
+     "0041bc551636650d:aeeb482000000000",
+     "rsingh",
+     "FINISHED",
+     "QUERY",
+     "3.2",
+     "0.35",
+     "0.2",
+     "0.17",
+     "11",
+     "SELECT CASE WHEN e.channel = 'ATM_CASH' THEN 'CASH_WITHDRAWAL' WHEN e.channel = 'UPI_P2P' THEN 'P2P_"
+    ],
+    [
+     "604eddb18e3a002f:de434ce300000000",
+     "rsingh",
+     "FINISHED",
+     "QUERY",
+     "2.7",
+     "0.01",
+     "0.18",
+     "0.16",
+     "11",
+     "SELECT MAX(s.as_of) AS a FROM rsingh_spend_anl_subl_ref.source_snapshot FOR SYSTEM_VERSION AS OF 764"
+    ],
+    [
+     "0949b99f54e7e34b:34cab68100000000",
+     "rsingh",
+     "FINISHED",
+     "QUERY",
+     "2.5",
+     "0.2",
+     "0.09",
+     "0.08",
+     "11",
+     "SELECT zone, month(txn_date) AS mo, sum(CASE WHEN category = 'TRAVEL' THEN 1 ELSE 0 END) * 100.0 / c"
+    ],
+    [
+     "004f5db83b1acde4:1a5bec2800000000",
+     "rsingh",
+     "FINISHED",
+     "QUERY",
+     "2.2",
+     "0.24",
+     "0.08",
+     "0.06",
+     "11",
+     "SELECT state, year(txn_date) * 100 + month(txn_date) AS ym, avg(CASE WHEN status = 'FAILED' THEN 1.0"
+    ],
+    [
+     "84481ea0c002384d:359bbd4100000000",
+     "rsingh",
+     "FINISHED",
+     "QUERY",
+     "2.1",
+     "0.2",
+     "0.17",
+     "0.14",
+     "11",
+     "SELECT c.city_tier, CASE WHEN c.segment = 'SME_OWNER' THEN 'SME' WHEN c.segment = 'MASS' AND c.age_b"
+    ]
+   ]
+  }
+ },
+ "trino_query_info": {
+  "queries": [
+   {
+    "query_id": "20261212_233802_00001_ghubv",
+    "state": "FINISHED",
+    "elapsed_s": 13.09,
+    "cpu_s": 130.2,
+    "peak_mem_gb": 0.641896444,
+    "input_gb": 1.883357698
+   },
+   {
+    "query_id": "20261212_233815_00002_ghubv",
+    "state": "FINISHED",
+    "elapsed_s": 8.69,
+    "cpu_s": 99.0,
+    "peak_mem_gb": 0.596911169,
+    "input_gb": 1.883357698
+   },
+   {
+    "query_id": "20261212_233824_00003_ghubv",
+    "state": "FINISHED",
+    "elapsed_s": 6.09,
+    "cpu_s": 79.80000000000001,
+    "peak_mem_gb": 0.558458428,
+    "input_gb": 1.883357698
+   },
+   {
+    "query_id": "20261212_233831_00004_ghubv",
+    "state": "FINISHED",
+    "elapsed_s": 82.8,
+    "cpu_s": 2406.0,
+    "peak_mem_gb": 3.909775336,
+    "input_gb": 14.992094269
+   },
+   {
+    "query_id": "20261212_233954_00005_ghubv",
+    "state": "FINISHED",
+    "elapsed_s": 79.80000000000001,
+    "cpu_s": 2369.4,
+    "peak_mem_gb": 3.940155311,
+    "input_gb": 14.992094269
+   },
+   {
+    "query_id": "20261212_234115_00006_ghubv",
+    "state": "FINISHED",
+    "elapsed_s": 79.2,
+    "cpu_s": 2368.7999999999997,
+    "peak_mem_gb": 4.070797567,
+    "input_gb": 14.992094269
+   },
+   {
+    "query_id": "20261212_234234_00007_ghubv",
+    "state": "FINISHED",
+    "elapsed_s": 4.16,
+    "cpu_s": 73.2,
+    "peak_mem_gb": 0.563359424,
+    "input_gb": 1.897728043
+   },
+   {
+    "query_id": "20261212_234239_00008_ghubv",
+    "state": "FINISHED",
+    "elapsed_s": 3.97,
+    "cpu_s": 71.39999999999999,
+    "peak_mem_gb": 0.549583093,
+    "input_gb": 1.897728043
+   },
+   {
+    "query_id": "20261212_234243_00009_ghubv",
+    "state": "FINISHED",
+    "elapsed_s": 3.97,
+    "cpu_s": 70.8,
+    "peak_mem_gb": 0.568894175,
+    "input_gb": 1.897728043
+   },
+   {
+    "query_id": "20261212_234248_00010_ghubv",
+    "state": "FINISHED",
+    "elapsed_s": 0.6005,
+    "cpu_s": 0.196,
+    "peak_mem_gb": 0.001665936,
+    "input_gb": 0.000211304
+   },
+   {
+    "query_id": "20261212_234249_00011_ghubv",
+    "state": "FINISHED",
+    "elapsed_s": 0.33753,
+    "cpu_s": 0.126,
+    "peak_mem_gb": 0.001665936,
+    "input_gb": 0.000211304
+   },
+   {
+    "query_id": "20261212_234250_00012_ghubv",
+    "state": "FINISHED",
+    "elapsed_s": 0.33707,
+    "cpu_s": 0.099,
+    "peak_mem_gb": 0.001665936,
+    "input_gb": 0.000211304
+   }
+  ],
+  "users": [
+   {
+    "user": "rsingh",
+    "queries": "19",
+    "finished": "18",
+    "failed": "0",
+    "wall_s": "279.900000",
+    "first_query": "2026-12-12 23:38:01.067000+00:00",
+    "last_query": "2026-12-13 00:20:38.771000+00:00",
+    "cpu_s": "7669.1",
+    "max_peak_gb": "4.07"
+   }
+  ]
+ }
+}

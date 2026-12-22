@@ -1,0 +1,19 @@
+PASS W1 UC2 rolling window: 90 days after max(txn_date) - 90: expected 90 days, actual 90 days, 2026-09-12..2026-12-10
+PASS U1 UC2 two-source: row count vs independent recompute: expected 60, actual 60
+PASS U2 UC2 two-source: every row (customers, txns, spend, avg) equals the recompute: expected 0, actual 0
+PASS U3 persona: one row per customer in the latest run (no fan-out in the join): expected 196186, actual 196186 (run_date 2026-12-06)
+PASS U4 UC2 four-source: row count vs independent recompute: expected 88, actual 88
+PASS U5 UC2 four-source: every row (customers, spend, open tickets) equals the recompute: expected 0, actual 0 (open tickets counted natively in MySQL as fed_demo)
+PASS V1 UC3 recompute: groups = 4 segments x 5 zones x 15 categories x 21 months: expected 6300, actual 6300
+PASS V-hive UC3 hive: all rows (sums, avg, rank, 3-month moving avg, zone total) equal the recompute: expected 0 of 6300 differ, actual 0 of 6300 differ (largest relative difference in total_amt 1.1e-13)
+PASS V-impala UC3 impala: all rows (sums, avg, rank, 3-month moving avg, zone total) equal the recompute: expected 0 of 6300 differ, actual 0 of 6300 differ (largest relative difference in total_amt 6.5e-14)
+PASS V-trino_hive UC3 trino_hive: all rows (sums, avg, rank, 3-month moving avg, zone total) equal the recompute: expected 0 of 6300 differ, actual 0 of 6300 differ (largest relative difference in total_amt 6.8e-14)
+PASS V-trino_iceberg UC3 trino_iceberg: all rows (sums, avg, rank, 3-month moving avg, zone total) equal the recompute: expected 0 of 6300 differ, actual 0 of 6300 differ (largest relative difference in total_amt 3.3e-14)
+PASS R-hive hive: all rounds succeeded with the same result: expected 3 rounds, actual 3 ok, stable=True (phase2_bench_20261212_050227.json)
+PASS R-impala impala: all rounds succeeded with the same result: expected 3 rounds, actual 3 ok, stable=True (phase2_bench_20261212_050227.json)
+PASS R-trino_hive trino_hive: all rounds succeeded with the same result: expected 3 rounds, actual 3 ok, stable=True (phase2_bench_20261212_050227.json)
+PASS R-trino_iceberg trino_iceberg: all rounds succeeded with the same result: expected 3 rounds, actual 3 ok, stable=True (phase2_bench_20261212_050227.json)
+PASS R-uc2_two_source uc2_two_source: all rounds succeeded with the same result: expected 3 rounds, actual 3 ok, stable=True (phase2_bench_20261212_050227.json)
+PASS R-uc2_four_source uc2_four_source: all rounds succeeded with the same result: expected 3 rounds, actual 3 ok, stable=True (phase2_bench_20261212_050227.json)
+
+17 checks, 0 failed; wrote federation/rfd/evidence/validation_phase2.md

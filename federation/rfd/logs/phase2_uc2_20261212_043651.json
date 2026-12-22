@@ -1,0 +1,24 @@
+{
+  "uc2": {
+    "uc2_two_source": {
+      "query_id": "20261211_230642_00966_5j9ww",
+      "wall_s": 4.83600378036499,
+      "engine_elapsed_s": 4.59,
+      "scanned_bytes": 2514381350.0,
+      "cpu_s": 79.2,
+      "peak_mem_bytes": 951511402.0,
+      "input_rows": 2458944004,
+      "row_count": 60
+    },
+    "uc2_four_source": {
+      "query_id": "20261211_230647_00967_5j9ww",
+      "wall_s": 3.6489949226379395,
+      "engine_elapsed_s": 3.43,
+      "scanned_bytes": 1773145775.0,
+      "cpu_s": 55.68,
+      "peak_mem_bytes": 236111709.0,
+      "input_rows": 2278531394,
+      "row_count": 88
+    }
+  }
+}

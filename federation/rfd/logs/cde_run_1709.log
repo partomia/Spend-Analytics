@@ -1,0 +1,38 @@
+driver --proxy-user rsingh --properties-file /opt/spark/conf/spark.properties --class org.apache.spark.deploy.PythonRunner file:///app/mount/generate_txn_fact.py --params gen_params.json --fraction 0.01
+[dim] geo_dim: 42 rows in 39.6s
+[dim] category_dim: 16 rows in 5.9s
+[dim] merchant_dim: 50,000 rows in 2.5s
+[dim] customer_dim: 2,000,000 rows in 9.0s
+[fact] 2024-01: 455,300 rows, 1 file(s), 14.9s
+[fact] 2024-02: 440,207 rows, 1 file(s), 14.0s
+[fact] 2024-03: 473,419 rows, 1 file(s), 13.7s
+[fact] 2024-04: 443,361 rows, 1 file(s), 13.1s
+[fact] 2024-05: 461,568 rows, 1 file(s), 13.4s
+[fact] 2024-06: 458,330 rows, 1 file(s), 13.4s
+[fact] 2024-07: 474,851 rows, 1 file(s), 13.2s
+[fact] 2024-08: 491,289 rows, 1 file(s), 12.9s
+[fact] 2024-09: 486,314 rows, 1 file(s), 12.9s
+[fact] 2024-10: 610,538 rows, 1 file(s), 14.2s
+[fact] 2024-11: 569,914 rows, 1 file(s), 13.8s
+[fact] 2024-12: 572,571 rows, 1 file(s), 14.1s
+[fact] 2025-01: 509,936 rows, 1 file(s), 13.2s
+[fact] 2025-02: 476,031 rows, 1 file(s), 12.6s
+[fact] 2025-03: 530,229 rows, 1 file(s), 13.1s
+[fact] 2025-04: 496,564 rows, 1 file(s), 12.6s
+[fact] 2025-05: 516,957 rows, 1 file(s), 13.0s
+[fact] 2025-06: 513,329 rows, 1 file(s), 13.2s
+[fact] 2025-07: 531,833 rows, 1 file(s), 13.2s
+[fact] 2025-08: 550,243 rows, 1 file(s), 13.5s
+[fact] 2025-09: 544,672 rows, 1 file(s), 13.3s
+[fact] 2025-10: 683,802 rows, 1 file(s), 15.1s
+[fact] 2025-11: 638,304 rows, 1 file(s), 14.5s
+[fact] 2025-12: 641,279 rows, 1 file(s), 14.3s
+[fact] 2026-01: 571,128 rows, 1 file(s), 14.0s
+[fact] 2026-02: 533,154 rows, 1 file(s), 13.2s
+[fact] 2026-03: 593,856 rows, 1 file(s), 14.1s
+[fact] 2026-04: 556,152 rows, 1 file(s), 13.4s
+[fact] 2026-05: 578,991 rows, 1 file(s), 13.6s
+[fact] 2026-06: 574,929 rows, 1 file(s), 13.8s
+[fact] 2026-07: 595,653 rows, 1 file(s), 13.8s
+[fact] 2026-08: 616,272 rows, 1 file(s), 14.5s
+[fact] 2026-09: 610,033 rows, 1 file(s), 14.2s

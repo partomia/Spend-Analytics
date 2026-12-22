@@ -1,0 +1,575 @@
+Query (id=3641f4e1b35f6be6:246e439200000000):
+  Summary:
+    Session ID: 3046c5aaeb24af44:ac747367df28eca7
+    Session Type: HIVESERVER2
+    HiveServer2 Protocol Version: V6
+    Start Time: 2026-12-13 04:15:51.455472000
+    End Time: 2026-12-13 04:15:52.464131000
+    Duration: 1s008ms (1008659 us)
+    Query Type: QUERY
+    Query State: FINISHED
+    Impala Query State: FINISHED
+    Query Status: OK
+    Impala Version: impalad version 4.5.0.2026.0.21.4-12 RELEASE (build 40f7291eaae6e9c218dac94d28f5f7ec5ca63ad9)
+    User: rsingh
+    Connected User: rsingh
+    Delegated User: 
+    Network Address: 208.127.31.11:0
+    Http Origin: 208.127.31.11
+    Default Db: default
+    Sql Statement: SELECT txn_id, amount_inr FROM rsingh_spend_anl_fed.txn_fact WHERE 1=1 LIMIT 2
+    Coordinator: coordinator-0.coordinator-int.impala-1795670345-2pbx.svc.cluster.local:27000
+    Query Options (set by configuration): TIMEZONE=UTC,ENABLE_TUPLE_CACHE=1
+    Query Options (set by configuration and planner): NUM_NODES=1,NUM_SCANNER_THREADS=1,RUNTIME_FILTER_MODE=OFF,MT_DOP=0,TIMEZONE=UTC,ENABLE_TUPLE_CACHE=1
+    Tables Queried: rsingh_spend_anl_fed.txn_fact
+    Select Columns: rsingh_spend_anl_fed.txn_fact.amount_inr,rsingh_spend_anl_fed.txn_fact.txn_id
+    Plan: 
+----------------
+Max Per-Host Resource Reservation: Memory=12.00MB Threads=2
+Per-Host Resource Estimates: Memory=92MB
+Dedicated Coordinator Resource Estimate: Memory=192MB
+Codegen disabled by planner
+Analyzed query: SELECT txn_id, amount_inr FROM rsingh_spend_anl_fed.txn_fact
+WHERE TRUE LIMIT CAST(2 AS TINYINT)
+
+F00:PLAN FRAGMENT [UNPARTITIONED] hosts=1 instances=1
+|  Per-Host Resources: mem-estimate=92.00MB mem-reservation=12.00MB thread-reservation=2
+|  max-parallelism=-1 segment-costs=[4]
+PLAN-ROOT SINK
+|  output exprs: txn_id, amount_inr
+|  mem-estimate=4.00MB mem-reservation=4.00MB spill-buffer=2.00MB thread-reservation=0 cost=4
+|
+00:SCAN S3 [rsingh_spend_anl_fed.txn_fact]
+   S3 partitions=36/36 files=117 size=42.91GB
+   Iceberg snapshot id: 4958297566593958439
+   stored statistics:
+     table: rows=2.00G size=42.91GB
+     columns: all
+   extrapolated-rows=disabled max-scan-range-rows=11.65M
+   limit: 2
+   mem-estimate=88.00MB mem-reservation=8.00MB thread-reservation=1
+   tuple-ids=0 row-size=16B cardinality=2 cost=0
+   in pipelines: 00(GETNEXT)
+----------------
+    Estimated Per-Host Mem: 96468992
+    Request Pool: root.default
+    Per Host Min Memory Reservation: coordinator-0.coordinator-int.impala-1795670345-2pbx.svc.cluster.local:27000(12.00 MB)
+    Per Host Number of Fragment Instances: coordinator-0.coordinator-int.impala-1795670345-2pbx.svc.cluster.local:27000(1)
+    Admission result: Admitted immediately
+    Cluster Memory Admitted: 192.00 MB
+    Executor Group: empty group (using coordinator only)
+    Number of running queries in designated executor group when admitted: 0
+    ExecSummary: 
+Operator     #Hosts  #Inst   Avg Time   Max Time  #Rows  Est. #Rows  Peak Mem  Est. Peak Mem  Detail                        
+----------------------------------------------------------------------------------------------------------------------------
+F00:ROOT          1      1  462.331us  462.331us                      4.01 MB        4.00 MB                                
+00:SCAN S3        1      1  308.888ms  308.888ms      2           2  40.35 MB       88.00 MB  rsingh_spend_anl_fed.txn_fact
+    Errors: 
+    Query Compilation: 442.371ms
+       - Metadata of all 1 tables cached: 435.861ms (435.861ms)
+       - Analysis finished: 438.035ms (2.173ms)
+       - Authorization finished (ranger): 439.226ms (1.191ms)
+       - Value transfer graph computed: 439.543ms (316.791us)
+       - Single node plan created: 440.671ms (1.128ms)
+       - Distributed plan created: 440.745ms (73.573us)
+       - Lineage info computed: 441.048ms (303.317us)
+       - Tuple caching plan created: 441.302ms (253.512us)
+       - Planning finished: 442.371ms (1.069ms)
+    Query Timeline: 1s531ms
+       - Query submitted: 47.108us (47.108us)
+       - Planning finished: 443.290ms (443.243ms)
+       - Submit for admission: 443.553ms (262.689us)
+       - Completed admission: 454.249ms (10.695ms)
+       - Ready to start on 1 backends: 454.352ms (103.275us)
+       - All 1 execution backends (1 fragment instances) started: 455.344ms (992.310us)
+       - Rows available: 456.582ms (1.238ms)
+       - First row fetched: 1s007ms (551.192ms)
+       - Last row fetched: 1s007ms (54.742us)
+       - Released admission control resources: 1s008ms (825.629us)
+       - Unregister query: 1s531ms (523.004ms)
+     - AdmissionControlTimeSinceLastUpdate: 2.000ms
+     - ComputeScanRangeAssignmentTimer: 240.515us
+    Frontend:
+      Referenced Tables: rsingh_spend_anl_fed.txn_fact
+      Original Table Versions: rsingh_spend_anl_fed.txn_fact, 819, 1797135351686, Sun Dec 13 04:15:51 UTC 2026
+      Catalog Service ID: dfccc777bc344f83:a1bc75511413c527
+       - CatalogFetch.ColumnStats.Hits: 25
+       - CatalogFetch.ColumnStats.Misses: 25
+       - CatalogFetch.ColumnStats.Requests: 50
+       - CatalogFetch.ColumnStats.Time: 0
+       - CatalogFetch.Config.Hits: 1
+       - CatalogFetch.Config.Misses: 0
+       - CatalogFetch.Config.Requests: 1
+       - CatalogFetch.Config.Time: 0
+       - CatalogFetch.DatabaseList.Hits: 1
+       - CatalogFetch.DatabaseList.Misses: 0
+       - CatalogFetch.DatabaseList.Requests: 1
+       - CatalogFetch.DatabaseList.Time: 0
+       - CatalogFetch.PartitionLists.Hits: 0
+       - CatalogFetch.PartitionLists.Misses: 1
+       - CatalogFetch.PartitionLists.Requests: 1
+       - CatalogFetch.PartitionLists.Time: 0
+       - CatalogFetch.Partitions.Hits: 2
+       - CatalogFetch.Partitions.Misses: 1
+       - CatalogFetch.Partitions.Requests: 3
+       - CatalogFetch.Partitions.Time: 1ms
+       - CatalogFetch.RPCs.Bytes: 52.12 KB (53369)
+       - CatalogFetch.RPCs.Requests: 5
+       - CatalogFetch.RPCs.Time: 231ms
+       - CatalogFetch.StorageLoad.Time: 114ms
+       - CatalogFetch.TableList.Hits: 2
+       - CatalogFetch.TableList.Misses: 0
+       - CatalogFetch.TableList.Requests: 2
+       - CatalogFetch.TableList.Time: 0
+       - CatalogFetch.Tables.Hits: 0
+       - CatalogFetch.Tables.Misses: 3
+       - CatalogFetch.Tables.Requests: 3
+       - CatalogFetch.Tables.Time: 422ms
+       - ExecutorGroupsConsidered: 1 (1)
+      Executor group 1:
+        Verdict: Assign to first group because the number of nodes is 1
+         - MemoryMax: 8589934592.00 GB (9223372036854775807)
+      Iceberg Plan Metrics for Node 00:
+        Planning done without Iceberg: no Iceberg scan metrics available.
+      PlannerInfo:
+        PlannerType: OriginalPlanner
+  ImpalaServer:
+     - ClientFetchWaitTimeStats: (Avg: 551.173ms ; Min: 551.173ms ; Max: 551.173ms ; Sum: 551.173ms ; Number of samples: 1)
+     - GetInFlightProfileTimeStats: 0.000ns (Number of samples: 0)
+     - ClientFetchLockWaitTimer: 276.000ns
+     - ClientFetchWaitTimer: 551.173ms
+     - NumRowsFetched: 2 (2)
+     - NumRowsFetchedFromCache: 0 (0)
+     - RPCCount: 6 (6)
+     - RPCReadTimer: 9.000us
+     - RPCWriteTimer: 219.000us
+     - RowMaterializationRate: 2.04 K/sec
+     - RowMaterializationTimer: 979.017us
+  Execution Profile 3641f4e1b35f6be6:246e439200000000:
+    Backend startup latencies: Count: 1, sum: 1ms, min / max: 1ms / 1ms, 25th %-ile: 1ms, 50th %-ile: 1ms, 75th %-ile: 1ms, 90th %-ile: 1ms, 95th %-ile: 1ms, 99.9th %-ile: 1ms
+    Slowest backend to start up: coordinator-0.coordinator-int.impala-1795670345-2pbx.svc.cluster.local:27000
+    Per Node Peak Memory Usage: coordinator-0.coordinator-int.impala-1795670345-2pbx.svc.cluster.local:27000(44.38 MB)
+    Per Node Bytes Read: coordinator-0.coordinator-int.impala-1795670345-2pbx.svc.cluster.local:27000(18.58 MB)
+    Per Node User Time: coordinator-0.coordinator-int.impala-1795670345-2pbx.svc.cluster.local:27000(3.840ms)
+    Per Node System Time: coordinator-0.coordinator-int.impala-1795670345-2pbx.svc.cluster.local:27000(0.000ns)
+     - ExchangeScanRatio: 0.00
+     - FiltersReceived: 0 (0)
+     - FinalizationTimer: 0.000ns
+     - InnerNodeSelectivityRatio: 0.00
+     - NumBackends: 1 (1)
+     - NumCompletedBackends: 1 (1)
+     - NumFragmentInstances: 1 (1)
+     - NumFragments: 1 (1)
+     - TotalBytesRead: 18.58 MB (19485110)
+     - TotalBytesSent: 0
+     - TotalCpuTime: 3.840ms
+     - TotalInnerBytesSent: 0
+     - TotalScanBytesSent: 0
+    Per Node Profiles:
+      coordinator-0.coordinator-int.impala-1795670345-2pbx.svc.cluster.local:27000:
+         - HostCpuIoWaitPercentage (50.000ms): 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+         - HostCpuSysPercentage (50.000ms): 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+         - HostCpuUserPercentage (50.000ms): 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 3
+         - HostDiskReadThroughput (50.000ms): 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec
+         - HostDiskWriteThroughput (50.000ms): 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec
+         - HostNetworkRx (50.000ms): 485.90 KB/sec, 485.90 KB/sec, 485.90 KB/sec, 485.90 KB/sec, 485.90 KB/sec, 485.90 KB/sec, 485.90 KB/sec, 485.90 KB/sec, 485.90 KB/sec, 485.90 KB/sec, 37.46 MB/sec
+         - HostNetworkTx (50.000ms): 49.16 KB/sec, 49.16 KB/sec, 49.16 KB/sec, 49.16 KB/sec, 49.16 KB/sec, 49.16 KB/sec, 49.16 KB/sec, 49.16 KB/sec, 49.16 KB/sec, 49.16 KB/sec, 185.14 KB/sec
+         - AdmissionSlots: 1 (1)
+         - BloomFilterBytes: 0
+         - InListFilterItems: 0 (0)
+         - ScratchBytesRead: 0
+         - ScratchBytesReadUseLocalDisk: 0
+         - ScratchBytesReadUseMem: 0
+         - ScratchBytesWritten: 0
+         - ScratchFileUsedBytes: 0
+         - ScratchReads: 0 (0)
+         - ScratchReadsUseLocalDisk: 0 (0)
+         - ScratchReadsUseMem: 0 (0)
+         - ScratchWrites: 0 (0)
+         - TotalEncryptionTime: 0.000ns
+         - TotalReadBlockTime: 0.000ns
+         - UncompressedScratchBytesWritten: 0
+        Buffer pool:
+           - AllocTime: 0.000ns
+           - CompressionTime: 0.000ns
+           - CumulativeAllocationBytes: 0
+           - CumulativeAllocations: 0 (0)
+           - EncryptionTime: 0.000ns
+           - PeakReservation: 0
+           - PeakUnpinnedBytes: 0
+           - PeakUsedReservation: 0
+           - ReadIoBytes: 0
+           - ReadIoOps: 0 (0)
+           - ReadIoWaitTime: 0.000ns
+           - ReservationLimit: 0
+           - SystemAllocTime: 0.000ns
+           - WriteIoBytes: 0
+           - WriteIoOps: 0 (0)
+           - WriteIoWaitTime: 0.000ns
+        JVM:
+           - GcCount: 0 (0)
+           - GcNumInfoThresholdExceeded: 0 (0)
+           - GcNumWarnThresholdExceeded: 0 (0)
+           - GcTimeMillis: 0
+           - GcTotalExtraSleepTimeMillis: 0
+        Fragment F00:
+    Averaged Fragment F00:(Total: 551.523ms, non-child: 42.421us, % non-child: 0.01%)
+      split sizes:  min: 42.91 GB, max: 42.91 GB, avg: 42.91 GB, stddev: 0
+      completion times: min:553.014ms  max:553.014ms  mean: 553.014ms  stddev:0.000ns
+      execution rates: min:77.60 GB/sec  max:77.60 GB/sec  mean:77.60 GB/sec  stddev:0.00 /sec
+      num instances: 1
+       - RowBatchMemPoolAllocBytes: 0 (Number of samples: 0)
+       - RowBatchMemPoolAllocDuration: 0.000ns (Number of samples: 0)
+       - RowBatchMemPoolFreeBytes: (Avg: 17.00 KB (17408) ; Min: 17.00 KB (17408) ; Max: 17.00 KB (17408) ; Sum: 17.00 KB (17408) ; Number of samples: 1)
+       - RowBatchMemPoolFreeDuration: (Avg: 1.208us ; Min: 1.208us ; Max: 1.208us ; Sum: 1.208us ; Number of samples: 1)
+       - AverageThreadTokens: 0.00
+       - BytesAssigned: 42.91 GB (46078276858)
+       - CompletionTime: 553.014ms
+       - ExchangeScanRatio: 0.00
+       - ExecutionRate: 77.60 GB/sec
+       - InactiveTotalTime: 0.000ns
+       - PeakMemoryUsage: 44.38 MB (46533128)
+       - PeakReservation: 44.00 MB (46137344)
+       - PeakUsedReservation: 0
+       - PerHostPeakMemUsage: 44.38 MB (46533128)
+       - RowsProduced: 2 (2)
+       - TotalNetworkReceiveTime: 0.000ns
+       - TotalNetworkSendTime: 0.000ns
+       - TotalStorageWaitTime: 196.573ms
+       - TotalThreadsInvoluntaryContextSwitches: 0 (0)
+       - TotalThreadsMajorPageFaults: 0 (0)
+       - TotalThreadsMinorPageFaults: 187 (187)
+       - TotalThreadsTotalWallClockTime: 859.583ms
+         - TotalThreadsSysTime: 0.000ns
+         - TotalThreadsUserTime: 3.840ms
+       - TotalThreadsVoluntaryContextSwitches: 21 (21)
+       - TotalTime: 551.523ms
+      Fragment Instance Lifecycle Timings:
+         - ExecTime: 551.314ms
+           - ExecTreeExecTime: 308.734ms
+         - OpenTime: 85.794us
+           - ExecTreeOpenTime: 52.298us
+         - PrepareTime: 97.540us
+           - ExecTreePrepareTime: 55.003us
+      PLAN_ROOT_SINK:(Total: 242.592ms, non-child: 462.331us, % non-child: 0.19%)
+         - CreateResultSetTime: 5.006us
+         - InactiveTotalTime: 242.130ms
+         - PeakMemoryUsage: 4.01 MB (4202496)
+         - RowBatchGetWaitTime: 0.000ns
+         - RowBatchSendWaitTime: 0.000ns
+         - RowsSent: 2 (2)
+         - RowsSentRate: 8.00 /sec
+         - TotalTime: 242.592ms
+        Buffer pool:
+           - AllocTime: 25.843us
+           - CompressionTime: 0.000ns
+           - CumulativeAllocationBytes: 2.00 MB (2097152)
+           - CumulativeAllocations: 1 (1)
+           - EncryptionTime: 0.000ns
+           - PeakReservation: 4.00 MB (4194304)
+           - PeakUnpinnedBytes: 0
+           - PeakUsedReservation: 2.00 MB (2097152)
+           - ReadIoBytes: 0
+           - ReadIoOps: 0 (0)
+           - ReadIoWaitTime: 0.000ns
+           - ReservationLimit: 100.00 MB (104857600)
+           - SystemAllocTime: 24.410us
+           - WriteIoBytes: 0
+           - WriteIoOps: 0 (0)
+           - WriteIoWaitTime: 0.000ns
+      HDFS_SCAN_NODE (id=0):(Total: 308.888ms, non-child: 308.888ms, % non-child: 100.00%)
+         - ColumnarScannerActualReservation: (Avg: 40.00 MB (41943040) ; Min: 40.00 MB (41943040) ; Max: 40.00 MB (41943040) ; Sum: 40.00 MB (41943040) ; Number of samples: 1)
+         - ColumnarScannerIdealReservation: (Avg: 40.00 MB (41943040) ; Min: 40.00 MB (41943040) ; Max: 40.00 MB (41943040) ; Sum: 40.00 MB (41943040) ; Number of samples: 1)
+         - FooterProcessingTime: (Avg: 88.780ms ; Min: 88.780ms ; Max: 88.780ms ; Sum: 88.780ms ; Number of samples: 1)
+         - InitialRangeActualReservation: (Avg: 8.00 MB (8388608) ; Min: 8.00 MB (8388608) ; Max: 8.00 MB (8388608) ; Sum: 8.00 MB (8388608) ; Number of samples: 1)
+         - InitialRangeIdealReservation: (Avg: 128.00 KB (131072) ; Min: 128.00 KB (131072) ; Max: 128.00 KB (131072) ; Sum: 128.00 KB (131072) ; Number of samples: 1)
+         - PageIndexProcessingTime: 0.000ns (Number of samples: 0)
+         - ParquetCompressedBytesReadPerColumn: (Avg: 48.60 KB (49771) ; Min: 35.86 KB (36718) ; Max: 61.35 KB (62824) ; Sum: 97.21 KB (99542) ; Number of samples: 2)
+         - ParquetCompressedPageSize: (Avg: 48.60 KB (49771) ; Min: 35.86 KB (36718) ; Max: 61.35 KB (62824) ; Sum: 97.21 KB (99542) ; Number of samples: 2)
+         - ParquetDataPagePoolAllocBytes: (Avg: 156.25 KB (160004) ; Min: 156.25 KB (160000) ; Max: 156.26 KB (160008) ; Sum: 312.51 KB (320008) ; Number of samples: 2)
+         - ParquetDataPagePoolAllocDuration: (Avg: 4.567us ; Min: 3.570us ; Max: 5.565us ; Sum: 9.135us ; Number of samples: 2)
+         - ParquetDataPagePoolFreeBytes: (Avg: 156.25 KB (160004) ; Min: 156.25 KB (160000) ; Max: 156.26 KB (160008) ; Sum: 312.51 KB (320008) ; Number of samples: 2)
+         - ParquetDataPagePoolFreeDuration: (Avg: 26.624us ; Min: 13.746us ; Max: 39.502us ; Sum: 53.248us ; Number of samples: 2)
+         - ParquetUncompressedBytesReadPerColumn: (Avg: 156.25 KB (160004) ; Min: 156.25 KB (160000) ; Max: 156.26 KB (160008) ; Sum: 312.51 KB (320008) ; Number of samples: 2)
+         - ParquetUncompressedPageSize: (Avg: 156.25 KB (160004) ; Min: 156.25 KB (160000) ; Max: 156.26 KB (160008) ; Sum: 312.51 KB (320008) ; Number of samples: 2)
+         - ScratchBatchMemAllocBytes: (Avg: 17.00 KB (17408) ; Min: 17.00 KB (17408) ; Max: 17.00 KB (17408) ; Sum: 34.00 KB (34816) ; Number of samples: 2)
+         - ScratchBatchMemAllocDuration: (Avg: 880.000ns ; Min: 672.000ns ; Max: 1.089us ; Sum: 1.761us ; Number of samples: 2)
+         - ScratchBatchMemFreeDuration: 0.000ns (Number of samples: 0)
+         - AverageHdfsReadThreadConcurrency: 1.00
+         - AverageScannerThreadConcurrency: 1.00
+         - BytesRead: 18.58 MB (19485110)
+         - BytesReadDataNodeCache: 0
+         - BytesReadEncrypted: 0
+         - BytesReadErasureCoded: 0
+         - BytesReadLocal: 0
+         - BytesReadRemoteUnexpected: 0
+         - BytesReadShortCircuit: 0
+         - CachedFileHandlesHitCount: 3 (3)
+         - CachedFileHandlesMissCount: 2 (2)
+         - CollectionItemsRead: 0 (0)
+         - DataCacheHitBytes: 0
+         - DataCacheHitCount: 0 (0)
+         - DataCacheMissBytes: 18.58 MB (19485110)
+         - DataCacheMissCount: 5 (5)
+         - DataCachePartialHitCount: 0 (0)
+         - DecompressionTime: 841.854us
+         - InactiveTotalTime: 0.000ns
+         - IoReadAsyncBytes: 97.27 KB (99600)
+         - IoReadAsyncRequest: 4 (4)
+         - IoReadSkippedBytes: 0
+         - IoReadSyncBytes: 0
+         - IoReadSyncRequest: 0 (0)
+         - IoReadTotalBytes: 97.27 KB (99600)
+         - IoReadTotalRequest: 4 (4)
+         - MaterializeTupleTime: 97.466us
+         - MaxCompressedTextFileLength: 0
+         - NumBloomFilteredRowGroups: 0 (0)
+         - NumColumns: 2 (2)
+         - NumDictFilteredRowGroups: 0 (0)
+         - NumDisksAccessed: 1 (1)
+         - NumFileMetadataRead: 0 (0)
+         - NumPages: 2 (2)
+         - NumPagesSkippedByLateMaterialization: 0 (0)
+         - NumRowGroups: 1 (1)
+         - NumRowGroupsSkippedByUnusefulFilters: 0 (0)
+         - NumRowGroupsWithPageIndex: 1 (1)
+         - NumRuntimeFilteredPages: 0 (0)
+         - NumRuntimeFilteredRowGroups: 0 (0)
+         - NumScannerThreadMemUnavailable: 0 (0)
+         - NumScannerThreadReservationsDenied: 0 (0)
+         - NumScannerThreadsStarted: 1 (1)
+         - NumScannersWithNoReads: 0 (0)
+         - NumStatsFilteredPages: 0 (0)
+         - NumStatsFilteredRowGroups: 0 (0)
+         - NumTopLevelValuesSkipped: 0 (0)
+         - PeakMemoryUsage: 40.35 MB (42305032)
+         - PeakScannerThreadConcurrency: 1 (1)
+         - PerReadThreadRawHdfsThroughput: 43.17 MB/sec
+         - RemoteScanRanges: 0 (0)
+         - RowBatchBytesEnqueued: 38.00 KB (38912)
+         - RowBatchQueueGetWaitTime: 198.036ms
+         - RowBatchQueuePeakMemoryUsage: 37.00 KB (37888)
+         - RowBatchQueuePutWaitTime: 0.000ns
+         - RowBatchesEnqueued: 3 (3)
+         - RowsRead: 2.05K (2048)
+         - RowsReturned: 2 (2)
+         - RowsReturnedRate: 6.00 /sec
+         - ScanRangesComplete: 1 (1)
+         - ScannerIoWaitTime: 196.573ms
+         - ScannerThreadWorklessLoops: 0 (0)
+         - ScannerThreadsInvoluntaryContextSwitches: 0 (0)
+         - ScannerThreadsMajorPageFaults: 0 (0)
+         - ScannerThreadsMinorPageFaults: 123 (123)
+         - ScannerThreadsTotalWallClockTime: 308.196ms
+           - ScannerThreadsSysTime: 0.000ns
+           - ScannerThreadsUserTime: 1.554ms
+         - ScannerThreadsVoluntaryContextSwitches: 7 (7)
+         - TotalRawHdfsOpenFileTime: 56.515ms
+         - TotalRawHdfsReadTime: 430.471ms
+         - TotalReadThroughput: 35.27 MB/sec
+         - TotalTime: 308.888ms
+        Buffer pool:
+           - AllocTime: 61.089us
+           - CompressionTime: 0.000ns
+           - CumulativeAllocationBytes: 26.62 MB (27918336)
+           - CumulativeAllocations: 6 (6)
+           - EncryptionTime: 0.000ns
+           - PeakReservation: 40.00 MB (41943040)
+           - PeakUnpinnedBytes: 0
+           - PeakUsedReservation: 26.50 MB (27787264)
+           - ReadIoBytes: 0
+           - ReadIoOps: 0 (0)
+           - ReadIoWaitTime: 0.000ns
+           - SystemAllocTime: 56.307us
+           - WriteIoBytes: 0
+           - WriteIoOps: 0 (0)
+           - WriteIoWaitTime: 0.000ns
+    Coordinator Fragment F00:
+      Instance 3641f4e1b35f6be6:246e439200000000 (host=coordinator-0.coordinator-int.impala-1795670345-2pbx.svc.cluster.local:27000):
+        Last report received time: 2026-12-13 04:15:52.463
+        Hdfs split stats (<volume id>:<# splits>/<split lengths>): -1:234/42.91 GB
+        Fragment Instance Lifecycle Event Timeline: 551.715ms
+           - Prepare Finished: 263.893us (263.893us)
+           - Open Finished: 353.077us (89.184us)
+           - First Batch Produced: 309.089ms (308.736ms)
+           - First Batch Sent: 309.507ms (417.624us)
+           - ExecInternal Finished: 551.715ms (242.207ms)
+         - MemoryUsage (50.000ms): 12.02 MB, 44.03 MB, 44.03 MB, 44.35 MB, 44.38 MB, 44.38 MB, 4.02 MB, 4.02 MB, 4.02 MB, 4.02 MB, 4.02 MB
+         - RowBatchMemPoolAllocBytes: 0 (Number of samples: 0)
+         - RowBatchMemPoolAllocDuration: 0.000ns (Number of samples: 0)
+         - RowBatchMemPoolFreeBytes: (Avg: 17.00 KB (17408) ; Min: 17.00 KB (17408) ; Max: 17.00 KB (17408) ; Sum: 17.00 KB (17408) ; Number of samples: 1)
+         - RowBatchMemPoolFreeDuration: (Avg: 1.208us ; Min: 1.208us ; Max: 1.208us ; Sum: 1.208us ; Number of samples: 1)
+         - AverageThreadTokens: 0.00
+         - BytesAssigned: 42.91 GB (46078276858)
+         - CompletionTime: 553.014ms
+         - ExchangeScanRatio: 0.00
+         - ExecutionRate: 77.60 GB/sec
+         - InactiveTotalTime: 0.000ns
+         - PeakMemoryUsage: 44.38 MB (46533128)
+         - PeakReservation: 44.00 MB (46137344)
+         - PeakUsedReservation: 0
+         - PerHostPeakMemUsage: 44.38 MB (46533128)
+         - RowsProduced: 2 (2)
+         - TotalNetworkReceiveTime: 0.000ns
+         - TotalNetworkSendTime: 0.000ns
+         - TotalStorageWaitTime: 196.573ms
+         - TotalThreadsInvoluntaryContextSwitches: 0 (0)
+         - TotalThreadsMajorPageFaults: 0 (0)
+         - TotalThreadsMinorPageFaults: 187 (187)
+         - TotalThreadsTotalWallClockTime: 859.583ms
+           - TotalThreadsSysTime: 0.000ns
+           - TotalThreadsUserTime: 3.840ms
+         - TotalThreadsVoluntaryContextSwitches: 21 (21)
+         - TotalTime: 551.523ms
+        Fragment Instance Lifecycle Timings:
+           - ExecTime: 551.314ms
+             - ExecTreeExecTime: 308.734ms
+           - OpenTime: 85.794us
+             - ExecTreeOpenTime: 52.298us
+           - PrepareTime: 97.540us
+             - ExecTreePrepareTime: 55.003us
+        PLAN_ROOT_SINK:
+           - CreateResultSetTime: 5.006us
+           - InactiveTotalTime: 242.130ms
+           - PeakMemoryUsage: 4.01 MB (4202496)
+           - RowBatchGetWaitTime: 0.000ns
+           - RowBatchSendWaitTime: 0.000ns
+           - RowsSent: 2 (2)
+           - RowsSentRate: 8.00 /sec
+           - TotalTime: 242.592ms
+          Buffer pool:
+             - AllocTime: 25.843us
+             - CompressionTime: 0.000ns
+             - CumulativeAllocationBytes: 2.00 MB (2097152)
+             - CumulativeAllocations: 1 (1)
+             - EncryptionTime: 0.000ns
+             - PeakReservation: 4.00 MB (4194304)
+             - PeakUnpinnedBytes: 0
+             - PeakUsedReservation: 2.00 MB (2097152)
+             - ReadIoBytes: 0
+             - ReadIoOps: 0 (0)
+             - ReadIoWaitTime: 0.000ns
+             - ReservationLimit: 100.00 MB (104857600)
+             - SystemAllocTime: 24.410us
+             - WriteIoBytes: 0
+             - WriteIoOps: 0 (0)
+             - WriteIoWaitTime: 0.000ns
+        HDFS_SCAN_NODE (id=0):
+          Table Name: rsingh_spend_anl_fed.txn_fact
+          Hdfs split stats (<volume id>:<# splits>/<split lengths>): -1:234/42.91 GB
+          Hdfs Read Thread Concurrency Bucket: 0:0% 1:33.33% 2:66.67% 3:0% 4:0% 5:0% 6:0% 7:0% 8:0% 9:0% 10:0% 11:0% 12:0% 13:0% 14:0% 15:0% 16:0%
+          ExecOption: Codegen enabled: 0 out of 1, Codegen Disabled: disabled due to optimization hints
+          Node Lifecycle Event Timeline: 309.525ms
+             - Open Started: 266.541us (266.541us)
+             - Open Finished: 318.307us (51.766us)
+             - First Batch Requested: 356.766us (38.459us)
+             - First Batch Returned: 309.087ms (308.730ms)
+             - Last Batch Returned: 309.087ms (293.000ns)
+             - Closed: 309.525ms (438.391us)
+           - BytesReadSeries (50.000ms): 0, 100.00 KB, 100.00 KB, 2.60 MB, 2.60 MB, 10.58 MB
+           - ColumnarScannerActualReservation: (Avg: 40.00 MB (41943040) ; Min: 40.00 MB (41943040) ; Max: 40.00 MB (41943040) ; Sum: 40.00 MB (41943040) ; Number of samples: 1)
+           - ColumnarScannerIdealReservation: (Avg: 40.00 MB (41943040) ; Min: 40.00 MB (41943040) ; Max: 40.00 MB (41943040) ; Sum: 40.00 MB (41943040) ; Number of samples: 1)
+           - FooterProcessingTime: (Avg: 88.780ms ; Min: 88.780ms ; Max: 88.780ms ; Sum: 88.780ms ; Number of samples: 1)
+           - InitialRangeActualReservation: (Avg: 8.00 MB (8388608) ; Min: 8.00 MB (8388608) ; Max: 8.00 MB (8388608) ; Sum: 8.00 MB (8388608) ; Number of samples: 1)
+           - InitialRangeIdealReservation: (Avg: 128.00 KB (131072) ; Min: 128.00 KB (131072) ; Max: 128.00 KB (131072) ; Sum: 128.00 KB (131072) ; Number of samples: 1)
+           - PageIndexProcessingTime: 0.000ns (Number of samples: 0)
+           - ParquetCompressedBytesReadPerColumn: (Avg: 48.60 KB (49771) ; Min: 35.86 KB (36718) ; Max: 61.35 KB (62824) ; Sum: 97.21 KB (99542) ; Number of samples: 2)
+           - ParquetCompressedPageSize: (Avg: 48.60 KB (49771) ; Min: 35.86 KB (36718) ; Max: 61.35 KB (62824) ; Sum: 97.21 KB (99542) ; Number of samples: 2)
+           - ParquetDataPagePoolAllocBytes: (Avg: 156.25 KB (160004) ; Min: 156.25 KB (160000) ; Max: 156.26 KB (160008) ; Sum: 312.51 KB (320008) ; Number of samples: 2)
+           - ParquetDataPagePoolAllocDuration: (Avg: 4.567us ; Min: 3.570us ; Max: 5.565us ; Sum: 9.135us ; Number of samples: 2)
+           - ParquetDataPagePoolFreeBytes: (Avg: 156.25 KB (160004) ; Min: 156.25 KB (160000) ; Max: 156.26 KB (160008) ; Sum: 312.51 KB (320008) ; Number of samples: 2)
+           - ParquetDataPagePoolFreeDuration: (Avg: 26.624us ; Min: 13.746us ; Max: 39.502us ; Sum: 53.248us ; Number of samples: 2)
+           - ParquetUncompressedBytesReadPerColumn: (Avg: 156.25 KB (160004) ; Min: 156.25 KB (160000) ; Max: 156.26 KB (160008) ; Sum: 312.51 KB (320008) ; Number of samples: 2)
+           - ParquetUncompressedPageSize: (Avg: 156.25 KB (160004) ; Min: 156.25 KB (160000) ; Max: 156.26 KB (160008) ; Sum: 312.51 KB (320008) ; Number of samples: 2)
+           - ScratchBatchMemAllocBytes: (Avg: 17.00 KB (17408) ; Min: 17.00 KB (17408) ; Max: 17.00 KB (17408) ; Sum: 34.00 KB (34816) ; Number of samples: 2)
+           - ScratchBatchMemAllocDuration: (Avg: 880.000ns ; Min: 672.000ns ; Max: 1.089us ; Sum: 1.761us ; Number of samples: 2)
+           - ScratchBatchMemFreeDuration: 0.000ns (Number of samples: 0)
+           - AverageHdfsReadThreadConcurrency: 1.67
+           - AverageScannerThreadConcurrency: 1.00
+           - BytesRead: 18.58 MB (19485110)
+           - BytesReadDataNodeCache: 0
+           - BytesReadEncrypted: 0
+           - BytesReadErasureCoded: 0
+           - BytesReadLocal: 0
+           - BytesReadRemoteUnexpected: 0
+           - BytesReadShortCircuit: 0
+           - CachedFileHandlesHitCount: 3 (3)
+           - CachedFileHandlesMissCount: 2 (2)
+           - CollectionItemsRead: 0 (0)
+           - DataCacheHitBytes: 0
+           - DataCacheHitCount: 0 (0)
+           - DataCacheMissBytes: 18.58 MB (19485110)
+           - DataCacheMissCount: 5 (5)
+           - DataCachePartialHitCount: 0 (0)
+           - DecompressionTime: 841.854us
+           - InactiveTotalTime: 0.000ns
+           - IoReadAsyncBytes: 97.27 KB (99600)
+           - IoReadAsyncRequest: 4 (4)
+           - IoReadSkippedBytes: 0
+           - IoReadSyncBytes: 0
+           - IoReadSyncRequest: 0 (0)
+           - IoReadTotalBytes: 97.27 KB (99600)
+           - IoReadTotalRequest: 4 (4)
+           - MaterializeTupleTime: 97.466us
+           - MaxCompressedTextFileLength: 0
+           - NumBloomFilteredRowGroups: 0 (0)
+           - NumColumns: 2 (2)
+           - NumDictFilteredRowGroups: 0 (0)
+           - NumDisksAccessed: 1 (1)
+           - NumFileMetadataRead: 0 (0)
+           - NumPages: 2 (2)
+           - NumPagesSkippedByLateMaterialization: 0 (0)
+           - NumRowGroups: 1 (1)
+           - NumRowGroupsSkippedByUnusefulFilters: 0 (0)
+           - NumRowGroupsWithPageIndex: 1 (1)
+           - NumRuntimeFilteredPages: 0 (0)
+           - NumRuntimeFilteredRowGroups: 0 (0)
+           - NumScannerThreadMemUnavailable: 0 (0)
+           - NumScannerThreadReservationsDenied: 0 (0)
+           - NumScannerThreadsStarted: 1 (1)
+           - NumScannersWithNoReads: 0 (0)
+           - NumStatsFilteredPages: 0 (0)
+           - NumStatsFilteredRowGroups: 0 (0)
+           - NumTopLevelValuesSkipped: 0 (0)
+           - PeakMemoryUsage: 40.35 MB (42305032)
+           - PeakScannerThreadConcurrency: 1 (1)
+           - PerReadThreadRawHdfsThroughput: 43.17 MB/sec
+           - RemoteScanRanges: 0 (0)
+           - RowBatchBytesEnqueued: 38.00 KB (38912)
+           - RowBatchQueueGetWaitTime: 198.036ms
+           - RowBatchQueuePeakMemoryUsage: 37.00 KB (37888)
+           - RowBatchQueuePutWaitTime: 0.000ns
+           - RowBatchesEnqueued: 3 (3)
+           - RowsRead: 2.05K (2048)
+           - RowsReturned: 2 (2)
+           - RowsReturnedRate: 6.00 /sec
+           - ScanRangesComplete: 1 (1)
+           - ScannerIoWaitTime: 196.573ms
+           - ScannerThreadWorklessLoops: 0 (0)
+           - ScannerThreadsInvoluntaryContextSwitches: 0 (0)
+           - ScannerThreadsMajorPageFaults: 0 (0)
+           - ScannerThreadsMinorPageFaults: 123 (123)
+           - ScannerThreadsTotalWallClockTime: 308.196ms
+             - ScannerThreadsSysTime: 0.000ns
+             - ScannerThreadsUserTime: 1.554ms
+           - ScannerThreadsVoluntaryContextSwitches: 7 (7)
+           - TotalRawHdfsOpenFileTime: 56.515ms
+           - TotalRawHdfsReadTime: 430.471ms
+           - TotalReadThroughput: 35.27 MB/sec
+           - TotalTime: 308.888ms
+          Buffer pool:
+             - AllocTime: 61.089us
+             - CompressionTime: 0.000ns
+             - CumulativeAllocationBytes: 26.62 MB (27918336)
+             - CumulativeAllocations: 6 (6)
+             - EncryptionTime: 0.000ns
+             - PeakReservation: 40.00 MB (41943040)
+             - PeakUnpinnedBytes: 0
+             - PeakUsedReservation: 26.50 MB (27787264)
+             - ReadIoBytes: 0
+             - ReadIoOps: 0 (0)
+             - ReadIoWaitTime: 0.000ns
+             - SystemAllocTime: 56.307us
+             - WriteIoBytes: 0
+             - WriteIoOps: 0 (0)
+             - WriteIoWaitTime: 0.000ns

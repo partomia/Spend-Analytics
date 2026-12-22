@@ -1,0 +1,16 @@
+
+Per query (Trino query info API):
+| Query | State | Elapsed s | CPU s | Peak user memory GB | Physical input GB |
+|---|---|---:|---:|---:|---:|
+| 20261211_230358_00961_5j9ww | FINISHED | 45.1 | 1329.6 | 3.17 | 4.78 |
+| 20261211_230444_00962_5j9ww | FINISHED | 45.2 | 1305.6 | 3.38 | 4.78 |
+| 20261211_230531_00963_5j9ww | FINISHED | 48.3 | 1411.2 | 2.46 | 8.42 |
+| 20261211_230642_00966_5j9ww | FINISHED | 4.6 | 79.2 | 0.95 | 2.51 |
+| 20261211_230647_00967_5j9ww | FINISHED | 3.4 | 55.7 | 0.24 | 1.77 |
+
+Per user, today (system.runtime.queries; CPU and peak memory from the query info API):
+| User | Queries | Finished | Failed | Wall s (sum) | CPU s (sum) | Largest peak memory GB | First | Last |
+|---|---:|---:|---:|---:|---:|---:|---|---|
+| rsingh | 101 | 94 | 6 | 699.200000 | 14931.1 | 7.46 | 2026-12-11 22:44:27 | 2026-12-11 23:07:02 |
+
+saved federation/rfd/logs/phase2_stepd_20261212_043727.json

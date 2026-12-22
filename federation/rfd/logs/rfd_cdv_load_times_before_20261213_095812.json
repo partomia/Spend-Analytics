@@ -1,0 +1,78 @@
+[
+ {
+  "dashboard": "RFD PoC - Executive",
+  "visual": "Spend 2026 (INR crore)",
+  "seconds": 24.7,
+  "ok": true,
+  "rows": 1,
+  "first": [
+   239298.9
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Executive",
+  "visual": "Transactions 2026 (millions)",
+  "seconds": 18.9,
+  "ok": true,
+  "rows": 1,
+  "first": [
+   742
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Executive",
+  "visual": "Spend growth 2026 vs 2025 (%)",
+  "seconds": 39.5,
+  "ok": true,
+  "rows": 1,
+  "first": [
+   8.8
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Executive",
+  "visual": "Monthly spend by channel, 36 months (INR crore)",
+  "seconds": 54.9,
+  "ok": true,
+  "rows": 216,
+  "first": [
+   "2025-12-01",
+   "UPI_P2M",
+   10061.9
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Executive",
+  "visual": "YoY spend growth by channel, 2026 vs 2025 (%)",
+  "seconds": 40.6,
+  "ok": true,
+  "rows": 6,
+  "first": [
+   "ATM",
+   -16.5
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Executive",
+  "visual": "Top 10 states by spend, 2026 (INR crore)",
+  "seconds": 21.5,
+  "ok": true,
+  "rows": 10,
+  "first": [
+   "Gujarat",
+   18014.3
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Executive",
+  "visual": "Zone x category spend, 2026 (INR crore; heat-map grid as a table)",
+  "seconds": 21.0,
+  "ok": true,
+  "rows": 96,
+  "first": [
+   "North",
+   "OTHER",
+   2680.3
+  ]
+ }
+]

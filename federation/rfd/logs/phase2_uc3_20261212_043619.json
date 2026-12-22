@@ -1,0 +1,46 @@
+{
+  "uc3": {
+    "trino_cold": {
+      "query_id": "20261211_230358_00961_5j9ww",
+      "wall_s": 45.48787307739258,
+      "engine_elapsed_s": 45.09,
+      "scanned_bytes": 4780995600.0,
+      "cpu_s": 1329.6,
+      "peak_mem_bytes": 3165501782.0,
+      "input_rows": 1040715731,
+      "checksum": {
+        "rows": 6300,
+        "sum_total_amt": 3584933224741,
+        "sum_txn_cnt": 1040497216
+      }
+    },
+    "trino_warm": {
+      "query_id": "20261211_230444_00962_5j9ww",
+      "wall_s": 46.133557081222534,
+      "engine_elapsed_s": 45.16,
+      "scanned_bytes": 4779668496.0,
+      "cpu_s": 1305.6000000000001,
+      "peak_mem_bytes": 3382364164.0,
+      "input_rows": 1040715731,
+      "checksum": {
+        "rows": 6300,
+        "sum_total_amt": 3584933224741,
+        "sum_txn_cnt": 1040497216
+      }
+    },
+    "trino_iceberg": {
+      "query_id": "20261211_230531_00963_5j9ww",
+      "wall_s": 48.66032290458679,
+      "engine_elapsed_s": 48.26,
+      "scanned_bytes": 8417981246.0,
+      "cpu_s": 1411.2,
+      "peak_mem_bytes": 2459445886.0,
+      "input_rows": 1040715731,
+      "checksum": {
+        "rows": 6300,
+        "sum_total_amt": 3584933224741,
+        "sum_txn_cnt": 1040497216
+      }
+    }
+  }
+}

@@ -1,0 +1,286 @@
+Query (id=ad4e4f446d1a6731:1174c17c00000000):
+  Summary:
+    Session ID: cd4fe531058cbd88:08646ba442e9edb5
+    Session Type: HIVESERVER2
+    HiveServer2 Protocol Version: V6
+    Start Time: 2026-12-14 12:54:44.500737000
+    End Time: 2026-12-14 12:54:45.479628000
+    Duration: 978.891ms (978891 us)
+    Query Type: QUERY
+    Query State: FINISHED
+    Impala Query State: FINISHED
+    Query Status: OK
+    Impala Version: impalad version 4.5.0.2026.0.21.4-12 RELEASE (build 40f7291eaae6e9c218dac94d28f5f7ec5ca63ad9)
+    User: rsingh
+    Connected User: rsingh
+    Delegated User: 
+    Network Address: 208.127.31.11:0
+    Http Origin: 208.127.31.11
+    Default Db: default
+    Sql Statement: SELECT 1
+    Coordinator: coordinator-0.coordinator-int.impala-1795670345-2pbx.svc.cluster.local:27000
+    Query Options (set by configuration): TIMEZONE=UTC,ENABLE_TUPLE_CACHE=1
+    Query Options (set by configuration and planner): NUM_NODES=1,NUM_SCANNER_THREADS=1,RUNTIME_FILTER_MODE=OFF,MT_DOP=0,TIMEZONE=UTC,SPOOL_QUERY_RESULTS=0,ENABLE_TUPLE_CACHE=1
+    Plan: 
+----------------
+Max Per-Host Resource Reservation: Memory=0B Threads=1
+Per-Host Resource Estimates: Memory=10MB
+Dedicated Coordinator Resource Estimate: Memory=100MB
+Codegen disabled by planner
+Analyzed query: SELECT CAST(1 AS TINYINT)
+
+F00:PLAN FRAGMENT [UNPARTITIONED] hosts=1 instances=1
+|  Per-Host Resources: mem-estimate=0B mem-reservation=0B thread-reservation=1
+|  max-parallelism=-1 segment-costs=[0]
+PLAN-ROOT SINK
+|  output exprs: 1
+|  mem-estimate=0B mem-reservation=0B thread-reservation=0 cost=0
+|
+00:UNION
+   constant-operands=1
+   mem-estimate=0B mem-reservation=0B thread-reservation=0
+   tuple-ids=0 row-size=1B cardinality=1 cost=0
+   in pipelines: <none>
+----------------
+    Estimated Per-Host Mem: 10485760
+    Request Pool: root.default
+    Per Host Min Memory Reservation: coordinator-0.coordinator-int.impala-1795670345-2pbx.svc.cluster.local:27000(0)
+    Per Host Number of Fragment Instances: coordinator-0.coordinator-int.impala-1795670345-2pbx.svc.cluster.local:27000(1)
+    Admission result: Admitted as a trivial query
+    Cluster Memory Admitted: 100.00 MB
+    Executor Group: empty group (using coordinator only)
+    Number of running queries in designated executor group when admitted: 0
+    ExecSummary: 
+Operator   #Hosts  #Inst  Avg Time  Max Time  #Rows  Est. #Rows  Peak Mem  Est. Peak Mem  Detail 
+-------------------------------------------------------------------------------------------------
+F00:ROOT        1      1  12.541us  12.541us                            0              0         
+00:UNION        1      1  13.646us  13.646us      1           1         0              0
+    Errors: 
+    Query Compilation: 346.634ms
+       - Metadata of all 0 tables cached: 50.813ms (50.813ms)
+       - Analysis finished: 144.214ms (93.400ms)
+       - Authorization finished (ranger): 144.579ms (365.986us)
+       - Value transfer graph computed: 211.299ms (66.719ms)
+       - Single node plan created: 219.426ms (8.126ms)
+       - Distributed plan created: 224.120ms (4.694ms)
+       - Lineage info computed: 250.100ms (25.980ms)
+       - Tuple caching plan created: 308.373ms (58.272ms)
+       - Planning finished: 346.634ms (38.261ms)
+    Query Timeline: 1s236ms
+       - Query submitted: 69.586us (69.586us)
+       - Planning finished: 421.623ms (421.553ms)
+       - Submit for admission: 421.861ms (237.919us)
+       - Completed admission: 432.804ms (10.943ms)
+       - Ready to start on 1 backends: 432.902ms (98.131us)
+       - All 1 execution backends (1 fragment instances) started: 444.280ms (11.377ms)
+       - Rows available: 444.635ms (355.637us)
+       - First row fetched: 849.322ms (404.686ms)
+       - Last row fetched: 978.825ms (129.502ms)
+       - Released admission control resources: 978.888ms (63.272us)
+       - Unregister query: 1s236ms (258.056ms)
+     - AdmissionControlTimeSinceLastUpdate: 99.000ms
+     - ComputeScanRangeAssignmentTimer: 0.000ns
+    Frontend:
+      Referenced Tables: 
+      Original Table Versions: 
+      Catalog Service ID: 820e79a86e774216:b4f89af543977bd4
+       - ExecutorGroupsConsidered: 1 (1)
+      Executor group 1:
+        Verdict: Assign to first group because the number of nodes is 1
+         - MemoryMax: 8589934592.00 GB (9223372036854775807)
+      PlannerInfo:
+        PlannerType: OriginalPlanner
+  ImpalaServer:
+     - ClientFetchWaitTimeStats: (Avg: 267.042ms ; Min: 129.432ms ; Max: 404.652ms ; Sum: 534.084ms ; Number of samples: 2)
+     - GetInFlightProfileTimeStats: 0.000ns (Number of samples: 0)
+     - ClientFetchLockWaitTimer: 325.000ns
+     - ClientFetchWaitTimer: 534.084ms
+     - NumRowsFetched: 1 (1)
+     - NumRowsFetchedFromCache: 0 (0)
+     - RPCCount: 6 (6)
+     - RPCReadTimer: 10.000us
+     - RPCWriteTimer: 231.000us
+     - RowMaterializationRate: 4.29 K/sec
+     - RowMaterializationTimer: 233.300us
+  Execution Profile ad4e4f446d1a6731:1174c17c00000000:
+    Backend startup latencies: Count: 1, sum: 11ms, min / max: 11ms / 11ms, 25th %-ile: 11ms, 50th %-ile: 11ms, 75th %-ile: 11ms, 90th %-ile: 11ms, 95th %-ile: 11ms, 99.9th %-ile: 11ms
+    Slowest backend to start up: coordinator-0.coordinator-int.impala-1795670345-2pbx.svc.cluster.local:27000
+    Per Node Peak Memory Usage: coordinator-0.coordinator-int.impala-1795670345-2pbx.svc.cluster.local:27000(12.00 KB)
+    Per Node Bytes Read: coordinator-0.coordinator-int.impala-1795670345-2pbx.svc.cluster.local:27000(0)
+    Per Node User Time: coordinator-0.coordinator-int.impala-1795670345-2pbx.svc.cluster.local:27000(169.000us)
+    Per Node System Time: coordinator-0.coordinator-int.impala-1795670345-2pbx.svc.cluster.local:27000(0.000ns)
+     - ExchangeScanRatio: 0.00
+     - FiltersReceived: 0 (0)
+     - FinalizationTimer: 0.000ns
+     - InnerNodeSelectivityRatio: 0.00
+     - NumBackends: 1 (1)
+     - NumCompletedBackends: 1 (1)
+     - NumFragmentInstances: 1 (1)
+     - NumFragments: 1 (1)
+     - TotalBytesRead: 0
+     - TotalBytesSent: 0
+     - TotalCpuTime: 169.000us
+     - TotalInnerBytesSent: 0
+     - TotalScanBytesSent: 0
+    Per Node Profiles:
+      coordinator-0.coordinator-int.impala-1795670345-2pbx.svc.cluster.local:27000:
+         - HostCpuIoWaitPercentage (50.000ms): 0, 0, 0, 0, 0, 0, 0, 0, 0
+         - HostCpuSysPercentage (50.000ms): 0, 0, 0, 0, 0, 0, 0, 0, 0
+         - HostCpuUserPercentage (50.000ms): 6, 6, 6, 6, 8, 8, 8, 8, 8
+         - HostDiskReadThroughput (50.000ms): 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec
+         - HostDiskWriteThroughput (50.000ms): 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec, 0.00 /sec
+         - HostNetworkRx (50.000ms): 53.58 KB/sec, 53.58 KB/sec, 53.58 KB/sec, 53.58 KB/sec, 8.24 KB/sec, 8.24 KB/sec, 8.24 KB/sec, 8.24 KB/sec, 8.24 KB/sec
+         - HostNetworkTx (50.000ms): 40.83 KB/sec, 40.83 KB/sec, 40.83 KB/sec, 40.83 KB/sec, 13.18 KB/sec, 13.18 KB/sec, 13.18 KB/sec, 13.18 KB/sec, 13.18 KB/sec
+         - AdmissionSlots: 1 (1)
+         - BloomFilterBytes: 0
+         - InListFilterItems: 0 (0)
+         - ScratchBytesRead: 0
+         - ScratchBytesReadUseLocalDisk: 0
+         - ScratchBytesReadUseMem: 0
+         - ScratchBytesWritten: 0
+         - ScratchFileUsedBytes: 0
+         - ScratchReads: 0 (0)
+         - ScratchReadsUseLocalDisk: 0 (0)
+         - ScratchReadsUseMem: 0 (0)
+         - ScratchWrites: 0 (0)
+         - TotalEncryptionTime: 0.000ns
+         - TotalReadBlockTime: 0.000ns
+         - UncompressedScratchBytesWritten: 0
+        Buffer pool:
+           - AllocTime: 0.000ns
+           - CompressionTime: 0.000ns
+           - CumulativeAllocationBytes: 0
+           - CumulativeAllocations: 0 (0)
+           - EncryptionTime: 0.000ns
+           - PeakReservation: 0
+           - PeakUnpinnedBytes: 0
+           - PeakUsedReservation: 0
+           - ReadIoBytes: 0
+           - ReadIoOps: 0 (0)
+           - ReadIoWaitTime: 0.000ns
+           - ReservationLimit: 0
+           - SystemAllocTime: 0.000ns
+           - WriteIoBytes: 0
+           - WriteIoOps: 0 (0)
+           - WriteIoWaitTime: 0.000ns
+        JVM:
+           - GcCount: 0 (0)
+           - GcNumInfoThresholdExceeded: 0 (0)
+           - GcNumWarnThresholdExceeded: 0 (0)
+           - GcTimeMillis: 0
+           - GcTotalExtraSleepTimeMillis: 0
+        Fragment F00:
+    Averaged Fragment F00:(Total: 404.961ms, non-child: 67.897us, % non-child: 0.02%)
+      split sizes:  min: 0, max: 0, avg: 0, stddev: 0
+      completion times: min:405.608ms  max:405.608ms  mean: 405.608ms  stddev:0.000ns
+      execution rates: min:0.00 /sec  max:0.00 /sec  mean:0.00 /sec  stddev:0.00 /sec
+      num instances: 1
+       - RowBatchMemPoolAllocBytes: (Avg: 4.00 KB (4096) ; Min: 4.00 KB (4096) ; Max: 4.00 KB (4096) ; Sum: 4.00 KB (4096) ; Number of samples: 1)
+       - RowBatchMemPoolAllocDuration: (Avg: 336.000ns ; Min: 336.000ns ; Max: 336.000ns ; Sum: 336.000ns ; Number of samples: 1)
+       - RowBatchMemPoolFreeBytes: (Avg: 4.00 KB (4096) ; Min: 4.00 KB (4096) ; Max: 4.00 KB (4096) ; Sum: 4.00 KB (4096) ; Number of samples: 1)
+       - RowBatchMemPoolFreeDuration: (Avg: 560.000ns ; Min: 560.000ns ; Max: 560.000ns ; Sum: 560.000ns ; Number of samples: 1)
+       - AverageThreadTokens: 0.00
+       - BytesAssigned: 0
+       - CompletionTime: 405.608ms
+       - ExchangeScanRatio: 0.00
+       - ExecutionRate: 0.00 /sec
+       - InactiveTotalTime: 0.000ns
+       - PeakMemoryUsage: 12.00 KB (12288)
+       - PeakReservation: 0
+       - PeakUsedReservation: 0
+       - PerHostPeakMemUsage: 12.00 KB (12288)
+       - RowsProduced: 1 (1)
+       - TotalNetworkReceiveTime: 0.000ns
+       - TotalNetworkSendTime: 0.000ns
+       - TotalStorageWaitTime: 0.000ns
+       - TotalThreadsInvoluntaryContextSwitches: 0 (0)
+       - TotalThreadsMajorPageFaults: 0 (0)
+       - TotalThreadsMinorPageFaults: 0 (0)
+       - TotalThreadsTotalWallClockTime: 404.900ms
+         - TotalThreadsSysTime: 0.000ns
+         - TotalThreadsUserTime: 169.000us
+       - TotalThreadsVoluntaryContextSwitches: 1 (1)
+       - TotalTime: 404.961ms
+      Fragment Instance Lifecycle Timings:
+         - ExecTime: 404.902ms
+           - ExecTreeExecTime: 5.364us
+         - OpenTime: 5.577us
+           - ExecTreeOpenTime: 1.315us
+         - PrepareTime: 32.333us
+           - ExecTreePrepareTime: 7.855us
+      PLAN_ROOT_SINK:(Total: 404.880ms, non-child: 12.541us, % non-child: 0.00%)
+         - CreateResultSetTime: 3.458us
+         - InactiveTotalTime: 404.867ms
+         - PeakMemoryUsage: 0
+         - RowsSent: 1 (1)
+         - RowsSentRate: 2.00 /sec
+         - TotalTime: 404.880ms
+      UNION_NODE (id=0):(Total: 13.646us, non-child: 13.646us, % non-child: 100.00%)
+         - InactiveTotalTime: 0.000ns
+         - PeakMemoryUsage: 0
+         - RowsReturned: 1 (1)
+         - RowsReturnedRate: 73.28 K/sec
+         - TotalTime: 13.646us
+    Coordinator Fragment F00:
+      Instance ad4e4f446d1a6731:1174c17c00000000 (host=coordinator-0.coordinator-int.impala-1795670345-2pbx.svc.cluster.local:27000):
+        Last report received time: 2026-12-14 12:54:45.350
+        Fragment Instance Lifecycle Event Timeline: 405.117ms
+           - Prepare Finished: 203.094us (203.094us)
+           - Open Finished: 211.395us (8.301us)
+           - First Batch Produced: 217.583us (6.188us)
+           - First Batch Sent: 405.098ms (404.881ms)
+           - ExecInternal Finished: 405.117ms (19.023us)
+         - MemoryUsage (50.000ms): 12.00 KB, 12.00 KB, 12.00 KB, 12.00 KB, 12.00 KB, 12.00 KB, 12.00 KB, 12.00 KB, 12.00 KB
+         - RowBatchMemPoolAllocBytes: (Avg: 4.00 KB (4096) ; Min: 4.00 KB (4096) ; Max: 4.00 KB (4096) ; Sum: 4.00 KB (4096) ; Number of samples: 1)
+         - RowBatchMemPoolAllocDuration: (Avg: 336.000ns ; Min: 336.000ns ; Max: 336.000ns ; Sum: 336.000ns ; Number of samples: 1)
+         - RowBatchMemPoolFreeBytes: (Avg: 4.00 KB (4096) ; Min: 4.00 KB (4096) ; Max: 4.00 KB (4096) ; Sum: 4.00 KB (4096) ; Number of samples: 1)
+         - RowBatchMemPoolFreeDuration: (Avg: 560.000ns ; Min: 560.000ns ; Max: 560.000ns ; Sum: 560.000ns ; Number of samples: 1)
+         - AverageThreadTokens: 0.00
+         - BytesAssigned: 0
+         - CompletionTime: 405.608ms
+         - ExchangeScanRatio: 0.00
+         - ExecutionRate: 0.00 /sec
+         - InactiveTotalTime: 0.000ns
+         - PeakMemoryUsage: 12.00 KB (12288)
+         - PeakReservation: 0
+         - PeakUsedReservation: 0
+         - PerHostPeakMemUsage: 12.00 KB (12288)
+         - RowsProduced: 1 (1)
+         - TotalNetworkReceiveTime: 0.000ns
+         - TotalNetworkSendTime: 0.000ns
+         - TotalStorageWaitTime: 0.000ns
+         - TotalThreadsInvoluntaryContextSwitches: 0 (0)
+         - TotalThreadsMajorPageFaults: 0 (0)
+         - TotalThreadsMinorPageFaults: 0 (0)
+         - TotalThreadsTotalWallClockTime: 404.900ms
+           - TotalThreadsSysTime: 0.000ns
+           - TotalThreadsUserTime: 169.000us
+         - TotalThreadsVoluntaryContextSwitches: 1 (1)
+         - TotalTime: 404.961ms
+        Fragment Instance Lifecycle Timings:
+           - ExecTime: 404.902ms
+             - ExecTreeExecTime: 5.364us
+           - OpenTime: 5.577us
+             - ExecTreeOpenTime: 1.315us
+           - PrepareTime: 32.333us
+             - ExecTreePrepareTime: 7.855us
+        PLAN_ROOT_SINK:
+           - CreateResultSetTime: 3.458us
+           - InactiveTotalTime: 404.867ms
+           - PeakMemoryUsage: 0
+           - RowsSent: 1 (1)
+           - RowsSentRate: 2.00 /sec
+           - TotalTime: 404.880ms
+        UNION_NODE (id=0):
+          Node Lifecycle Event Timeline: 405.105ms
+             - Open Started: 204.560us (204.560us)
+             - Open Finished: 205.335us (775.000ns)
+             - First Batch Requested: 212.457us (7.122us)
+             - First Batch Returned: 216.823us (4.366us)
+             - Last Batch Returned: 216.978us (155.000ns)
+             - Closed: 405.105ms (404.888ms)
+           - InactiveTotalTime: 0.000ns
+           - PeakMemoryUsage: 0
+           - RowsReturned: 1 (1)
+           - RowsReturnedRate: 73.28 K/sec
+           - TotalTime: 13.646us

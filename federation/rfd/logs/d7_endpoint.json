@@ -1,0 +1,10 @@
+{
+ "url": "https://modelservice.federal-cml.federal.dp5i-5vkq.cloudera.site/model",
+ "project_id": "p39b-8hyj-qwji-feew",
+ "model_id": "af0a140f-3bd3-476d-8aa6-bffcc4a86333",
+ "build_id": "281bc001-c341-4359-9550-22823e757112",
+ "deployment_status": "deploying",
+ "replicas": 1,
+ "resource_group_id": 0,
+ "at": "2026-12-14T07:31:51Z"
+}

@@ -1,0 +1,261 @@
+INFO  : Compiling command(queryId=hive_20261214115903_86eea578-2c43-4e86-89af-7e2556c37b64): WITH cust_90d AS (                                        -- per customer: 90 days, South zone, 5 categories
+    SELECT t.customer_id,
+           sum(t.amount_inr)          AS spend_90d,
+           count(*)                   AS txn_90d,
+           count(DISTINCT t.category) AS categories_used
+    FROM rsingh_spend_anl_fed.txn_fact t
+    WHERE t.txn_date > DATE '2026-10-02'                     -- 90 days ending 2026-12-31
+      AND t.txn_date <= DATE '2026-12-31'
+      AND t.status = 'SUCCESS'
+      AND t.zone = 'South'                                                        -- region filter
+      AND t.category IN ('GROCERY', 'DINING', 'TRAVEL', 'ELECTRONICS', 'APPAREL') -- category filter
+    GROUP BY t.customer_id
+),
+tiered AS (
+    SELECT customer_id, spend_90d, txn_90d, categories_used,
+           CASE WHEN spend_90d >= 600000 THEN 'PLATINUM'
+                WHEN spend_90d >= 210000 THEN 'GOLD'
+                ELSE 'SILVER' END AS tier
+    FROM cust_90d
+)
+SELECT t.tier,
+       p.segment,
+       p.home_state,
+       CASE WHEN p.country_of_residence = 'IN' THEN 'RESIDENT' ELSE 'NRI' END AS residence,
+       count(*)                          AS customers,
+       sum(t.txn_90d)                    AS txns,
+       round(sum(t.spend_90d), 2)        AS spend_90d,
+       round(avg(t.spend_90d), 2)        AS avg_spend_per_customer,
+       round(avg(t.categories_used), 2)  AS avg_categories_used
+FROM tiered t
+JOIN rsingh_spend_anl_fed.customer_dim p ON p.customer_id = t.customer_id
+GROUP BY t.tier, p.segment, p.home_state,
+         CASE WHEN p.country_of_residence = 'IN' THEN 'RESIDENT' ELSE 'NRI' END
+ORDER BY t.tier, p.segment, p.home_state, residence
+INFO  : Semantic Analysis Completed (retrial = false)
+INFO  : Created Hive schema: Schema(fieldSchemas:[FieldSchema(name:t.tier, type:string, comment:null), FieldSchema(name:p.segment, type:string, comment:null), FieldSchema(name:p.home_state, type:string, comment:null), FieldSchema(name:residence, type:string, comment:null), FieldSchema(name:customers, type:bigint, comment:null), FieldSchema(name:txns, type:bigint, comment:null), FieldSchema(name:spend_90d, type:decimal(34,2), comment:null), FieldSchema(name:avg_spend_per_customer, type:decimal(25,2), comment:null), FieldSchema(name:avg_categories_used, type:double, comment:null)], properties:null)
+INFO  : Completed compiling command(queryId=hive_20261214115903_86eea578-2c43-4e86-89af-7e2556c37b64); Time taken: 0.659 seconds
+INFO  : Executing command(queryId=hive_20261214115903_86eea578-2c43-4e86-89af-7e2556c37b64): WITH cust_90d AS (                                        -- per customer: 90 days, South zone, 5 categories
+    SELECT t.customer_id,
+           sum(t.amount_inr)          AS spend_90d,
+           count(*)                   AS txn_90d,
+           count(DISTINCT t.category) AS categories_used
+    FROM rsingh_spend_anl_fed.txn_fact t
+    WHERE t.txn_date > DATE '2026-10-02'                     -- 90 days ending 2026-12-31
+      AND t.txn_date <= DATE '2026-12-31'
+      AND t.status = 'SUCCESS'
+      AND t.zone = 'South'                                                        -- region filter
+      AND t.category IN ('GROCERY', 'DINING', 'TRAVEL', 'ELECTRONICS', 'APPAREL') -- category filter
+    GROUP BY t.customer_id
+),
+tiered AS (
+    SELECT customer_id, spend_90d, txn_90d, categories_used,
+           CASE WHEN spend_90d >= 600000 THEN 'PLATINUM'
+                WHEN spend_90d >= 210000 THEN 'GOLD'
+                ELSE 'SILVER' END AS tier
+    FROM cust_90d
+)
+SELECT t.tier,
+       p.segment,
+       p.home_state,
+       CASE WHEN p.country_of_residence = 'IN' THEN 'RESIDENT' ELSE 'NRI' END AS residence,
+       count(*)                          AS customers,
+       sum(t.txn_90d)                    AS txns,
+       round(sum(t.spend_90d), 2)        AS spend_90d,
+       round(avg(t.spend_90d), 2)        AS avg_spend_per_customer,
+       round(avg(t.categories_used), 2)  AS avg_categories_used
+FROM tiered t
+JOIN rsingh_spend_anl_fed.customer_dim p ON p.customer_id = t.customer_id
+GROUP BY t.tier, p.segment, p.home_state,
+         CASE WHEN p.country_of_residence = 'IN' THEN 'RESIDENT' ELSE 'NRI' END
+ORDER BY t.tier, p.segment, p.home_state, residence
+INFO  : Compute 'federal-hive-1' is active.
+INFO  : Query ID = hive_20261214115903_86eea578-2c43-4e86-89af-7e2556c37b64
+INFO  : Total jobs = 1
+INFO  : Launching Job 1 out of 1
+INFO  : Starting task [Stage-1:MAPRED] in serial mode
+INFO  : Subscribed to counters: [] for queryId: hive_20261214115903_86eea578-2c43-4e86-89af-7e2556c37b64
+INFO  : Tez session hasn't been created yet. Opening session
+INFO  : Dag name: WITH cust_90d AS (              ...residence (Stage-1)
+INFO  : Setting tez.task.scale.memory.reserve-fraction to 0.30000001192092896
+INFO  : HS2 Host: [hiveserver2-0], Query ID: [hive_20261214115903_86eea578-2c43-4e86-89af-7e2556c37b64], Dag ID: [dag_1797249433596_0000_2], DAG App ID: [application_1797249433596_0000], DAG App address: [query-coordinator-0-0.query-coordinator-0-service.compute-1795671915-kvqz.svc.cluster.local]
+INFO  : Status: Running (Executing on YARN cluster with App id application_1797249433596_0000)
+
+INFO  : Status: DAG finished successfully in 20.68 seconds
+INFO  : DAG ID: dag_1797249433596_0000_2
+INFO  : 
+INFO  : Query Execution Summary
+INFO  : ----------------------------------------------------------------------------------------------
+INFO  : OPERATION                            DURATION
+INFO  : ----------------------------------------------------------------------------------------------
+INFO  : Compile Query                           0.66s
+INFO  : Prepare Plan                            0.05s
+INFO  : Get Query Coordinator (AM)              0.09s
+INFO  : Submit Plan                             0.01s
+INFO  : Start DAG                               0.03s
+INFO  : Run DAG                                20.68s
+INFO  : ----------------------------------------------------------------------------------------------
+INFO  : 
+INFO  : Task Execution Summary
+INFO  : ----------------------------------------------------------------------------------------------
+INFO  :   VERTICES      DURATION(ms)   CPU_TIME(ms)    GC_TIME(ms)   INPUT_RECORDS   OUTPUT_RECORDS
+INFO  : ----------------------------------------------------------------------------------------------
+INFO  :      Map 1          11679.00              0              0     219,899,136       20,345,277
+INFO  :      Map 5           1013.00              0              0       2,000,000        2,000,000
+INFO  :  Reducer 2          15672.00              0              0      22,345,277        1,172,265
+INFO  :  Reducer 3            402.00              0              0       1,172,265              316
+INFO  :  Reducer 4              0.00              0              0             316                0
+INFO  : ----------------------------------------------------------------------------------------------
+INFO  : 
+INFO  : LLAP IO Summary
+INFO  : ----------------------------------------------------------------------------------------------
+INFO  :   VERTICES ROWGROUPS  META_HIT  META_MISS  DATA_HIT  DATA_MISS  TOTAL_IO
+INFO  : ----------------------------------------------------------------------------------------------
+INFO  :      Map 1         0         0          0        0B         0B     0.00s
+INFO  :      Map 5         0         0          0        0B         0B     0.00s
+INFO  : ----------------------------------------------------------------------------------------------
+INFO  : 
+INFO  : FileSystem Counters Summary
+INFO  : 
+INFO  : Scheme: S3A
+INFO  : ----------------------------------------------------------------------------------------------
+INFO  :   VERTICES      BYTES_READ      READ_OPS     LARGE_READ_OPS      BYTES_WRITTEN     WRITE_OPS
+INFO  : ----------------------------------------------------------------------------------------------
+INFO  :      Map 1              0B            45                  0                 0B             0
+INFO  :      Map 5              0B             8                  0                 0B             0
+INFO  :  Reducer 2              0B             0                  0                 0B             0
+INFO  :  Reducer 3              0B             0                  0                 0B             0
+INFO  :  Reducer 4              0B             0                  0                 0B             0
+INFO  : ----------------------------------------------------------------------------------------------
+INFO  : 
+INFO  : Scheme: FILE
+INFO  : ----------------------------------------------------------------------------------------------
+INFO  :   VERTICES      BYTES_READ      READ_OPS     LARGE_READ_OPS      BYTES_WRITTEN     WRITE_OPS
+INFO  : ----------------------------------------------------------------------------------------------
+INFO  :      Map 1              0B             0                  0           178.91MB             0
+INFO  :      Map 5              0B             0                  0            17.50MB             0
+INFO  :  Reducer 2         86.10MB             0                  0             8.91MB             0
+INFO  :  Reducer 3          2.34MB             0                  0             9.37KB             0
+INFO  :  Reducer 4              0B             0                  0            24.73KB             0
+INFO  : ----------------------------------------------------------------------------------------------
+INFO  : 
+INFO  : org.apache.tez.common.counters.DAGCounter:
+INFO  :    NUM_SUCCEEDED_TASKS: 50
+INFO  :    TOTAL_LAUNCHED_TASKS: 50
+INFO  :    DURATION_MS_SUCCEEDED_TASKS: 323479
+INFO  :    DATA_LOCAL_TASKS: 44
+INFO  :    AM_CPU_MILLISECONDS: 9880
+INFO  :    WALL_CLOCK_MILLIS: 323479
+INFO  :    AM_GC_TIME_MILLIS: 0
+INFO  :    INITIAL_HELD_CONTAINERS: 0
+INFO  :    TOTAL_CONTAINERS_USED: 50
+INFO  :    TOTAL_CONTAINER_LAUNCH_COUNT: 50
+INFO  :    TOTAL_CONTAINER_RELEASE_COUNT: 50
+INFO  :    NODE_USED_COUNT: 2
+INFO  :    NODE_TOTAL_COUNT: 2
+INFO  : File System Counters:
+INFO  :    FILE_BYTES_READ: 88442246
+INFO  :    FILE_BYTES_WRITTEN: 205356837
+INFO  :    FILE_READ_OPS: 0
+INFO  :    FILE_LARGE_READ_OPS: 0
+INFO  :    FILE_WRITE_OPS: 0
+INFO  :    LLAPCACHE_BYTES_READ: 0
+INFO  :    LLAPCACHE_BYTES_WRITTEN: 0
+INFO  :    LLAPCACHE_READ_OPS: 0
+INFO  :    LLAPCACHE_LARGE_READ_OPS: 0
+INFO  :    LLAPCACHE_WRITE_OPS: 0
+INFO  :    S3A_BYTES_READ: 0
+INFO  :    S3A_BYTES_WRITTEN: 0
+INFO  :    S3A_READ_OPS: 53
+INFO  :    S3A_LARGE_READ_OPS: 0
+INFO  :    S3A_WRITE_OPS: 0
+INFO  : org.apache.tez.common.counters.TaskCounter:
+INFO  :    REDUCE_INPUT_GROUPS: 4447974
+INFO  :    REDUCE_INPUT_RECORDS: 21517858
+INFO  :    COMBINE_INPUT_RECORDS: 0
+INFO  :    SPILLED_RECORDS: 32275337
+INFO  :    NUM_SHUFFLED_INPUTS: 111
+INFO  :    NUM_SKIPPED_INPUTS: 88
+INFO  :    NUM_FAILED_SHUFFLE_INPUTS: 0
+INFO  :    MERGED_MAP_OUTPUTS: 101
+INFO  :    INPUT_RECORDS_PROCESSED: 4216730
+INFO  :    INPUT_SPLIT_LENGTH_BYTES: 5128191569
+INFO  :    OUTPUT_RECORDS: 23517858
+INFO  :    APPROXIMATE_INPUT_RECORDS: 4000000
+INFO  :    OUTPUT_LARGE_RECORDS: 0
+INFO  :    OUTPUT_BYTES: 722891358
+INFO  :    OUTPUT_BYTES_WITH_OVERHEAD: 483999355
+INFO  :    OUTPUT_BYTES_PHYSICAL: 205327179
+INFO  :    ADDITIONAL_SPILLS_BYTES_WRITTEN: 17497155
+INFO  :    ADDITIONAL_SPILLS_BYTES_READ: 93914292
+INFO  :    ADDITIONAL_SPILL_COUNT: 0
+INFO  :    SHUFFLE_CHUNK_COUNT: 44
+INFO  :    SHUFFLE_BYTES: 222824214
+INFO  :    SHUFFLE_BYTES_DECOMPRESSED: 561094067
+INFO  :    SHUFFLE_BYTES_TO_MEM: 111412767
+INFO  :    SHUFFLE_BYTES_TO_DISK: 0
+INFO  :    SHUFFLE_BYTES_DISK_DIRECT: 111411447
+INFO  :    NUM_MEM_TO_DISK_MERGES: 0
+INFO  :    NUM_DISK_TO_DISK_MERGES: 0
+INFO  :    SHUFFLE_PHASE_TIME: 20755
+INFO  :    MERGE_PHASE_TIME: 20705
+INFO  :    FIRST_EVENT_RECEIVED: 31
+INFO  :    LAST_EVENT_RECEIVED: 20617
+INFO  :    DATA_BYTES_VIA_EVENT: 0
+INFO  : HIVE:
+INFO  :    CREATED_FILES: 1
+INFO  :    DESERIALIZE_ERRORS: 0
+INFO  :    RECORDS_IN_Map_1: 219899136
+INFO  :    RECORDS_IN_Map_5: 2000000
+INFO  :    RECORDS_OUT_0: 316
+INFO  :    RECORDS_OUT_INTERMEDIATE_Map_1: 20345277
+INFO  :    RECORDS_OUT_INTERMEDIATE_Map_5: 2000000
+INFO  :    RECORDS_OUT_INTERMEDIATE_Reducer_2: 1172265
+INFO  :    RECORDS_OUT_INTERMEDIATE_Reducer_3: 316
+INFO  :    RECORDS_OUT_INTERMEDIATE_Reducer_4: 0
+INFO  :    RECORDS_OUT_OPERATOR_FIL_37: 20805082
+INFO  :    RECORDS_OUT_OPERATOR_FIL_41: 2000000
+INFO  :    RECORDS_OUT_OPERATOR_FS_48: 316
+INFO  :    RECORDS_OUT_OPERATOR_GBY_14: 1172265
+INFO  :    RECORDS_OUT_OPERATOR_GBY_39: 20345277
+INFO  :    RECORDS_OUT_OPERATOR_GBY_44: 316
+INFO  :    RECORDS_OUT_OPERATOR_GBY_5: 1591359
+INFO  :    RECORDS_OUT_OPERATOR_MAPJOIN_35: 1591359
+INFO  :    RECORDS_OUT_OPERATOR_MAP_0: 0
+INFO  :    RECORDS_OUT_OPERATOR_RS_15: 1172265
+INFO  :    RECORDS_OUT_OPERATOR_RS_40: 20345277
+INFO  :    RECORDS_OUT_OPERATOR_RS_43: 2000000
+INFO  :    RECORDS_OUT_OPERATOR_RS_46: 316
+INFO  :    RECORDS_OUT_OPERATOR_SEL_38: 20805082
+INFO  :    RECORDS_OUT_OPERATOR_SEL_42: 2000000
+INFO  :    RECORDS_OUT_OPERATOR_SEL_45: 316
+INFO  :    RECORDS_OUT_OPERATOR_SEL_47: 316
+INFO  :    RECORDS_OUT_OPERATOR_SEL_6: 1591359
+INFO  :    RECORDS_OUT_OPERATOR_TS_0: 219899136
+INFO  :    RECORDS_OUT_OPERATOR_TS_7: 2000000
+INFO  : Shuffle Errors:
+INFO  :    BAD_ID: 0
+INFO  :    CONNECTION: 0
+INFO  :    IO_ERROR: 0
+INFO  :    WRONG_LENGTH: 0
+INFO  :    WRONG_MAP: 0
+INFO  :    WRONG_REDUCE: 0
+INFO  : org.apache.hadoop.hive.llap.LlapThreadLocalStatistics$LlapExecutorCounters:
+INFO  :    EXECUTOR_CPU_NS: 216067674212
+INFO  :    EXECUTOR_USER_NS: 214000000000
+INFO  : org.apache.hadoop.hive.llap.counters.LlapWmCounters:
+INFO  :    GUARANTEED_QUEUED_NS: 0
+INFO  :    GUARANTEED_RUNNING_NS: 0
+INFO  :    SPECULATIVE_QUEUED_NS: 68992568822
+INFO  :    SPECULATIVE_RUNNING_NS: 254321735917
+INFO  : org.apache.hadoop.hive.ql.exec.tez.HiveInputCounters:
+INFO  :    GROUPED_INPUT_SPLITS_Map_1: 39
+INFO  :    GROUPED_INPUT_SPLITS_Map_5: 5
+INFO  :    INPUT_DIRECTORIES_Map_1: 1
+INFO  :    INPUT_DIRECTORIES_Map_5: 1
+INFO  :    INPUT_FILES_Map_1: 1
+INFO  :    INPUT_FILES_Map_5: 1
+INFO  :    RAW_INPUT_SPLITS_Map_1: 45
+INFO  :    RAW_INPUT_SPLITS_Map_5: 8
+INFO  : Completed executing command(queryId=hive_20261214115903_86eea578-2c43-4e86-89af-7e2556c37b64); Time taken: 20.914 seconds
+INFO  : OK

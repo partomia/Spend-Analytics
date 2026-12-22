@@ -1,0 +1,38 @@
+[
+ {
+  "dashboard": "RFD PoC - Governance (analyst)",
+  "visual": "Customers with spend on 31-Dec-2026 (row filter: analyst sees US only)",
+  "seconds": 3.1,
+  "ok": true,
+  "rows": 1,
+  "first": [
+   15825
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Governance (analyst)",
+  "visual": "Spend on 31-Dec-2026 by residence (INR lakh)",
+  "seconds": 2.3,
+  "ok": true,
+  "rows": 1,
+  "first": [
+   "NRI",
+   null
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Governance (analyst)",
+  "visual": "Top 20 customers, Kerala, 31-Dec-2026: masked vs clear PII",
+  "seconds": 1.6,
+  "ok": true,
+  "rows": 20,
+  "first": [
+   153801,
+   "Rahul Yadav",
+   "131B23458CDDC1C5E5FC9FC86168C45A587DF350EA2B8BEE56E424F6BD3EBC7D",
+   "XXXXXXXXXXXX0441",
+   "US",
+   null
+  ]
+ }
+]

@@ -1,0 +1,32 @@
+[
+ {
+  "engine": "trino",
+  "table": "geo_dim",
+  "stmt": "ANALYZE geo_dim",
+  "seconds": 1.6
+ },
+ {
+  "engine": "trino",
+  "table": "category_dim",
+  "stmt": "ANALYZE category_dim",
+  "seconds": 0.4
+ },
+ {
+  "engine": "trino",
+  "table": "merchant_dim",
+  "stmt": "ANALYZE merchant_dim",
+  "seconds": 0.7
+ },
+ {
+  "engine": "trino",
+  "table": "customer_dim",
+  "stmt": "ANALYZE customer_dim",
+  "seconds": 2.4
+ },
+ {
+  "engine": "trino",
+  "table": "txn_fact",
+  "stmt": "ANALYZE txn_fact",
+  "seconds": 431.3
+ }
+]

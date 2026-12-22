@@ -1,0 +1,453 @@
++ echo driver --proxy-user rsingh --properties-file /opt/spark/conf/spark.properties --class org.apache.spark.deploy.PythonRunner file:///app/mount/refresh_exec_agg.py
++ [[ true == true ]]
++ POSITIONAL=()
++ [[ 8 -gt 0 ]]
++ key=driver
++ case $key in
++ POSITIONAL+=("$1")
++ shift
++ [[ 7 -gt 0 ]]
++ key=--proxy-user
++ case $key in
++ shift
++ shift
++ [[ 5 -gt 0 ]]
++ key=--properties-file
++ case $key in
++ POSITIONAL+=("$1")
++ shift
++ [[ 4 -gt 0 ]]
++ key=/opt/spark/conf/spark.properties
++ case $key in
++ POSITIONAL+=("$1")
++ shift
++ [[ 3 -gt 0 ]]
++ key=--class
++ case $key in
++ POSITIONAL+=("$1")
++ shift
++ [[ 2 -gt 0 ]]
++ key=org.apache.spark.deploy.PythonRunner
++ case $key in
++ POSITIONAL+=("$1")
++ shift
++ [[ 1 -gt 0 ]]
++ key=file:///app/mount/refresh_exec_agg.py
++ case $key in
++ POSITIONAL+=("$1")
++ shift
++ [[ 0 -gt 0 ]]
++ set -- driver --properties-file /opt/spark/conf/spark.properties --class org.apache.spark.deploy.PythonRunner file:///app/mount/refresh_exec_agg.py
++ /opt/entrypoint.sh driver --properties-file /opt/spark/conf/spark.properties --class org.apache.spark.deploy.PythonRunner file:///app/mount/refresh_exec_agg.py
+++ id -u
++ myuid=1345
+++ id -g
++ mygid=0
++ set +e
+++ getent passwd 1345
+/opt/entrypoint.sh: line 27: getent: command not found
++ uidentry=
++ set -e
++ '[' -z '' ']'
++ '[' -w /etc/passwd ']'
++ echo '1345:x:1345:0:anonymous uid:/opt/spark:/bin/false'
++ SPARK_CLASSPATH=':/opt/spark/jars/*'
++ env
++ grep SPARK_JAVA_OPT_
++ sort -t_ -k4 -n
++ sed 's/[^=]*=\(.*\)/\1/g'
++ readarray -t SPARK_EXECUTOR_JAVA_OPTS
++ '[' -n '' ']'
++ '[' '' == 2 ']'
++ '[' '' == 3 ']'
++ '[' -n ']'
++ '[' -z ']'
+++ /bin/hadoop classpath
+/opt/entrypoint.sh: line 62: /bin/hadoop: No such file or directory
++ export SPARK_DIST_CLASSPATH=
++ SPARK_DIST_CLASSPATH=
++ '[' -z x ']'
++ SPARK_CLASSPATH='/opt/hadoop/conf::/opt/spark/jars/*'
++ SPARK_DRIVER_BIND_ADDRESS=100.100.237.39
++ case "$1" in
++ shift 1
++ CMD=("$SPARK_HOME/bin/spark-submit" --conf "spark.driver.bindAddress=$SPARK_DRIVER_BIND_ADDRESS" --deploy-mode client "$@")
++ '[' -z '' ']'
++ exec /usr/bin/tini -s -- /opt/spark/bin/spark-submit --conf spark.driver.bindAddress=100.100.237.39 --deploy-mode client --properties-file /opt/spark/conf/spark.properties --class org.apache.spark.deploy.PythonRunner file:///app/mount/refresh_exec_agg.py
+Files file:///opt/spark/optional-lib/hive-warehouse-connector-assembly.jar from /opt/spark/optional-lib/hive-warehouse-connector-assembly-1.0.0.1.26.732.1000-11.jar to /opt/spark/work-dir/hive-warehouse-connector-assembly-1.0.0.1.26.732.1000-11.jar
+Files file:///opt/spark/optional-lib/pyspark_hwc.zip from /opt/spark/optional-lib/pyspark_hwc-1.0.0.1.26.732.1000-11.zip to /opt/spark/work-dir/pyspark_hwc-1.0.0.1.26.732.1000-11.zip
+Setting spark.hadoop.yarn.resourcemanager.principal to rsingh
+26-12-13 04:32:37 INFO SparkContext: Running Spark version 3.5.4.1.26.732.1000-11
+26-12-13 04:32:37 INFO SparkContext: OS info Linux, 6.18.62-127.179.amzn2023.x86_64, amd64
+26-12-13 04:32:37 INFO SparkContext: Java version 17.0.21.0.2
+26-12-13 04:32:37 INFO ResourceUtils: ==============================================================
+26-12-13 04:32:37 INFO ResourceUtils: No custom resources configured for spark.driver.
+26-12-13 04:32:37 INFO ResourceUtils: ==============================================================
+26-12-13 04:32:37 INFO SparkContext: Submitted application: rsingh-spend-anl-fed-agg-refresh
+26-12-13 04:32:37 INFO ResourceProfile: Default ResourceProfile created, executor resources: Map(cores -> name: cores, amount: 4, script: , vendor: , memory -> name: memory, amount: 8192, script: , vendor: , offHeap -> name: offHeap, amount: 0, script: , vendor: ), task resources: Map(cpus -> name: cpus, amount: 1.0)
+26-12-13 04:32:37 INFO ResourceProfile: Limiting resource is cpus at 4 tasks per executor
+26-12-13 04:32:37 INFO ResourceProfileManager: Added ResourceProfile id: 0
+26-12-13 04:32:37 INFO SecurityManager: Changing view acls to: sparkuser,rsingh
+26-12-13 04:32:37 INFO SecurityManager: Changing modify acls to: sparkuser,rsingh
+26-12-13 04:32:37 INFO SecurityManager: Changing view acls groups to: 
+26-12-13 04:32:37 INFO SecurityManager: Changing modify acls groups to: 
+26-12-13 04:32:37 INFO SecurityManager: SecurityManager: authentication enabled; ui acls disabled; users with view permissions: sparkuser, rsingh; groups with view permissions: EMPTY; users with modify permissions: sparkuser, rsingh; groups with modify permissions: EMPTY
+26-12-13 04:32:37 INFO Utils: Successfully started service 'sparkDriver' on port 7078.
+26-12-13 04:32:37 INFO SparkEnv: Registering MapOutputTracker
+26-12-13 04:32:37 INFO SparkEnv: Registering BlockManagerMaster
+26-12-13 04:32:37 INFO BlockManagerMasterEndpoint: Using org.apache.spark.storage.DefaultTopologyMapper for getting topology information
+26-12-13 04:32:37 INFO BlockManagerMasterEndpoint: BlockManagerMasterEndpoint up
+26-12-13 04:32:37 INFO SparkEnv: Registering BlockManagerMasterHeartbeat
+26-12-13 04:32:37 INFO DiskBlockManager: Created local directory at /var/data/spark-2c53e2b3-efe9-497b-b2a0-85bbc3501489/blockmgr-93f12ec9-86df-44ba-86c2-ad0458d39912
+26-12-13 04:32:37 INFO MemoryStore: MemoryStore started with capacity 2.2 GiB
+26-12-13 04:32:37 INFO SparkEnv: Registering OutputCommitCoordinator
+26-12-13 04:32:37 INFO log: Logging initialized @3091ms to org.sparkproject.jetty.util.log.Slf4jLog
+26-12-13 04:32:37 INFO JettyUtils: Start Jetty 0.0.0.0:4040 for SparkUI
+26-12-13 04:32:37 INFO Server: jetty-9.4.58.v20250814; built: 2025-08-14T02:28:49.637Z; git: 8f1440587e9e4ae7db3d74cf205643f3d707148d; jvm 17.0.21.0.2+0-wolfi-r0
+26-12-13 04:32:37 INFO Server: Started @3192ms
+26-12-13 04:32:38 INFO AbstractConnector: Started ServerConnector@437ccc08{HTTP/1.1, (http/1.1)}{0.0.0.0:4040}
+26-12-13 04:32:38 INFO Utils: Successfully started service 'SparkUI' on port 4040.
+26-12-13 04:32:38 INFO ServerInfo: Adding filter to /: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:38 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@42e2a7fe{/,null,AVAILABLE,@Spark}
+26-12-13 04:32:38 INFO SparkContext: Added JAR file:/opt/spark/optional-lib/hive-warehouse-connector-assembly.jar at spark://ingh-spend-anl-fed-agg-refresh-1721-36b282a26dac6c9b-driver-svc.dex-app-bxjjm2cr.svc:7078/jars/hive-warehouse-connector-assembly.jar with timestamp 1797136357317
+26-12-13 04:32:38 INFO SparkContext: Added file file:/opt/spark/optional-lib/pyspark_hwc.zip at spark://ingh-spend-anl-fed-agg-refresh-1721-36b282a26dac6c9b-driver-svc.dex-app-bxjjm2cr.svc:7078/files/pyspark_hwc.zip with timestamp 1797136357317
+26-12-13 04:32:38 INFO Utils: Copying /opt/spark/optional-lib/pyspark_hwc.zip to /var/data/spark-2c53e2b3-efe9-497b-b2a0-85bbc3501489/spark-f310902d-b0a6-44c4-b23b-dfe6fa3f5894/userFiles-cd6387aa-9590-48d8-9277-79fff3579214/pyspark_hwc.zip
+26-12-13 04:32:38 INFO SparkKubernetesClientFactory: Auto-configuring K8S client using current context from users K8S config file
+26-12-13 04:32:39 INFO Utils: Using initial executors = 4, max of spark.dynamicAllocation.initialExecutors, spark.dynamicAllocation.minExecutors and spark.executor.instances
+26-12-13 04:32:39 INFO Utils: Using initial executors = 4, max of spark.dynamicAllocation.initialExecutors, spark.dynamicAllocation.minExecutors and spark.executor.instances
+26-12-13 04:32:39 INFO ApplicationProperties: Looking for atlas-application.properties in classpath
+26-12-13 04:32:39 INFO ApplicationProperties: Loading atlas-application.properties from file:/opt/spark/conf-atlas/atlas-application.properties
+26-12-13 04:32:39 INFO ApplicationProperties: Using graphdb backend 'janus'
+26-12-13 04:32:39 INFO ApplicationProperties: Using storage backend 'hbase2'
+26-12-13 04:32:39 INFO ApplicationProperties: Using index backend 'solr'
+26-12-13 04:32:39 INFO ApplicationProperties: Atlas is running in MODE: PROD.
+26-12-13 04:32:39 INFO ApplicationProperties: Setting solr.wait-searcher property 'false'
+26-12-13 04:32:39 INFO ApplicationProperties: Setting index.search.map-name property 'false'
+26-12-13 04:32:39 INFO ApplicationProperties: Setting atlas.graph.index.search.max-result-set-size = 500000
+26-12-13 04:32:39 INFO ApplicationProperties: Setting atlas.graph.index.search.solr.wait-searcher = false
+26-12-13 04:32:39 INFO ApplicationProperties: Setting atlas.graph.storage.hbase.compression-algorithm = SNAPPY
+26-12-13 04:32:39 INFO ApplicationProperties: Property (set to default) atlas.graph.cache.db-cache = true
+26-12-13 04:32:39 INFO ApplicationProperties: Property (set to default) atlas.graph.cache.db-cache-clean-wait = 20
+26-12-13 04:32:39 INFO ApplicationProperties: Property (set to default) atlas.graph.cache.db-cache-size = 0.5
+26-12-13 04:32:39 INFO ApplicationProperties: Property (set to default) atlas.graph.cache.tx-cache-size = 15000
+26-12-13 04:32:39 INFO ApplicationProperties: Property (set to default) atlas.graph.cache.tx-dirty-size = 120
+26-12-13 04:32:39 INFO HadoopDelegationTokenManager: Attempting to load user's ticket cache.
+26-12-13 04:32:39 INFO RangerRESTClient: ===>> RangerRESTClient.init() : Since mKeyStoreType is NULL, setting System default. [mKeyStoreType=pkcs12]
+26-12-13 04:32:40 INFO HadoopFSDelegationTokenProvider: getting token for: S3AFileSystem{uri=s3a://federal-buk-574bcea0, workingDir=s3a://federal-buk-574bcea0/user/rsingh, partSize=67108864, enableMultiObjectsDelete=true, maxKeys=5000, performanceFlags={}, OpenFileSupport{changePolicy=ETagChangeDetectionPolicy mode=Server, defaultReadAhead=65536, defaultBufferSize=65536, defaultAsyncDrainThreshold=16000, defaultInputPolicy=default}, blockSize=33554432, multiPartThreshold=134217728, s3EncryptionAlgorithm='NONE', blockFactory=org.apache.hadoop.fs.s3a.S3ADataBlocks$DiskBlockFactory@2f8a4761, auditManager=Service ActiveAuditManagerS3A in state ActiveAuditManagerS3A: STARTED, auditor=LoggingAuditor{ID='224a02bf-f137-4919-a4a5-f93741fdab66', headerEnabled=true, rejectOutOfSpan=false, isMultipartUploadEnabled=true}}, authoritativePath=[], useListV1=false, magicCommitter=true, boundedExecutor=BlockingThreadPoolExecutorService{SemaphoredDelegatingExecutor{permitCount=224, available=224, waiting=0}, activeCount=0}, unboundedExecutor=java.util.concurrent.ThreadPoolExecutor@64700b00[Running, pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0], credentials=AWSCredentialProviderList name=; refcount= 1; size=1: [org.apache.ranger.raz.hook.s3.RazAnonymousAWSCredentialsProvider@275557c], delegation tokens=S3ADelegationTokens{canonicalServiceURI=s3a://federal-buk-574bcea0; owner=rsingh; isBoundToDT=false; token creation count=0; tokenManager=Service RazDelegationToken in state RazDelegationToken: STARTED token kind = S3ADelegationToken/Raz; token=(none)}, DirectoryMarkerRetention{policy='keep'}, instrumentation {S3AInstrumentation{}}, ClientSideEncryption=false} with renewer rsingh/cluster-lzjl69mv.dex.cloudera.site@FEDERAL.DP5I-5VKQ.CLOUDERA.SITE
+26-12-13 04:32:40 INFO S3ADelegationTokens: Starting: Creating New Delegation Token
+26-12-13 04:32:40 INFO S3ADelegationTokens: Created S3A Delegation Token: Kind: S3ADelegationToken/Raz, Service: s3a://federal-buk-574bcea0, Ident: (S3ATokenIdentifier{S3ADelegationToken/Raz; uri=s3a://federal-buk-574bcea0; timestamp=1797136360495; renewer=rsingh; encryption=(no encryption); d369692b-783d-4a2d-919d-f9897d4646af; Created from 10.10.2.168:6082})
+26-12-13 04:32:40 INFO S3ADelegationTokens: Creating New Delegation Token: duration 0:00.266s
+26-12-13 04:32:40 INFO HadoopFSDelegationTokenProvider: getting token for: org.apache.hadoop.hive.ql.io.ProxyLocalFileSystem@4187795e with renewer rsingh/cluster-lzjl69mv.dex.cloudera.site@FEDERAL.DP5I-5VKQ.CLOUDERA.SITE
+26-12-13 04:32:40 INFO HadoopFSDelegationTokenProvider: getting token for: S3AFileSystem{uri=s3a://federal-buk-574bcea0, workingDir=s3a://federal-buk-574bcea0/user/rsingh, partSize=67108864, enableMultiObjectsDelete=true, maxKeys=5000, performanceFlags={}, OpenFileSupport{changePolicy=ETagChangeDetectionPolicy mode=Server, defaultReadAhead=65536, defaultBufferSize=65536, defaultAsyncDrainThreshold=16000, defaultInputPolicy=default}, blockSize=33554432, multiPartThreshold=134217728, s3EncryptionAlgorithm='NONE', blockFactory=org.apache.hadoop.fs.s3a.S3ADataBlocks$DiskBlockFactory@2f8a4761, auditManager=Service ActiveAuditManagerS3A in state ActiveAuditManagerS3A: STARTED, auditor=LoggingAuditor{ID='224a02bf-f137-4919-a4a5-f93741fdab66', headerEnabled=true, rejectOutOfSpan=false, isMultipartUploadEnabled=true}}, authoritativePath=[], useListV1=false, magicCommitter=true, boundedExecutor=BlockingThreadPoolExecutorService{SemaphoredDelegatingExecutor{permitCount=224, available=224, waiting=0}, activeCount=0}, unboundedExecutor=java.util.concurrent.ThreadPoolExecutor@64700b00[Running, pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0], credentials=AWSCredentialProviderList name=; refcount= 1; size=1: [org.apache.ranger.raz.hook.s3.RazAnonymousAWSCredentialsProvider@275557c], delegation tokens=S3ADelegationTokens{canonicalServiceURI=s3a://federal-buk-574bcea0; owner=rsingh; isBoundToDT=false; token creation count=1; tokenManager=Service RazDelegationToken in state RazDelegationToken: STARTED token kind = S3ADelegationToken/Raz; token=(none)}, DirectoryMarkerRetention{policy='keep'}, instrumentation {S3AInstrumentation{}}, ClientSideEncryption=false} with renewer rsingh/cluster-lzjl69mv.dex.cloudera.site@FEDERAL.DP5I-5VKQ.CLOUDERA.SITE
+26-12-13 04:32:40 INFO S3ADelegationTokens: Starting: Creating New Delegation Token
+26-12-13 04:32:40 INFO S3ADelegationTokens: Created S3A Delegation Token: Kind: S3ADelegationToken/Raz, Service: s3a://federal-buk-574bcea0, Ident: (S3ATokenIdentifier{S3ADelegationToken/Raz; uri=s3a://federal-buk-574bcea0; timestamp=1797136360506; renewer=rsingh; encryption=(no encryption); 47b99c05-89fd-4386-935c-6f7f7933f73b; Created from 10.10.2.168:6082})
+26-12-13 04:32:40 INFO S3ADelegationTokens: Creating New Delegation Token: duration 0:00.008s
+26-12-13 04:32:40 INFO HadoopFSDelegationTokenProvider: getting token for: org.apache.hadoop.hive.ql.io.ProxyLocalFileSystem@4187795e with renewer rsingh/cluster-lzjl69mv.dex.cloudera.site@FEDERAL.DP5I-5VKQ.CLOUDERA.SITE
+26-12-13 04:32:40 INFO RazS3ATokenRenewer: Renewing S3ATokenIdentifier{S3ADelegationToken/Raz; uri=s3a://federal-buk-574bcea0; timestamp=1797136360506; renewer=rsingh; encryption=(no encryption); 47b99c05-89fd-4386-935c-6f7f7933f73b; Created from 10.10.2.168:6082}
+26-12-13 04:32:40 INFO RangerRESTClient: ===>> RangerRESTClient.init() : Since mKeyStoreType is NULL, setting System default. [mKeyStoreType=pkcs12]
+26-12-13 04:32:40 INFO HadoopFSDelegationTokenProvider: Renewal interval is 86400071 for token S3ADelegationToken/Raz
+26-12-13 04:32:40 INFO RazS3ATokenRenewer: Cancelling S3ATokenIdentifier{S3ADelegationToken/Raz; uri=s3a://federal-buk-574bcea0; timestamp=1797136360506; renewer=rsingh; encryption=(no encryption); 47b99c05-89fd-4386-935c-6f7f7933f73b; Created from 10.10.2.168:6082}
+26-12-13 04:32:40 INFO RangerRESTClient: ===>> RangerRESTClient.init() : Since mKeyStoreType is NULL, setting System default. [mKeyStoreType=pkcs12]
+26-12-13 04:32:40 INFO HiveStreamingCredentialProvider: Obtaining delegation token (secure metastore) for hive streaming..
+26-12-13 04:32:40 INFO HiveConf: Found configuration file file:/opt/hadoop/conf/hive-site.xml
+26-12-13 04:32:40 INFO HiveStreamingCredentialProvider: Getting Hive delegation token for rsingh/cluster-lzjl69mv.dex.cloudera.site@FEDERAL.DP5I-5VKQ.CLOUDERA.SITE against hive/_HOST@FEDERAL.DP5I-5VKQ.CLOUDERA.SITE at thrift://federal-aw-dl-master0.federal.dp5i-5vkq.cloudera.site:9083
+26-12-13 04:32:40 INFO HiveMetaStoreClient: HMS client filtering is enabled.
+26-12-13 04:32:40 INFO HiveMetaStoreClient: Trying to connect to metastore with URI (thrift://federal-aw-dl-master0.federal.dp5i-5vkq.cloudera.site:9083) in binary transport mode
+26-12-13 04:32:40 INFO HiveMetaStoreClient: HMSC::open(): Could not find delegation token. Creating KERBEROS-based thrift connection.
+26-12-13 04:32:40 INFO HiveMetaStoreClient: Opened a connection to metastore, URI (thrift://federal-aw-dl-master0.federal.dp5i-5vkq.cloudera.site:9083) current connections: 1
+26-12-13 04:32:40 INFO HiveMetaStoreClient: Connected to metastore.
+26-12-13 04:32:40 INFO HiveStreamingCredentialProvider: Added delegation token (secure metastore) for hive streaming: Kind: HIVE_DELEGATION_TOKEN, Service: , Ident: 00 49 72 73 69 6e 67 68 2f 63 6c 75 73 74 65 72 2d 6c 7a 6a 6c 36 39 6d 76 2e 64 65 78 2e 63 6c 6f 75 64 65 72 61 2e 73 69 74 65 40 46 45 44 45 52 41 4c 2e 44 50 35 49 2d 35 56 4b 51 2e 43 4c 4f 55 44 45 52 41 2e 53 49 54 45 04 68 69 76 65 49 72 73 69 6e 67 68 2f 63 6c 75 73 74 65 72 2d 6c 7a 6a 6c 36 39 6d 76 2e 64 65 78 2e 63 6c 6f 75 64 65 72 61 2e 73 69 74 65 40 46 45 44 45 52 41 4c 2e 44 50 35 49 2d 35 56 4b 51 2e 43 4c 4f 55 44 45 52 41 2e 53 49 54 45 8a 01 a2 6d ac a6 13 8a 01 a2 91 b9 2a 13 8e 15 9c 8f 82 alias: HIVE_DELEGATION_TOKEN
+26-12-13 04:32:40 INFO HiveMetaStoreClient: Closed a connection to metastore, current connections: 0
+26-12-13 04:32:41 WARN HiveServer2CredentialProvider: Failed to get HS2 delegation token
+java.util.NoSuchElementException: spark.sql.hive.hiveserver2.jdbc.url
+	at org.apache.spark.SparkConf.$anonfun$get$1(SparkConf.scala:245) ~[spark-core_2.12-3.5.4.1.26.732.1000-11.jar:3.5.4.1.26.732.1000-11]
+	at scala.Option.getOrElse(Option.scala:189) ~[scala-library-2.12.19.jar:?]
+	at org.apache.spark.SparkConf.get(SparkConf.scala:245) ~[spark-core_2.12-3.5.4.1.26.732.1000-11.jar:3.5.4.1.26.732.1000-11]
+	at com.hortonworks.spark.deploy.yarn.security.HiveServer2CredentialProvider.obtainDelegationTokens(HiveServer2CredentialProvider.scala:64) ~[hive-warehouse-connector-assembly.jar:1.0.0.1.26.732.1000-11]
+	at org.apache.spark.deploy.security.HadoopDelegationTokenManager.$anonfun$obtainDelegationTokens$2(HadoopDelegationTokenManager.scala:168) ~[spark-core_2.12-3.5.4.1.26.732.1000-11.jar:3.5.4.1.26.732.1000-11]
+	at scala.collection.TraversableLike.$anonfun$flatMap$1(TraversableLike.scala:293) ~[scala-library-2.12.19.jar:?]
+	at scala.collection.immutable.HashMap$HashMapValues.$anonfun$foreach$2(HashMap.scala:158) ~[scala-library-2.12.19.jar:?]
+	at scala.collection.immutable.HashMap$HashMap1.foreachEntry(HashMap.scala:401) ~[scala-library-2.12.19.jar:?]
+	at scala.collection.immutable.HashMap$HashTrieMap.foreachEntry(HashMap.scala:735) ~[scala-library-2.12.19.jar:?]
+	at scala.collection.immutable.HashMap$HashMapValues.foreach(HashMap.scala:158) ~[scala-library-2.12.19.jar:?]
+	at scala.collection.TraversableLike.flatMap(TraversableLike.scala:293) ~[scala-library-2.12.19.jar:?]
+	at scala.collection.TraversableLike.flatMap$(TraversableLike.scala:290) ~[scala-library-2.12.19.jar:?]
+	at scala.collection.AbstractTraversable.flatMap(Traversable.scala:108) ~[scala-library-2.12.19.jar:?]
+	at org.apache.spark.deploy.security.HadoopDelegationTokenManager.org$apache$spark$deploy$security$HadoopDelegationTokenManager$$obtainDelegationTokens(HadoopDelegationTokenManager.scala:166) ~[spark-core_2.12-3.5.4.1.26.732.1000-11.jar:3.5.4.1.26.732.1000-11]
+	at org.apache.spark.deploy.security.HadoopDelegationTokenManager$$anon$4.run(HadoopDelegationTokenManager.scala:230) ~[spark-core_2.12-3.5.4.1.26.732.1000-11.jar:3.5.4.1.26.732.1000-11]
+	at org.apache.spark.deploy.security.HadoopDelegationTokenManager$$anon$4.run(HadoopDelegationTokenManager.scala:228) ~[spark-core_2.12-3.5.4.1.26.732.1000-11.jar:3.5.4.1.26.732.1000-11]
+	at java.security.AccessController.doPrivileged(AccessController.java:712) ~[?:?]
+	at javax.security.auth.Subject.doAs(Subject.java:439) ~[?:?]
+	at org.apache.hadoop.security.UserGroupInformation.doAs(UserGroupInformation.java:1964) ~[hadoop-common-3.4.2.7.3.2.0-957.jar:?]
+	at org.apache.spark.deploy.security.HadoopDelegationTokenManager.obtainTokensAndScheduleRenewal(HadoopDelegationTokenManager.scala:228) ~[spark-core_2.12-3.5.4.1.26.732.1000-11.jar:3.5.4.1.26.732.1000-11]
+	at org.apache.spark.deploy.security.HadoopDelegationTokenManager.org$apache$spark$deploy$security$HadoopDelegationTokenManager$$updateTokensTask(HadoopDelegationTokenManager.scala:202) ~[spark-core_2.12-3.5.4.1.26.732.1000-11.jar:3.5.4.1.26.732.1000-11]
+	at org.apache.spark.deploy.security.HadoopDelegationTokenManager.start(HadoopDelegationTokenManager.scala:124) ~[spark-core_2.12-3.5.4.1.26.732.1000-11.jar:3.5.4.1.26.732.1000-11]
+	at org.apache.spark.scheduler.cluster.CoarseGrainedSchedulerBackend.$anonfun$start$1(CoarseGrainedSchedulerBackend.scala:622) ~[spark-core_2.12-3.5.4.1.26.732.1000-11.jar:3.5.4.1.26.732.1000-11]
+	at org.apache.spark.scheduler.cluster.CoarseGrainedSchedulerBackend.$anonfun$start$1$adapted(CoarseGrainedSchedulerBackend.scala:619) ~[spark-core_2.12-3.5.4.1.26.732.1000-11.jar:3.5.4.1.26.732.1000-11]
+	at scala.Option.foreach(Option.scala:407) [scala-library-2.12.19.jar:?]
+	at org.apache.spark.scheduler.cluster.CoarseGrainedSchedulerBackend.start(CoarseGrainedSchedulerBackend.scala:619) [spark-core_2.12-3.5.4.1.26.732.1000-11.jar:3.5.4.1.26.732.1000-11]
+	at org.apache.spark.scheduler.cluster.k8s.KubernetesClusterSchedulerBackend.start(KubernetesClusterSchedulerBackend.scala:105) [spark-kubernetes_2.12-3.5.4.1.26.732.1000-11.jar:3.5.4.1.26.732.1000-11]
+	at org.apache.spark.scheduler.TaskSchedulerImpl.start(TaskSchedulerImpl.scala:235) [spark-core_2.12-3.5.4.1.26.732.1000-11.jar:3.5.4.1.26.732.1000-11]
+	at org.apache.spark.SparkContext.<init>(SparkContext.scala:606) [spark-core_2.12-3.5.4.1.26.732.1000-11.jar:3.5.4.1.26.732.1000-11]
+	at org.apache.spark.api.java.JavaSparkContext.<init>(JavaSparkContext.scala:58) [spark-core_2.12-3.5.4.1.26.732.1000-11.jar:3.5.4.1.26.732.1000-11]
+	at jdk.internal.reflect.NativeConstructorAccessorImpl.newInstance0(Native Method) ~[?:?]
+	at jdk.internal.reflect.NativeConstructorAccessorImpl.newInstance(NativeConstructorAccessorImpl.java:77) [?:?]
+	at jdk.internal.reflect.DelegatingConstructorAccessorImpl.newInstance(DelegatingConstructorAccessorImpl.java:45) [?:?]
+	at java.lang.reflect.Constructor.newInstanceWithCaller(Constructor.java:500) [?:?]
+	at java.lang.reflect.Constructor.newInstance(Constructor.java:481) [?:?]
+	at py4j.reflection.MethodInvoker.invoke(MethodInvoker.java:247) [py4j-0.10.9.7.jar:?]
+	at py4j.reflection.ReflectionEngine.invoke(ReflectionEngine.java:374) [py4j-0.10.9.7.jar:?]
+	at py4j.Gateway.invoke(Gateway.java:238) [py4j-0.10.9.7.jar:?]
+	at py4j.commands.ConstructorCommand.invokeConstructor(ConstructorCommand.java:80) [py4j-0.10.9.7.jar:?]
+	at py4j.commands.ConstructorCommand.execute(ConstructorCommand.java:69) [py4j-0.10.9.7.jar:?]
+	at py4j.ClientServerConnection.waitForCommands(ClientServerConnection.java:182) [py4j-0.10.9.7.jar:?]
+	at py4j.ClientServerConnection.run(ClientServerConnection.java:106) [py4j-0.10.9.7.jar:?]
+	at java.lang.Thread.run(Thread.java:840) [?:?]
+26-12-13 04:32:41 INFO HadoopDelegationTokenManager: Calculated delay on renewal is 64799003, based on next renewal 1797222760566 and the ratio 0.75, and current time 1797136361895
+26-12-13 04:32:41 INFO HadoopDelegationTokenManager: Scheduling renewal in 18.0 h.
+26-12-13 04:32:41 INFO HadoopDelegationTokenManager: Updating delegation tokens.
+26-12-13 04:32:41 INFO SparkHadoopUtil: Updating delegation tokens for current user.
+26-12-13 04:32:41 INFO SparkHadoopUtil: Updating delegation tokens for current user.
+26-12-13 04:32:41 INFO ExecutorPodsAllocator: First round of allocations: use batch size 500
+26-12-13 04:32:41 INFO ExecutorPodsAllocator: Going to request 4 executors from Kubernetes for ResourceProfile Id: 0, target: 4, known: 0, sharedSlotFromPendingPods: 2147483647.
+26-12-13 04:32:42 INFO ExecutorPodsAllocator: Found 0 reusable PVCs from 0 PVCs
+26-12-13 04:32:42 INFO BasicExecutorFeatureStep: Decommissioning not enabled, skipping shutdown script
+26-12-13 04:32:42 INFO BasicExecutorFeatureStep: Decommissioning not enabled, skipping shutdown script
+26-12-13 04:32:42 INFO BasicExecutorFeatureStep: Decommissioning not enabled, skipping shutdown script
+26-12-13 04:32:42 INFO Utils: Successfully started service 'org.apache.spark.network.netty.NettyBlockTransferService' on port 7079.
+26-12-13 04:32:42 INFO NettyBlockTransferService: Server created on ingh-spend-anl-fed-agg-refresh-1721-36b282a26dac6c9b-driver-svc.dex-app-bxjjm2cr.svc 100.100.237.39:7079
+26-12-13 04:32:42 INFO BlockManager: Using org.apache.spark.storage.RandomBlockReplicationPolicy for block replication policy
+26-12-13 04:32:42 INFO BlockManagerMaster: Registering BlockManager BlockManagerId(driver, ingh-spend-anl-fed-agg-refresh-1721-36b282a26dac6c9b-driver-svc.dex-app-bxjjm2cr.svc, 7079, None)
+26-12-13 04:32:42 INFO BlockManagerMasterEndpoint: Registering block manager ingh-spend-anl-fed-agg-refresh-1721-36b282a26dac6c9b-driver-svc.dex-app-bxjjm2cr.svc:7079 with 2.2 GiB RAM, BlockManagerId(driver, ingh-spend-anl-fed-agg-refresh-1721-36b282a26dac6c9b-driver-svc.dex-app-bxjjm2cr.svc, 7079, None)
+26-12-13 04:32:42 INFO BlockManagerMaster: Registered BlockManager BlockManagerId(driver, ingh-spend-anl-fed-agg-refresh-1721-36b282a26dac6c9b-driver-svc.dex-app-bxjjm2cr.svc, 7079, None)
+26-12-13 04:32:42 INFO BlockManager: Initialized BlockManager: BlockManagerId(driver, ingh-spend-anl-fed-agg-refresh-1721-36b282a26dac6c9b-driver-svc.dex-app-bxjjm2cr.svc, 7079, None)
+26-12-13 04:32:42 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+26-12-13 04:32:42 INFO BasicExecutorFeatureStep: Decommissioning not enabled, skipping shutdown script
+26-12-13 04:32:42 INFO RollingEventLogFilesWriter: Logging events to file:/tmp/history-server/eventlog_v2_spark-0749a72e599f4e6a8d201606501e1be0/events_1_spark-0749a72e599f4e6a8d201606501e1be0
+26-12-13 04:32:42 INFO Utils: Using initial executors = 4, max of spark.dynamicAllocation.initialExecutors, spark.dynamicAllocation.minExecutors and spark.executor.instances
+26-12-13 04:32:42 INFO ExecutorAllocationManager: Dynamic allocation is enabled without a shuffle service.
+26-12-13 04:32:42 INFO KafkaNotification: ==> KafkaNotification()
+26-12-13 04:32:42 INFO KafkaUtils: UserGroupInformation.isLoginTicketBased is true, but no JAAS configuration found for client ticketBased-KafkaClient. Will use JAAS configuration of client KafkaClient
+26-12-13 04:32:42 INFO KafkaNotification: <== KafkaNotification()
+26-12-13 04:32:42 INFO NotificationProvider: Notification spooling is not enabled
+26-12-13 04:32:42 INFO AtlasHook: atlas.hook.entity.ignore.pattern=[]
+26-12-13 04:32:42 INFO AtlasHook: Created Atlas Hook
+26-12-13 04:32:42 INFO SparkContext: Registered listener com.hortonworks.spark.atlas.SparkAtlasEventTracker
+26-12-13 04:32:42 INFO ContextHandler: Stopped o.s.j.s.ServletContextHandler@42e2a7fe{/,null,STOPPED,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /jobs: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@576aa398{/jobs,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /jobs/json: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@b73bdb8{/jobs/json,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /jobs/job: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@c71eee9{/jobs/job,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /jobs/job/json: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@692d9e82{/jobs/job/json,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /stages: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@70e77108{/stages,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /stages/json: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@370817ec{/stages/json,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /stages/stage: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@26795e12{/stages/stage,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /stages/stage/json: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@50581f0a{/stages/stage/json,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /stages/pool: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@13aed48f{/stages/pool,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /stages/pool/json: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@56f84680{/stages/pool/json,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /storage: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@958a01d{/storage,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /storage/json: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@677b5f11{/storage/json,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /storage/rdd: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@61839b88{/storage/rdd,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /storage/rdd/json: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@5b70d23d{/storage/rdd/json,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /environment: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@6caa232f{/environment,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /environment/json: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@1cab8b67{/environment/json,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /executors: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@13f0004a{/executors,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /executors/json: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@7c893d88{/executors/json,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /executors/threadDump: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@5dad50c3{/executors/threadDump,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /executors/threadDump/json: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@49d83154{/executors/threadDump/json,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /executors/heapHistogram: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@4adf2961{/executors/heapHistogram,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /executors/heapHistogram/json: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@59d50642{/executors/heapHistogram/json,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /static: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@9903459{/static,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@1499ba73{/,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /api: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@7458fa49{/api,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /jobs/job/kill: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@7f31b320{/jobs/job/kill,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /stages/stage/kill: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@57ddca8{/stages/stage/kill,null,AVAILABLE,@Spark}
+26-12-13 04:32:42 INFO ServerInfo: Adding filter to /metrics/json: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:42 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@9e287b6{/metrics/json,null,AVAILABLE,@Spark}
+26-12-13 04:32:47 INFO KubernetesClusterSchedulerBackend$KubernetesDriverEndpoint: No executor found for 100.100.71.24:47377
+26-12-13 04:32:48 INFO KubernetesClusterSchedulerBackend$KubernetesDriverEndpoint: No executor found for 100.100.55.83:48305
+26-12-13 04:32:48 INFO KubernetesClusterSchedulerBackend$KubernetesDriverEndpoint: Registered executor NettyRpcEndpointRef(spark-client://Executor) (100.100.71.24:46815) with ID 1,  ResourceProfileId 0
+26-12-13 04:32:48 INFO ExecutorMonitor: New executor 1 has registered (new total is 1)
+26-12-13 04:32:48 INFO BlockManagerMasterEndpoint: Registering block manager 100.100.71.24:7079 with 4.6 GiB RAM, BlockManagerId(1, 100.100.71.24, 7079, None)
+26-12-13 04:32:49 INFO KubernetesClusterSchedulerBackend$KubernetesDriverEndpoint: Registered executor NettyRpcEndpointRef(spark-client://Executor) (100.100.55.83:42353) with ID 4,  ResourceProfileId 0
+26-12-13 04:32:49 INFO ExecutorMonitor: New executor 4 has registered (new total is 2)
+26-12-13 04:32:49 INFO BlockManagerMasterEndpoint: Registering block manager 100.100.55.83:7079 with 4.6 GiB RAM, BlockManagerId(4, 100.100.55.83, 7079, None)
+26-12-13 04:32:49 INFO KubernetesClusterSchedulerBackend$KubernetesDriverEndpoint: No executor found for 100.100.55.84:33617
+26-12-13 04:32:49 INFO KubernetesClusterSchedulerBackend$KubernetesDriverEndpoint: No executor found for 100.100.71.25:33373
+26-12-13 04:32:49 INFO KubernetesClusterSchedulerBackend$KubernetesDriverEndpoint: Registered executor NettyRpcEndpointRef(spark-client://Executor) (100.100.55.84:57507) with ID 3,  ResourceProfileId 0
+26-12-13 04:32:49 INFO ExecutorMonitor: New executor 3 has registered (new total is 3)
+26-12-13 04:32:49 INFO BlockManagerMasterEndpoint: Registering block manager 100.100.55.84:7079 with 4.6 GiB RAM, BlockManagerId(3, 100.100.55.84, 7079, None)
+26-12-13 04:32:49 INFO KubernetesClusterSchedulerBackend$KubernetesDriverEndpoint: Registered executor NettyRpcEndpointRef(spark-client://Executor) (100.100.71.25:51123) with ID 2,  ResourceProfileId 0
+26-12-13 04:32:49 INFO ExecutorMonitor: New executor 2 has registered (new total is 4)
+26-12-13 04:32:50 INFO KubernetesClusterSchedulerBackend: SchedulerBackend is ready for scheduling beginning after reached minRegisteredResourcesRatio: 0.8
+26-12-13 04:32:50 INFO BlockManagerMasterEndpoint: Registering block manager 100.100.71.25:7079 with 4.6 GiB RAM, BlockManagerId(2, 100.100.71.25, 7079, None)
+26-12-13 04:32:50 INFO SharedState: spark.sql.warehouse.dir is not set, but hive.metastore.warehouse.external.dir is set. Setting spark.sql.warehouse.dir to the value of hive.metastore.warehouse.external.dir.
+26-12-13 04:32:50 INFO RangerRESTClient: ===>> RangerRESTClient.init() : Since mKeyStoreType is NULL, setting System default. [mKeyStoreType=pkcs12]
+26-12-13 04:32:50 INFO S3ADelegationTokens: Using delegation token S3ATokenIdentifier{S3ADelegationToken/Raz; uri=s3a://federal-buk-574bcea0; timestamp=1797136360495; renewer=rsingh; encryption=(no encryption); d369692b-783d-4a2d-919d-f9897d4646af; Created from 10.10.2.168:6082}
+26-12-13 04:32:50 INFO S3ADelegationTokens: Starting: Creating Delegation Token
+26-12-13 04:32:50 INFO S3ADelegationTokens: Creating Delegation Token: duration 0:00.000s
+26-12-13 04:32:50 INFO SharedState: Warehouse path is 's3a://federal-buk-574bcea0/data/warehouse/tablespace/external/hive'.
+26-12-13 04:32:50 INFO ServerInfo: Adding filter to /SQL: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:50 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@25b665ed{/SQL,null,AVAILABLE,@Spark}
+26-12-13 04:32:50 INFO ServerInfo: Adding filter to /SQL/json: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:50 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@7ae10754{/SQL/json,null,AVAILABLE,@Spark}
+26-12-13 04:32:50 INFO ServerInfo: Adding filter to /SQL/execution: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:50 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@137d8d03{/SQL/execution,null,AVAILABLE,@Spark}
+26-12-13 04:32:50 INFO ServerInfo: Adding filter to /SQL/execution/json: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:50 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@181e7f8a{/SQL/execution/json,null,AVAILABLE,@Spark}
+26-12-13 04:32:50 INFO ServerInfo: Adding filter to /static/sql: com.cloudera.cde.security.authentication.server.JWTRedirectAuthenticationFilter
+26-12-13 04:32:50 INFO ContextHandler: Started o.s.j.s.ServletContextHandler@650ecb25{/static/sql,null,AVAILABLE,@Spark}
+26-12-13 04:32:52 INFO HiveMetaStoreClient: HMS client filtering is enabled.
+26-12-13 04:32:52 INFO HiveMetaStoreClient: Trying to connect to metastore with URI (thrift://federal-aw-dl-master0.federal.dp5i-5vkq.cloudera.site:9083) in binary transport mode
+26-12-13 04:32:52 INFO HiveMetaStoreClient: HMSC::open(): Found delegation token. Creating DIGEST-based thrift connection.
+26-12-13 04:32:52 INFO HiveMetaStoreClient: Opened a connection to metastore, URI (thrift://federal-aw-dl-master0.federal.dp5i-5vkq.cloudera.site:9083) current connections: 1
+26-12-13 04:32:52 INFO HiveMetaStoreClient: Connected to metastore.
+26-12-13 04:32:52 INFO RetryingMetaStoreClient: RetryingMetaStoreClient proxy=class org.apache.hadoop.hive.metastore.HiveMetaStoreClient ugi=rsingh/cluster-lzjl69mv.dex.cloudera.site@FEDERAL.DP5I-5VKQ.CLOUDERA.SITE (auth:KERBEROS) retries=1 delay=1 lifetime=0
+26-12-13 04:32:52 INFO BaseMetastoreTableOperations: Refreshing table metadata from new version: s3a://federal-buk-574bcea0/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/agg_zone_category_monthly/metadata/00002-4ff8f976-b541-4dfa-9ba5-db31aae04b99.metadata.json
+26-12-13 04:32:53 INFO BaseMetastoreCatalog: Table loaded by catalog: spark_catalog.rsingh_spend_anl_fed.agg_zone_category_monthly
+26-12-13 04:32:53 INFO BaseMetastoreTableOperations: Refreshing table metadata from new version: s3a://federal-buk-574bcea0/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/txn_fact/metadata/00120-49519f3e-d672-428d-be3e-a147a35b9d0c.metadata.json
+26-12-13 04:32:53 INFO BaseMetastoreCatalog: Table loaded by catalog: spark_catalog.rsingh_spend_anl_fed.txn_fact
+26-12-13 04:32:54 INFO V2ScanRelationPushDown: 
+Output: committed_at#0, snapshot_id#1L
+         
+26-12-13 04:32:54 INFO SparkPartitioningAwareScan: Reporting UnknownPartitioning with 1 partition(s) for table spark_catalog.rsingh_spend_anl_fed.txn_fact.snapshots
+26-12-13 04:32:54 INFO MemoryStore: Block broadcast_0 stored as values in memory (estimated size 32.0 KiB, free 2.2 GiB)
+26-12-13 04:32:54 INFO MemoryStore: Block broadcast_0_piece0 stored as bytes in memory (estimated size 51.0 KiB, free 2.2 GiB)
+26-12-13 04:32:54 INFO BlockManagerInfo: Added broadcast_0_piece0 in memory on ingh-spend-anl-fed-agg-refresh-1721-36b282a26dac6c9b-driver-svc.dex-app-bxjjm2cr.svc:7079 (size: 51.0 KiB, free: 2.2 GiB)
+26-12-13 04:32:54 INFO SparkContext: Created broadcast 0 from first at /app/mount/refresh_exec_agg.py:57
+26-12-13 04:32:54 INFO MemoryStore: Block broadcast_1 stored as values in memory (estimated size 32.0 KiB, free 2.2 GiB)
+26-12-13 04:32:54 INFO MemoryStore: Block broadcast_1_piece0 stored as bytes in memory (estimated size 51.0 KiB, free 2.2 GiB)
+26-12-13 04:32:54 INFO BlockManagerInfo: Added broadcast_1_piece0 in memory on ingh-spend-anl-fed-agg-refresh-1721-36b282a26dac6c9b-driver-svc.dex-app-bxjjm2cr.svc:7079 (size: 51.0 KiB, free: 2.2 GiB)
+26-12-13 04:32:54 INFO SparkContext: Created broadcast 1 from first at /app/mount/refresh_exec_agg.py:57
+26-12-13 04:32:54 INFO CodeGenerator: Code generated in 160.36557 ms
+26-12-13 04:32:54 INFO CodeGenerator: Code generated in 11.500355 ms
+26-12-13 04:32:54 INFO SparkContext: Starting job: first at /app/mount/refresh_exec_agg.py:57
+26-12-13 04:32:54 INFO DAGScheduler: Got job 0 (first at /app/mount/refresh_exec_agg.py:57) with 1 output partitions
+26-12-13 04:32:54 INFO DAGScheduler: Final stage: ResultStage 0 (first at /app/mount/refresh_exec_agg.py:57)
+26-12-13 04:32:54 INFO DAGScheduler: Parents of final stage: List()
+26-12-13 04:32:54 INFO DAGScheduler: Missing parents: List()
+26-12-13 04:32:54 INFO DAGScheduler: Submitting ResultStage 0 (MapPartitionsRDD[4] at first at /app/mount/refresh_exec_agg.py:57), which has no missing parents
+26-12-13 04:32:54 INFO MemoryStore: Block broadcast_2 stored as values in memory (estimated size 13.8 KiB, free 2.2 GiB)
+26-12-13 04:32:54 INFO MemoryStore: Block broadcast_2_piece0 stored as bytes in memory (estimated size 5.9 KiB, free 2.2 GiB)
+26-12-13 04:32:54 INFO BlockManagerInfo: Added broadcast_2_piece0 in memory on ingh-spend-anl-fed-agg-refresh-1721-36b282a26dac6c9b-driver-svc.dex-app-bxjjm2cr.svc:7079 (size: 5.9 KiB, free: 2.2 GiB)
+26-12-13 04:32:54 INFO SparkContext: Created broadcast 2 from broadcast at DAGScheduler.scala:1611
+26-12-13 04:32:54 INFO DAGScheduler: Submitting 1 missing tasks from ResultStage 0 (MapPartitionsRDD[4] at first at /app/mount/refresh_exec_agg.py:57) (first 15 tasks are for partitions Vector(0))
+26-12-13 04:32:54 INFO TaskSchedulerImpl: Adding task set 0.0 with 1 tasks resource profile 0
+26-12-13 04:32:54 INFO TaskSetManager: Starting task 0.0 in stage 0.0 (TID 0) (100.100.71.25, executor 2, partition 0, PROCESS_LOCAL, 69978 bytes) 
+26-12-13 04:32:55 INFO BlockManagerInfo: Added broadcast_2_piece0 in memory on 100.100.71.25:7079 (size: 5.9 KiB, free: 4.6 GiB)
+26-12-13 04:32:56 INFO BlockManagerInfo: Added broadcast_1_piece0 in memory on 100.100.71.25:7079 (size: 51.0 KiB, free: 4.6 GiB)
+26-12-13 04:32:56 INFO TaskSetManager: Finished task 0.0 in stage 0.0 (TID 0) in 2046 ms on 100.100.71.25 (executor 2) (1/1)
+26-12-13 04:32:56 INFO TaskSchedulerImpl: Removed TaskSet 0.0, whose tasks have all completed, from pool 
+26-12-13 04:32:56 INFO DAGScheduler: ResultStage 0 (first at /app/mount/refresh_exec_agg.py:57) finished in 2.098 s
+26-12-13 04:32:56 INFO DAGScheduler: Job 0 is finished. Cancelling potential speculative or zombie tasks for this job
+26-12-13 04:32:56 INFO TaskSchedulerImpl: Killing all running tasks in stage 0: Stage finished
+26-12-13 04:32:56 INFO DAGScheduler: Job 0 finished: first at /app/mount/refresh_exec_agg.py:57, took 2.136555 s
+26-12-13 04:32:56 INFO CodeGenerator: Code generated in 10.018487 ms
+26-12-13 04:32:56 INFO BaseMetastoreTableOperations: Refreshing table metadata from new version: s3a://federal-buk-574bcea0/data/warehouse/tablespace/external/hive/rsingh_spend_anl_fed.db/category_dim/metadata/00002-8850b6ad-093f-4904-9e9c-dcbeb87987ea.metadata.json
+26-12-13 04:32:57 INFO BaseMetastoreCatalog: Table loaded by catalog: spark_catalog.rsingh_spend_anl_fed.category_dim
+26-12-13 04:32:57 INFO V2ScanRelationPushDown: 
+Output: committed_at#14, snapshot_id#15L
+         
+26-12-13 04:32:57 INFO SparkPartitioningAwareScan: Reporting UnknownPartitioning with 1 partition(s) for table spark_catalog.rsingh_spend_anl_fed.category_dim.snapshots
+26-12-13 04:32:57 INFO MemoryStore: Block broadcast_3 stored as values in memory (estimated size 32.0 KiB, free 2.2 GiB)
+26-12-13 04:32:57 INFO MemoryStore: Block broadcast_3_piece0 stored as bytes in memory (estimated size 51.0 KiB, free 2.2 GiB)
+26-12-13 04:32:57 INFO BlockManagerInfo: Added broadcast_3_piece0 in memory on ingh-spend-anl-fed-agg-refresh-1721-36b282a26dac6c9b-driver-svc.dex-app-bxjjm2cr.svc:7079 (size: 51.0 KiB, free: 2.2 GiB)
+26-12-13 04:32:57 INFO SparkContext: Created broadcast 3 from first at /app/mount/refresh_exec_agg.py:57
+26-12-13 04:32:57 INFO MemoryStore: Block broadcast_4 stored as values in memory (estimated size 32.0 KiB, free 2.2 GiB)
+26-12-13 04:32:57 INFO MemoryStore: Block broadcast_4_piece0 stored as bytes in memory (estimated size 51.0 KiB, free 2.2 GiB)
+26-12-13 04:32:57 INFO BlockManagerInfo: Added broadcast_4_piece0 in memory on ingh-spend-anl-fed-agg-refresh-1721-36b282a26dac6c9b-driver-svc.dex-app-bxjjm2cr.svc:7079 (size: 51.0 KiB, free: 2.2 GiB)
+26-12-13 04:32:57 INFO SparkContext: Created broadcast 4 from first at /app/mount/refresh_exec_agg.py:57
+26-12-13 04:32:57 INFO BlockManagerInfo: Removed broadcast_2_piece0 on ingh-spend-anl-fed-agg-refresh-1721-36b282a26dac6c9b-driver-svc.dex-app-bxjjm2cr.svc:7079 in memory (size: 5.9 KiB, free: 2.2 GiB)
+26-12-13 04:32:57 INFO BlockManagerInfo: Removed broadcast_2_piece0 on 100.100.71.25:7079 in memory (size: 5.9 KiB, free: 4.6 GiB)
+26-12-13 04:32:57 INFO SparkContext: Starting job: first at /app/mount/refresh_exec_agg.py:57
+26-12-13 04:32:57 INFO DAGScheduler: Got job 1 (first at /app/mount/refresh_exec_agg.py:57) with 1 output partitions
+26-12-13 04:32:57 INFO DAGScheduler: Final stage: ResultStage 1 (first at /app/mount/refresh_exec_agg.py:57)
+26-12-13 04:32:57 INFO DAGScheduler: Parents of final stage: List()
+26-12-13 04:32:57 INFO DAGScheduler: Missing parents: List()
+26-12-13 04:32:57 INFO DAGScheduler: Submitting ResultStage 1 (MapPartitionsRDD[9] at first at /app/mount/refresh_exec_agg.py:57), which has no missing parents
+26-12-13 04:32:57 INFO MemoryStore: Block broadcast_5 stored as values in memory (estimated size 13.8 KiB, free 2.2 GiB)
+26-12-13 04:32:57 INFO MemoryStore: Block broadcast_5_piece0 stored as bytes in memory (estimated size 5.9 KiB, free 2.2 GiB)
+26-12-13 04:32:57 INFO BlockManagerInfo: Added broadcast_5_piece0 in memory on ingh-spend-anl-fed-agg-refresh-1721-36b282a26dac6c9b-driver-svc.dex-app-bxjjm2cr.svc:7079 (size: 5.9 KiB, free: 2.2 GiB)
+26-12-13 04:32:57 INFO SparkContext: Created broadcast 5 from broadcast at DAGScheduler.scala:1611
+26-12-13 04:32:57 INFO DAGScheduler: Submitting 1 missing tasks from ResultStage 1 (MapPartitionsRDD[9] at first at /app/mount/refresh_exec_agg.py:57) (first 15 tasks are for partitions Vector(0))
+26-12-13 04:32:57 INFO TaskSchedulerImpl: Adding task set 1.0 with 1 tasks resource profile 0
+26-12-13 04:32:57 INFO TaskSetManager: Starting task 0.0 in stage 1.0 (TID 1) (100.100.71.25, executor 2, partition 0, PROCESS_LOCAL, 13847 bytes) 
+26-12-13 04:32:57 INFO BlockManagerInfo: Added broadcast_5_piece0 in memory on 100.100.71.25:7079 (size: 5.9 KiB, free: 4.6 GiB)
+26-12-13 04:32:57 INFO BlockManagerInfo: Added broadcast_4_piece0 in memory on 100.100.71.25:7079 (size: 51.0 KiB, free: 4.6 GiB)
+26-12-13 04:32:57 INFO TaskSetManager: Finished task 0.0 in stage 1.0 (TID 1) in 73 ms on 100.100.71.25 (executor 2) (1/1)
+26-12-13 04:32:57 INFO TaskSchedulerImpl: Removed TaskSet 1.0, whose tasks have all completed, from pool 
+26-12-13 04:32:57 INFO DAGScheduler: ResultStage 1 (first at /app/mount/refresh_exec_agg.py:57) finished in 0.081 s
+26-12-13 04:32:57 INFO DAGScheduler: Job 1 is finished. Cancelling potential speculative or zombie tasks for this job
+26-12-13 04:32:57 INFO TaskSchedulerImpl: Killing all running tasks in stage 1: Stage finished
+26-12-13 04:32:57 INFO DAGScheduler: Job 1 finished: first at /app/mount/refresh_exec_agg.py:57, took 0.083960 s
+26-12-13 04:32:57 INFO HiveUtils: Initializing HiveMetastoreConnection version 3.1.3000.7.3.2.0-957 using Spark classes.
+26-12-13 04:32:57 WARN HiveClientImpl: Detected HiveConf hive.execution.engine is 'tez' and will be reset to 'mr' to disable useless hive logic
+Hive Session ID = 3a05954b-6894-4a89-abea-439fd640832b
+26-12-13 04:32:57 INFO SessionState: Hive Session ID = 3a05954b-6894-4a89-abea-439fd640832b
+26-12-13 04:32:57 INFO EngineLoader: Could not load Impala Helper class.
+26-12-13 04:32:57 INFO HiveClientImpl: Warehouse location for Hive client (version 3.1.3000.7.3.2.0-957) is s3a://federal-buk-574bcea0/data/warehouse/tablespace/external/hive
+26-12-13 04:32:57 INFO HiveMetaStoreClient: HMS client filtering is enabled.
+26-12-13 04:32:57 INFO HiveMetaStoreClient: Trying to connect to metastore with URI (thrift://federal-aw-dl-master0.federal.dp5i-5vkq.cloudera.site:9083) in binary transport mode
+26-12-13 04:32:57 INFO HiveMetaStoreClient: HMSC::open(): Found delegation token. Creating DIGEST-based thrift connection.
+26-12-13 04:32:58 INFO HiveMetaStoreClient: Opened a connection to metastore, URI (thrift://federal-aw-dl-master0.federal.dp5i-5vkq.cloudera.site:9083) current connections: 2
+26-12-13 04:32:58 INFO HiveMetaStoreClient: Connected to metastore.
+26-12-13 04:32:58 INFO RetryingMetaStoreClient: RetryingMetaStoreClient proxy=class org.apache.hadoop.hive.ql.metadata.SessionHiveMetaStoreClient ugi=rsingh/cluster-lzjl69mv.dex.cloudera.site@FEDERAL.DP5I-5VKQ.CLOUDERA.SITE (auth:KERBEROS) retries=1 delay=1 lifetime=0
+26-12-13 04:32:58 WARN Hive: Failed to register udf functions in external driver.
+26-12-13 04:32:58 INFO BlockManagerInfo: Removed broadcast_5_piece0 on ingh-spend-anl-fed-agg-refresh-1721-36b282a26dac6c9b-driver-svc.dex-app-bxjjm2cr.svc:7079 in memory (size: 5.9 KiB, free: 2.2 GiB)
+26-12-13 04:32:58 INFO BlockManagerInfo: Removed broadcast_5_piece0 on 100.100.71.25:7079 in memory (size: 5.9 KiB, free: 4.6 GiB)
+26-12-13 04:32:58 INFO CodeGenerator: Code generated in 28.804073 ms
+26-12-13 04:32:58 INFO CodeGenerator: Code generated in 5.94516 ms
+26-12-13 04:32:58 INFO SparkContext: SparkContext is stopping with exitCode 0.
+26-12-13 04:32:58 INFO SparkAtlasEventTracker: Receiving application end event - shutting down SAC
+26-12-13 04:32:58 INFO SparkAtlasEventTracker: Done shutting down SAC
+26-12-13 04:32:58 INFO AbstractConnector: Stopped Spark@437ccc08{HTTP/1.1, (http/1.1)}{0.0.0.0:4040}
+26-12-13 04:32:58 INFO SparkUI: Stopped Spark web UI at http://ingh-spend-anl-fed-agg-refresh-1721-36b282a26dac6c9b-driver-svc.dex-app-bxjjm2cr.svc:4040
+26-12-13 04:32:58 INFO KubernetesClusterSchedulerBackend: Shutting down all executors
+26-12-13 04:32:58 INFO KubernetesClusterSchedulerBackend$KubernetesDriverEndpoint: Asking each executor to shut down
+26-12-13 04:32:58 WARN ExecutorPodsWatchSnapshotSource: Kubernetes client has been closed.
+26-12-13 04:32:58 INFO MapOutputTrackerMasterEndpoint: MapOutputTrackerMasterEndpoint stopped!
+26-12-13 04:32:58 INFO MemoryStore: MemoryStore cleared
+26-12-13 04:32:58 INFO BlockManager: BlockManager stopped
+26-12-13 04:32:58 INFO BlockManagerMaster: BlockManagerMaster stopped
+26-12-13 04:32:58 INFO OutputCommitCoordinator$OutputCommitCoordinatorEndpoint: OutputCommitCoordinator stopped!
+26-12-13 04:32:58 INFO SparkContext: Successfully stopped SparkContext
+26-12-13 04:32:59 INFO ShutdownHookManager: Shutdown hook called
+26-12-13 04:32:59 INFO ShutdownHookManager: Deleting directory /tmp/spark-77f6d932-d65d-4ee3-8b42-1637087bc86f
+26-12-13 04:32:59 INFO ShutdownHookManager: Deleting directory /var/data/spark-2c53e2b3-efe9-497b-b2a0-85bbc3501489/spark-f310902d-b0a6-44c4-b23b-dfe6fa3f5894/pyspark-6f4613b7-6574-403d-90ae-a7c206ce79f8
+26-12-13 04:32:59 INFO ShutdownHookManager: Deleting directory /var/data/spark-2c53e2b3-efe9-497b-b2a0-85bbc3501489/spark-f310902d-b0a6-44c4-b23b-dfe6fa3f5894
+26-12-13 04:32:59 INFO ShutdownHookManager: Deleting directory /tmp/spark-775ea6ec-0595-45d8-a419-c243183b0285
+26-12-13 04:32:59 INFO ShutdownHookManager: Deleting directory /tmp/spark-6a334903-d6b0-485d-b867-1c0ee005f88d
+26-12-13 04:32:59 INFO ShutdownHookManager: Deleting directory /tmp/spark-1105093a-49d0-4d4c-a12c-2687bd5bfbc2
+26-12-13 04:32:59 INFO ShutdownHookManager: Deleting directory /tmp/spark-81e1c1a3-d0e8-4133-8f01-609bc44731ad
+26-12-13 04:32:59 INFO ShutdownHookManager: Deleting directory /tmp/spark-09b51084-29b3-4f63-9cea-4571d0be1158
+26-12-13 04:32:59 INFO AtlasHook: ==> Shutdown of Atlas Hook
+26-12-13 04:32:59 INFO KafkaNotification: ==> KafkaNotification.close()
+26-12-13 04:32:59 INFO KafkaNotification: <== KafkaNotification.close()
+26-12-13 04:32:59 INFO AtlasHook: <== Shutdown of Atlas Hook
++ exit 0

@@ -1,0 +1,8 @@
+hive batch 0 (copy_no 0-7): started 04:15:40
+hive batch 0 (copy_no 0-7): 260,124,304 rows in 0.8 min (5,447,633 rows/s), query 20261211_224540_00884_5j9ww
+hive batch 1 (copy_no 8-15): started 04:16:28
+hive batch 1 (copy_no 8-15): 260,124,304 rows in 0.7 min (6,358,975 rows/s), query 20261211_224628_00886_5j9ww
+hive batch 2 (copy_no 16-23): started 04:17:09
+hive batch 2 (copy_no 16-23): 260,124,304 rows in 0.7 min (6,150,883 rows/s), query 20261211_224709_00888_5j9ww
+hive batch 3 (copy_no 24-31): started 04:17:51
+hive batch 3 (copy_no 24-31): 260,124,304 rows in 0.8 min (5,713,438 rows/s), query 20261211_224752_00890_5j9ww

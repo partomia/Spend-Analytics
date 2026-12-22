@@ -1,0 +1,38 @@
+[
+ {
+  "dashboard": "RFD PoC - Governance (per-user login)",
+  "visual": "Customers with spend on 31-Dec-2026 (row filter: analyst sees US only)",
+  "seconds": 2.9,
+  "ok": true,
+  "rows": 1,
+  "first": [
+   1248869
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Governance (per-user login)",
+  "visual": "Spend on 31-Dec-2026 by residence (INR lakh)",
+  "seconds": 3.1,
+  "ok": true,
+  "rows": 2,
+  "first": [
+   "NRI",
+   4812.2
+  ]
+ },
+ {
+  "dashboard": "RFD PoC - Governance (per-user login)",
+  "visual": "Top 20 customers, Kerala, 31-Dec-2026: masked vs clear PII",
+  "seconds": 2.4,
+  "ok": true,
+  "rows": 20,
+  "first": [
+   548774,
+   "Ananya Pandey",
+   "ananya.pandey.548774@example.com",
+   "4111118719912519",
+   "IN",
+   1478.86
+  ]
+ }
+]

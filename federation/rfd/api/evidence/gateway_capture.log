@@ -1,0 +1,55 @@
+INFO:     Started server process [19989]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8089 (Press CTRL+C to quit)
+INFO:     127.0.0.1:56454 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56455 - "GET /v1/customers/2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56457 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56458 - "GET /v1/products HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56459 - "GET /v1/products/customers-by-state HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56460 - "GET /v1/customers/51 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56462 - "GET /v1/customers/51 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56464 - "GET /v1/customers/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56466 - "GET /v1/customers/1 HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:56468 - "GET /v1/products/customers-by-state/data?state=Maharashtra&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56470 - "GET /v1/products/customers-by-state/data?state=Maharashtra&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56473 - "GET /v1/products/merchant/data?merchant_id=43004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56476 - "GET /v1/products/merchant/data?merchant_id=abc HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:56477 - "GET /v1/products/merchant/data?shop=1 HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:56478 - "PUT /v1/products/merchant-by-category HTTP/1.1" 201 Created
+INFO:     127.0.0.1:56480 - "PUT /v1/products/merchant-by-category HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56482 - "PUT /v1/products/my-product HTTP/1.1" 403 Forbidden
+INFO:     127.0.0.1:56483 - "PUT /v1/products/bad-write HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:56484 - "GET /v1/products/merchant-by-category/data?category=TRAVEL&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56486 - "POST /v1/queries HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:56487 - "GET /v1/queries/7f42bf0e5302 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56489 - "GET /v1/queries/7f42bf0e5302 HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:56490 - "GET /v1/queries/7f42bf0e5302 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56491 - "GET /v1/queries/7f42bf0e5302 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56492 - "GET /v1/queries/7f42bf0e5302 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56493 - "GET /v1/queries/7f42bf0e5302 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56494 - "POST /v1/queries HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:56495 - "GET /v1/queries/a54fc29b198e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56497 - "GET /v1/queries/a54fc29b198e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56498 - "GET /v1/queries/a54fc29b198e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56499 - "GET /v1/queries/a54fc29b198e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56500 - "GET /v1/queries/a54fc29b198e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56501 - "GET /v1/queries/a54fc29b198e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56502 - "POST /v1/queries HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:56503 - "GET /v1/queries/d46e983cd331 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56516 - "GET /v1/queries/d46e983cd331 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56517 - "GET /v1/queries/d46e983cd331 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56518 - "POST /v1/queries HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:56519 - "POST /v1/queries HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:56520 - "POST /v1/queries HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:56523 - "DELETE /v1/queries/889549657749 HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:56525 - "GET /v1/queries/889549657749 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56526 - "GET /v1/queries/889549657749 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56527 - "GET /v1/customers/51 HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:56528 - "GET /v1/customers/51 HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:56530 - "DELETE /v1/products/merchant-by-category HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:56531 - "GET /v1/products/merchant-by-category HTTP/1.1" 404 Not Found
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [19989]
